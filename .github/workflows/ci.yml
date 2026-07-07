@@ -1,0 +1,51 @@
+# CI (§18): lint + tipos + testes. Evals do golden dataset (§7.1) entram como
+# job obrigatório quando o dataset existir (Etapa 6+) — eval falhou, merge bloqueado.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: analista
+          POSTGRES_PASSWORD: analista
+          POSTGRES_DB: analista
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U analista -d analista"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql+psycopg://analista:analista@localhost:5432/analista
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Sincronizar dependências (lockfile estrito)
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Formato
+        run: uv run ruff format --check .
+
+      - name: Tipos (mypy estrito)
+        run: uv run mypy .
+
+      - name: Testes (inclui integração contra o Postgres do service)
+        run: uv run pytest
