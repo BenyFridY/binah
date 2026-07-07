@@ -112,6 +112,90 @@ class Document(Base):
     substituido_por_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
 
 
+class Financial(Base):
+    """Linha de demonstração financeira estruturada ITR/DFP (§12.2) — Etapa 4.
+
+    O dado real (validado 2026-07-07 nos ZIPs oficiais) exige colunas além do
+    §12.2: `demonstracao` (BPA…DVA), `dt_ini_exerc` (a DRE do ITR traz trimestre
+    isolado E acumulado para a mesma conta — sem o início do período eles
+    colidem; BP é estoque e fica NULL), `dt_fim_exerc` e `coluna_df` (DMPL repete
+    a mesma conta por componente do PL). `vl_conta` é sempre normalizado para
+    UNIDADE (§15.2, `escala_aplicada` marca a conversão de MIL). `versao` na
+    chave única faz reapresentações CONVIVEREM (§12.3/§15.7): os arquivos da CVM
+    guardam só a última versão — o banco é quem acumula o histórico. NULLS NOT
+    DISTINCT: sem isso cada NULL de dt_ini/coluna_df seria "único" no Postgres
+    e a idempotência da carga morreria silenciosamente.
+    """
+
+    __tablename__ = "financials"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id",
+            "doc_type",
+            "dt_refer",
+            "versao",
+            "consolidado",
+            "demonstracao",
+            "cd_conta",
+            "dt_ini_exerc",
+            "dt_fim_exerc",
+            "coluna_df",
+            postgresql_nulls_not_distinct=True,
+        ),
+        Index("ix_financials_company_id_dt_refer", "company_id", "dt_refer"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    doc_type: Mapped[str] = mapped_column(
+        Enum("ITR", "DFP", name="financial_doc_type", native_enum=False)
+    )
+    dt_refer: Mapped[date] = mapped_column(Date)
+    dt_entrega: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    versao: Mapped[int]
+    consolidado: Mapped[bool]
+    demonstracao: Mapped[str]
+    moeda: Mapped[str]
+    escala_aplicada: Mapped[bool]
+    dt_ini_exerc: Mapped[date | None] = mapped_column(Date)
+    dt_fim_exerc: Mapped[date] = mapped_column(Date)
+    coluna_df: Mapped[str | None]
+    cd_conta: Mapped[str]
+    ds_conta: Mapped[str]
+    vl_conta: Mapped[Decimal] = mapped_column(Numeric)
+
+
+class FinancialDerived(Base):
+    """Métrica derivada por código (§12.2) — Etapa 4: 4T = DFP − acumulado 3T (§15.5).
+
+    Uma linha por conta consolidada das demonstrações de fluxo (decisão do Beny:
+    derivar tudo, não perder info). `metrica` é rótulo semântico anulável — só
+    onde o significado é estável entre templates (3.01=receita, 3.11=lucro
+    líquido; o nível 2 de banco diverge do de indústria). Recomputada a cada
+    carga sobre a MAIOR versão de cada entrega (autocorretiva); `versao_pipeline`
+    audita a regra que gerou o número (§18).
+    """
+
+    __tablename__ = "financials_derived"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id", "periodo", "demonstracao", "cd_conta", "consolidado", "metodo"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    periodo: Mapped[str]
+    metrica: Mapped[str | None]
+    demonstracao: Mapped[str]
+    cd_conta: Mapped[str]
+    ds_conta: Mapped[str]
+    consolidado: Mapped[bool]
+    valor: Mapped[Decimal] = mapped_column(Numeric)
+    metodo: Mapped[str]
+    versao_pipeline: Mapped[str]
+
+
 class DeadLetter(Base):
     """Fila de mortos genérica (§18: todo job tem DLQ) — uma carta por (job, referencia).
 

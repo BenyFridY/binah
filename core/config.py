@@ -9,6 +9,20 @@ _RAIZ = Path(__file__).resolve().parent.parent
 # Categorias do IPE que o produto acompanha (§15.9: config, não hardcode).
 # Grafias exatas dos CSVs oficiais (55 categorias existem em 2026; estas 8 cobrem
 # as fontes das red flags §13.1 e os releases/apresentações). Decisão 2026-07-07.
+# As 8 demonstrações publicadas nos ZIPs de ITR/DFP. Decisão do Beny (2026-07-07,
+# "não perder info"): TODAS entram na carga, consolidado + individual. Config, não
+# hardcode — recortar depois é trivial; recuperar o que não se guardou, não.
+DEMONSTRACOES_PADRAO: tuple[str, ...] = (
+    "BPA",  # balanço patrimonial ativo
+    "BPP",  # balanço patrimonial passivo
+    "DRE",  # demonstração do resultado
+    "DFC_MD",  # fluxo de caixa, método direto
+    "DFC_MI",  # fluxo de caixa, método indireto
+    "DMPL",  # mutações do patrimônio líquido
+    "DRA",  # resultado abrangente
+    "DVA",  # valor adicionado
+)
+
 CATEGORIAS_IPE_PADRAO: tuple[str, ...] = (
     "Fato Relevante",
     "Comunicado ao Mercado",
@@ -32,6 +46,7 @@ class Settings(BaseSettings):
 
     database_url: str
     ipe_categorias_relevantes: tuple[str, ...] = CATEGORIAS_IPE_PADRAO
+    financials_demonstracoes: tuple[str, ...] = DEMONSTRACOES_PADRAO
     # Arquivos brutos baixados (PDFs). Local por agora (decisão 2026-07-07); a chave
     # relativa gravada em documents.raw_path é a mesma que valerá no bucket no deploy.
     raw_storage_dir: Path = _RAIZ / "data" / "raw"

@@ -114,7 +114,7 @@ def test_migracao_cria_financials_e_derived(banco: sa.Engine) -> None:
             sa.text(
                 "SELECT i.indnullsnotdistinct FROM pg_index i "
                 "JOIN pg_class c ON c.oid = i.indexrelid "
-                "WHERE c.relname LIKE 'uq_financials_%'"
+                "WHERE c.relname = 'uq_financials_company_id'"
             )
         ).scalar_one()
     assert nnd is True
