@@ -3,7 +3,7 @@
 > Estado vivo do desenvolvimento. Ler no início de toda sessão; atualizar ao final de toda entrega.
 > A especificação completa de cada etapa está no `analista.md` §17.
 
-**Etapa atual:** Etapa 2 concluída (2026-07-07). Próxima: **Etapa 3 (Download de PDFs)** — iniciar somente com pedido explícito do Beny. Depende do cadastro no Download Múltiplo da CVM (tarefa 1 da Semana 1); reler §15 antes.
+**Etapa atual:** Etapa 3 concluída (2026-07-07). Pendentes de decisão do Beny: **backfill completo dos PDFs** (~33,9k docs, projeção real 24,3 GB, ~10h com pausa 0,5s — rodar com `uv run python -m ingestion.download_pdfs`, sem `--limite`) e **início da Etapa 4 ou 5** — nada disso começa sem pedido explícito. Cadastro no Download Múltiplo (tarefa 1 da Semana 1) segue em aberto, por e-mail a suporteexterno@cvm.gov.br.
 
 ## Etapas de construção (§17)
 
@@ -12,7 +12,7 @@
 | 0 | Fundação (repo, uv, ruff+mypy, pytest, docker-compose, Alembic, CI, .env) | ✅ concluída | 2026-07-07 | 11 testes verdes (1 de integração), ruff+mypy limpos, CI verde no GitHub |
 | 1 | Cadastro do universo (companies + aliases, IBrX-100) | ✅ concluída | 2026-07-07 | 96 empresas / 223 aliases carregados; 30 testes verdes (5 integração); `uv run python -m ingestion.carga_universo` |
 | 2 | Ingestão metadados IPE | ✅ concluída | 2026-07-07 | 33.975 docs (2023-2026, 96 empresas), 1.962 vínculos de versão; 48 testes verdes (11 integração); `uv run python -m ingestion.carga_ipe` |
-| 3 | Download de PDFs | ⬜ não iniciada | — | Depende do cadastro Download Múltiplo CVM |
+| 3 | Download de PDFs | ✅ concluída | 2026-07-07 | rad direto (caminho A §4.2) → `data/raw/` + sha256 + DLQ; lote e2e de 100 PDFs reais 100% ok; 59 testes verdes (17 integração); `uv run python -m ingestion.download_pdfs`. Backfill completo aguarda OK do Beny |
 | 4 | Financials estruturados (CSVs ITR/DFP) | ⬜ não iniciada | — | Regras §15: escala, ordem, consolidado, 4T |
 | 5 | Parsing (PyMuPDF4LLM → Docling) | ⬜ não iniciada | — | |
 | 6 | Extração v0 (Fato Relevante end-to-end) | ⬜ não iniciada | — | Mini golden de 5 docs |
@@ -25,7 +25,7 @@
 ## Tarefas da Semana 1 (Apêndice A — bloqueadores técnicos)
 
 - [ ] 1. Solicitar cadastro no Download Múltiplo da CVM (Suporte Externo — grátis)
-- [ ] 2. Testar download em lote de 50 PDFs via `Link_Download` (rad.cvm.gov.br) — estabilidade e rate limit
+- [x] 2. Testar download em lote de 50 PDFs via `Link_Download` (rad.cvm.gov.br) — feito em 2026-07-07 na Etapa 3: 200 requests reais (2 lotes de 50, duas vezes), 0 falhas, sem sinal de rate limit com pausa 0,5s; 100% PDFs válidos
 - [ ] 3. Baixar e explorar CSVs de ITR/DFP de 5 empresas — conferir números vs releases
 - [ ] 4. Localizar áudio de calls de 10 empresas (2023-2025) — medir taxa de disponibilidade da cascata
 - [ ] 5. Transcrever 2 calls (API) + extração de teste com schema Pydantic
@@ -57,9 +57,16 @@
 - 2026-07-07 — **(Estratégia de fontes, conversa com Beny)** "o edge não é ficar 200% na CVM": CVM segue como *catálogo* (registro legal, point-in-time, homogêneo); o sinal diferenciado já vem de fontes não-CVM no plano (§4.4: MZ/MZiQ, sites de RI, YouTube — Etapas 7-8). Research de sell-side: risco legal (conteúdo proprietário) + é opinião de terceiro; possível camada futura de "divergência vs consenso" (ideia fase 2, não fonte do pipeline). Nota p/ Etapa 3: `rad.cvm.gov.br` bloqueia `curl` mas aceita `httpx` com User-Agent de navegador; content-type mente (`text/html` servindo PDF).
 - 2026-07-07 — **(Etapa 2) Infra**: registro em `pipeline_runs` extraído para `ingestion/pipeline.py` (`registrar_execucao`, reusado pela carga do universo); download com retry/backoff (3 tentativas, 1s/2s; 404 = ano inexistente → pulado). Job incremental = rodar o CLI sem flags (baixa ano corrente + anterior, os únicos que a CVM atualiza semanalmente); a carga NUNCA toca `status`/`raw_path`/`sha256` (progresso do pipeline é intocável). Agendamento/cron fica para o deploy.
 
+- 2026-07-07 — **(Etapa 3) Caminho de download = rad direto (A do §4.2)**, decisão do Beny: o `Link_Download` funciona hoje; o cadastro no Download Múltiplo (caminho B) corre em paralelo — **e-mail a suporteexterno@cvm.gov.br** (razão social/nome, CNPJ/CPF, endereço, contato, motivo; a CVM devolve login/senha por e-mail; o gov.br não tem fluxo online para isso, só e-mail/0800-944-3535). Caminho B entra como plano B institucional quando chegar.
+- 2026-07-07 — **(Etapa 3) Storage local** (decisão do Beny): PDFs em `data/raw/` (fora do git) com chave `ipe/{ano}/{protocolo_enet}.{ext}` — a MESMA chave que valerá no bucket (R2/B2) no deploy; migrar = copiar arquivos, banco intocado. `Settings.raw_storage_dir`.
+- 2026-07-07 — **(Etapa 3) DLQ genérica** (`dlq`: §18 exige, §12.2 não definia shape): uma carta por (job, referencia), falha recorrente acumula `tentativas` via upsert, sucesso posterior preenche `resolvido_em` — nada é deletado. Falha de um documento não derruba o job (vira carta e o lote segue); a extração da Etapa 6 reutiliza a tabela. Migração `64bf7ec5b744`.
+- 2026-07-07 — **(Etapa 3) Achados reais do rad**: content-type MENTE (`text/html` servindo `%PDF`) → classificação por magic bytes, nunca por header; protocolo inexistente devolve **HTTP 200 com página HTML de erro** (não 404!) → tratada como falha, nunca sucesso silencioso (fixtures reais das duas coisas em `tests/fixtures/`); bloqueia cliente sem User-Agent de navegador; conteúdo não-PDF é preservado como `.bin` e contado como anomalia. Retry compartilhado extraído para `ingestion/http.py`.
+- 2026-07-07 — **(Etapa 3) Números do lote e2e (tarefa 2 da Semana 1)**: 100 docs baixados (2×50), 100% PDF válido, 0 falhas em 200 requests no dia; média 750 KB, mediana 253 KB (máx. 14 MB em Assembleia/Comunicado); **projeção 24,3 GB para os 33.975 docs**; ~1,1 s/doc com pausa 0,5s → backfill completo ≈ 10h. Ordem de download: mais recentes primeiro.
+- 2026-07-07 — **(Etapa 3) Suíte isolada em banco `<nome>_test`** — bug real descoberto no e2e: as fixtures de integração truncavam o banco REAL e, com a Etapa 3, deixavam documentos 'baixados' órfãos (a carga preserva progresso por design e não conserta). Fixture `url_banco_teste` cria o banco de teste e aponta `DATABASE_URL` do ambiente (prioridade sobre `.env`, vale para o Alembic); rodar `pytest` não toca mais o banco real (provado: suíte inteira + contagens intactas). Estado órfão do banco real foi limpo (14 docs resetados para 'descoberto').
+
 ## Notas / pendências
 
 - ✅ (resolvida 2026-07-07) Localização do repo: movido para `C:\dev\analista`; git inicializado e push feito para `BenyFridY/analista` (privado).
 - ✅ (resolvida 2026-07-07) `target_metadata` do Alembic aponta para `core.models.Base.metadata` desde a Etapa 1.
-- Os testes de integração **truncam** `documents`/`companies`/`company_aliases`/`pipeline_runs` no banco local — depois de rodar a suíte, re-rodar `uv run python -m ingestion.carga_universo` e `uv run python -m ingestion.carga_ipe --anos 2023 2024 2025 2026` (ou separar um banco de teste; avaliar na Etapa 3).
+- ✅ (resolvida 2026-07-07, Etapa 3) Os testes de integração rodavam contra o banco real e o truncavam/poluíam — agora a suíte usa um banco separado `<nome>_test` (fixture `url_banco_teste` no conftest); rodar `pytest` não exige mais recarga nenhuma.
 - O endpoint da carteira IBrX-100 é o backend do site da B3 (não documentado como API). Se quebrar, alternativa: CSV manual da carteira teórica no site.
