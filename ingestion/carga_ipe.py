@@ -186,11 +186,16 @@ def obter_linhas_das_fontes(arquivos: Sequence[Path], anos: Sequence[int]) -> Re
                     continue
                 fontes.append(dados)
     linhas: list[LinhaIpe] = []
+    vistos: set[str] = set()
     sem_protocolo = 0
     for dados in fontes:
         resultado = parse_ipe(dados)
-        linhas.extend(resultado.linhas)
         sem_protocolo += resultado.sem_protocolo
+        for linha in resultado.linhas:
+            if linha.protocolo in vistos:
+                continue  # real: o mesmo protocolo aparece em arquivos de anos diferentes
+            vistos.add(linha.protocolo)
+            linhas.append(linha)
     return ResultadoParseIpe(linhas, sem_protocolo)
 
 

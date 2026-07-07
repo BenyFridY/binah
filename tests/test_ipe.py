@@ -146,6 +146,17 @@ def test_baixar_ipe_retry_backoff_e_404() -> None:
         baixar_ipe(cliente, 2026, espera=lambda _: None)
 
 
+def test_obter_linhas_dedupe_protocolo_entre_arquivos() -> None:
+    # Real: 3 protocolos de 2023 reaparecem no arquivo de 2024 (documento re-listado).
+    # O mesmo arquivo duas vezes prova a regra: cada protocolo entra uma única vez.
+    from ingestion.carga_ipe import obter_linhas_das_fontes
+
+    resultado = obter_linhas_das_fontes([AMOSTRA_2026, AMOSTRA_2026], anos=[])
+    assert len(resultado.linhas) == 17  # idêntico a parsear o arquivo uma vez
+    assert len({linha.protocolo for linha in resultado.linhas}) == 17
+    assert resultado.sem_protocolo == 2  # contagem de linhas do CSV, por arquivo lido
+
+
 def test_meia_noite_sp() -> None:
     # Decisão 2026-07-07: IPE só tem a data da entrega (§15.8 não vale aqui);
     # armazenamos TIMESTAMPTZ à meia-noite de São Paulo, precisão diária
