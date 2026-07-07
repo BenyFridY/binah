@@ -7,7 +7,7 @@ que a CVM atualiza semanalmente):
 
 Backfill de histórico: `--anos 2023 2024 2025 2026`. Offline: `--arquivo` repetível
 com CSVs locais. Re-rodar nunca duplica: documentos conflitam por protocolo_enet
-(a identidade real; o Protocolo_Entrega colide — correção do §15.11, 2026-07-08).
+(a identidade real; o Protocolo_Entrega colide — correção do §15.11, 2026-07-07).
 A carga NUNCA toca `status`, `raw_path`, `sha256` nem desfaz progresso do
 pipeline — só metadados da CVM são atualizados. O vínculo de substituição é
 recomputado sobre o banco inteiro a cada carga (autocorretivo).

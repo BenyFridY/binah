@@ -74,7 +74,7 @@ class Document(Base):
     A identidade única é `protocolo_enet` (numProtocolo do link de download): zero
     colisões nos 24 anos publicados. `protocolo_cvm` (Protocolo_Entrega) é metadado —
     colide entre documentos distintos (2015-2025) e não existe antes de 2015; o §15.11
-    o supunha único e o dado real desmentiu (decisão 2026-07-08). `data_entrega` tem
+    o supunha único e o dado real desmentiu (decisão 2026-07-07). `data_entrega` tem
     precisão DIÁRIA: o CSV do IPE só traz a data (confirmado no dicionário oficial),
     armazenada à meia-noite America/Sao_Paulo. `substituido_por_id` liga
     reapresentações (§12.3) apenas quando a cadeia de versões é inequívoca — grupos
