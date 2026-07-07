@@ -116,7 +116,9 @@ def _servidor_pdf(urls: list[str]) -> httpx.MockTransport:
     return httpx.MockTransport(responder)
 
 
-def _documento(engine: sa.Engine, protocolo_enet: int) -> sa.Row[tuple[str | None, str | None, str]]:
+def _documento(
+    engine: sa.Engine, protocolo_enet: int
+) -> sa.Row[tuple[str | None, str | None, str]]:
     with engine.connect() as conn:
         return conn.execute(
             sa.text("SELECT raw_path, sha256, status FROM documents WHERE protocolo_enet = :e"),
@@ -140,9 +142,7 @@ def test_download_job_baixa_e_atualiza_documents(
 ) -> None:
     urls: list[str] = []
     with cliente_rad(transport=_servidor_pdf(urls)) as cliente:
-        resultado = executar_download(
-            banco_com_documentos, cliente, tmp_path, espera=_nao_esperar
-        )
+        resultado = executar_download(banco_com_documentos, cliente, tmp_path, espera=_nao_esperar)
     assert resultado.baixados == 14
     assert resultado.falhas == 0
 

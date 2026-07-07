@@ -35,15 +35,14 @@ from zoneinfo import ZoneInfo
 import httpx
 from pydantic import BaseModel
 
+from ingestion.http import get_com_retry
+
 URL_IPE_ZIP = "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/IPE/DADOS/ipe_cia_aberta_{ano}.zip"
 ENCODING_CVM = "iso-8859-1"  # §15.1: CSVs da CVM são latin-1, nunca UTF-8
 FUSO_SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 
 # Identidade da entrega no sistema ENET da CVM, embutida no link de download.
 _RE_PROTOCOLO_ENET = re.compile(r"numProtocolo=(\d+)")
-
-_TENTATIVAS_DOWNLOAD = 3
-_BACKOFF_INICIAL_SEGUNDOS = 1.0
 
 
 class LinhaIpe(BaseModel):
@@ -172,29 +171,9 @@ def baixar_ipe(
     cliente: httpx.Client, ano: int, espera: Callable[[float], None] = time.sleep
 ) -> bytes | None:
     """CSV de dentro do ZIP anual do IPE, com retry e backoff; None se o ano não existir."""
-    resposta = _get_com_retry(cliente, URL_IPE_ZIP.format(ano=ano), espera)
+    resposta = get_com_retry(cliente, URL_IPE_ZIP.format(ano=ano), espera)
     if resposta.status_code == 404:
         return None
     resposta.raise_for_status()
     with zipfile.ZipFile(io.BytesIO(resposta.content)) as pacote:
         return pacote.read(f"ipe_cia_aberta_{ano}.csv")
-
-
-def _get_com_retry(
-    cliente: httpx.Client, url: str, espera: Callable[[float], None]
-) -> httpx.Response:
-    """GET com até 3 tentativas para erro 5xx ou falha de transporte (backoff 1s, 2s)."""
-    backoff = _BACKOFF_INICIAL_SEGUNDOS
-    for tentativa in range(1, _TENTATIVAS_DOWNLOAD + 1):
-        try:
-            resposta = cliente.get(url)
-            if resposta.status_code < 500:
-                return resposta
-            if tentativa == _TENTATIVAS_DOWNLOAD:
-                resposta.raise_for_status()
-        except httpx.TransportError:
-            if tentativa == _TENTATIVAS_DOWNLOAD:
-                raise
-        espera(backoff)
-        backoff *= 2
-    raise AssertionError("inalcançável: a última tentativa retorna ou levanta")
