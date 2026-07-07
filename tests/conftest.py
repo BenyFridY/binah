@@ -90,9 +90,7 @@ def url_banco_teste(monkeypatch: pytest.MonkeyPatch) -> sa.URL:
 
 
 @pytest.fixture
-def banco(
-    universo_amostra: list[EmpresaUniverso], url_banco_teste: sa.URL
-) -> Iterator[sa.Engine]:
+def banco(universo_amostra: list[EmpresaUniverso], url_banco_teste: sa.URL) -> Iterator[sa.Engine]:
     """Banco de teste migrado até head, zerado e com Petrobras+Bradesco carregadas."""
     from alembic.config import Config
 
