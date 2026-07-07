@@ -1,5 +1,6 @@
 """Etapa 1 — parsers e montagem do universo IBrX-100 (fixtures reais da CVM/B3, §15.1)."""
 
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pytest
 
 from ingestion.universo import (
     EmpresaB3,
+    EmpresaUniverso,
     TickersNaoMapeadosError,
     mesclar_fca,
     montar_universo,
@@ -141,7 +143,9 @@ def test_parse_busca_b3_cnpj_com_zfill_e_codigo_cvm() -> None:
 # --- montagem do universo (join carteira → FCA → cadastro, fallback B3)
 
 
-def _montar(tickers: set[str], busca: object = _sem_busca) -> list:
+def _montar(
+    tickers: set[str], busca: Callable[[str], list[EmpresaB3]] = _sem_busca
+) -> list[EmpresaUniverso]:
     carteira = [p for p in parse_carteira(_carteira()) if p.ticker in tickers]
     assert len(carteira) == len(tickers), "ticker do cenário ausente da carteira real"
     fca = mesclar_fca(
@@ -151,7 +155,7 @@ def _montar(tickers: set[str], busca: object = _sem_busca) -> list:
         ]
     )
     cadastro = parse_cadastro(_cadastro())
-    return montar_universo(carteira, fca, cadastro, busca)  # type: ignore[arg-type]
+    return montar_universo(carteira, fca, cadastro, busca)
 
 
 def test_montar_universo_resolve_ticker_ate_codigo_cvm() -> None:
