@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Instalar uv
-        uses: astral-sh/setup-uv@v8
+        uses: astral-sh/setup-uv@v8.3.1
 
       - name: Sincronizar dependências (lockfile estrito)
         run: uv sync --locked
