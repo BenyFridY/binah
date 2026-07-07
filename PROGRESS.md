@@ -3,13 +3,13 @@
 > Estado vivo do desenvolvimento. Ler no início de toda sessão; atualizar ao final de toda entrega.
 > A especificação completa de cada etapa está no `analista.md` §17.
 
-**Etapa atual:** nenhuma iniciada — próximo passo é a **Etapa 0 (Fundação)**.
+**Etapa atual:** Etapa 0 concluída (2026-07-07). Próxima: **Etapa 1 (Cadastro do universo)** — iniciar somente com pedido explícito do Beny.
 
 ## Etapas de construção (§17)
 
 | # | Etapa | Status | Concluída em | Notas |
 |---|-------|--------|--------------|-------|
-| 0 | Fundação (repo, uv, ruff+mypy, pytest, docker-compose, Alembic, CI, .env) | ⬜ não iniciada | — | Decidir localização do repo (ver notas abaixo) |
+| 0 | Fundação (repo, uv, ruff+mypy, pytest, docker-compose, Alembic, CI, .env) | ✅ concluída | 2026-07-07 | 11 testes verdes (1 de integração), ruff+mypy limpos, CI verde no GitHub |
 | 1 | Cadastro do universo (companies + aliases, IBrX-100) | ⬜ não iniciada | — | |
 | 2 | Ingestão metadados IPE | ⬜ não iniciada | — | Ler §15 antes |
 | 3 | Download de PDFs | ⬜ não iniciada | — | Depende do cadastro Download Múltiplo CVM |
@@ -38,8 +38,14 @@
 *(registrar aqui decisões que surgirem durante o desenvolvimento e que não estão no analista.md — data + decisão + motivo)*
 
 - 2026-07-07 — Estrutura de trabalho criada: CLAUDE.md (metodologia), PROGRESS.md (este arquivo), skill `/etapa`, permissões em `.claude/settings.json`.
+- 2026-07-07 — **Repo movido do OneDrive para `C:\dev\analista`** (`.git`/`.venv` em pasta sincronizada causam conflitos). Backup passa a ser o GitHub: repo privado `BenyFridY/analista`. Reabrir o Claude Code na pasta nova; a cópia no OneDrive fica intocada até o Beny remover.
+- 2026-07-07 — Python pinado em 3.13 (`requires-python >=3.12`); build hatchling com os 8 pacotes do monorepo §18 (`web/` só na Etapa 11).
+- 2026-07-07 — Postgres **17-alpine**; compose real em `infra/docker-compose.yml` com wrapper `compose.yaml` na raiz (`include:`) para o comando canônico `docker compose up -d postgres` funcionar da raiz.
+- 2026-07-07 — **Porta local do Postgres = 5433** (um Postgres nativo do Windows ocupa a 5432); parametrizada via `POSTGRES_PORT`/`DATABASE_URL` no `.env`. CI usa 5432 normalmente.
+- 2026-07-07 — CI GitHub Actions: `uv sync --locked` → ruff check/format → mypy → pytest com Postgres 17 service container (`actions/checkout@v7`, `astral-sh/setup-uv@v8`). Evals entram no CI quando o golden dataset existir (§7.1).
+- 2026-07-07 — Teste de paridade garante que todo campo novo do `Settings` apareça no `.env.example`.
 
 ## Notas / pendências
 
-- ⚠️ A pasta atual está dentro do **OneDrive**. Antes da Etapa 0, decidir se o repositório de código fica aqui ou se move para fora do OneDrive (ex.: `C:\dev\analista`) — venv, `.git` e artefatos de build dentro de pasta sincronizada causam conflitos de sync e lentidão.
-- Repo git ainda não inicializado (faz parte da Etapa 0).
+- ✅ (resolvida 2026-07-07) Localização do repo: movido para `C:\dev\analista`; git inicializado e push feito para `BenyFridY/analista` (privado).
+- Migrações futuras: apontar `target_metadata` em `alembic/env.py` para o metadata dos modelos do `core` quando eles nascerem (Etapa 1).
