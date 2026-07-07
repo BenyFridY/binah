@@ -1,4 +1,4 @@
-"""Modelos SQLAlchemy do esquema §12.2 — Etapa 1: identidade do universo + pipeline_runs.
+"""Modelos SQLAlchemy do esquema §12.2 — Etapas 1-2: universo, pipeline_runs e documents.
 
 Colunas e nomes seguem o analista.md à risca. Timestamps sempre TIMESTAMPTZ em UTC.
 Migrações só via Alembic (§18) — o env.py aponta para `Base.metadata`.
@@ -8,7 +8,17 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Date, DateTime, Enum, ForeignKey, MetaData, Numeric, String, UniqueConstraint
+from sqlalchemy import (
+    Date,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    MetaData,
+    Numeric,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -56,6 +66,46 @@ class CompanyAlias(Base):
     valor: Mapped[str]
     vigente_de: Mapped[date | None] = mapped_column(Date)
     vigente_ate: Mapped[date | None] = mapped_column(Date)
+
+
+class Document(Base):
+    """Documento IPE descoberto nos metadados da CVM (§12.2) — Etapa 2.
+
+    `data_entrega` tem precisão DIÁRIA: o CSV do IPE só traz a data (validado em
+    2025 e 2026, sem hora), armazenada à meia-noite America/Sao_Paulo (decisão
+    2026-07-07). `substituido_por_id` liga reapresentações (§12.3) apenas quando a
+    cadeia de versões é inequívoca — o IPE não tem chave de identidade de documento,
+    então grupos ambíguos ficam sem vínculo (nunca vincular errado).
+    """
+
+    __tablename__ = "documents"
+    __table_args__ = (Index("ix_documents_company_id_data_entrega", "company_id", "data_entrega"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    protocolo_cvm: Mapped[str] = mapped_column(unique=True)
+    categoria: Mapped[str]
+    tipo: Mapped[str | None]
+    especie: Mapped[str | None]
+    assunto: Mapped[str | None]
+    data_referencia: Mapped[date | None] = mapped_column(Date)
+    data_entrega: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    versao: Mapped[int]
+    link_download: Mapped[str]
+    raw_path: Mapped[str | None]  # preenchido na Etapa 3 (download)
+    sha256: Mapped[str | None]  # preenchido na Etapa 3 (download)
+    status: Mapped[str] = mapped_column(
+        Enum(
+            "descoberto",
+            "baixado",
+            "parseado",
+            "extraido",
+            "falha",
+            name="document_status",
+            native_enum=False,
+        )
+    )
+    substituido_por_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
 
 
 class PipelineRun(Base):
