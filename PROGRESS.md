@@ -3,14 +3,14 @@
 > Estado vivo do desenvolvimento. Ler no início de toda sessão; atualizar ao final de toda entrega.
 > A especificação completa de cada etapa está no `analista.md` §17.
 
-**Etapa atual:** Etapa 0 concluída (2026-07-07). Próxima: **Etapa 1 (Cadastro do universo)** — iniciar somente com pedido explícito do Beny.
+**Etapa atual:** Etapa 1 concluída (2026-07-07). Próxima: **Etapa 2 (Ingestão metadados IPE)** — iniciar somente com pedido explícito do Beny. Ler §15 antes.
 
 ## Etapas de construção (§17)
 
 | # | Etapa | Status | Concluída em | Notas |
 |---|-------|--------|--------------|-------|
 | 0 | Fundação (repo, uv, ruff+mypy, pytest, docker-compose, Alembic, CI, .env) | ✅ concluída | 2026-07-07 | 11 testes verdes (1 de integração), ruff+mypy limpos, CI verde no GitHub |
-| 1 | Cadastro do universo (companies + aliases, IBrX-100) | ⬜ não iniciada | — | |
+| 1 | Cadastro do universo (companies + aliases, IBrX-100) | ✅ concluída | 2026-07-07 | 96 empresas / 223 aliases carregados; 30 testes verdes (5 integração); `uv run python -m ingestion.carga_universo` |
 | 2 | Ingestão metadados IPE | ⬜ não iniciada | — | Ler §15 antes |
 | 3 | Download de PDFs | ⬜ não iniciada | — | Depende do cadastro Download Múltiplo CVM |
 | 4 | Financials estruturados (CSVs ITR/DFP) | ⬜ não iniciada | — | Regras §15: escala, ordem, consolidado, 4T |
@@ -44,8 +44,14 @@
 - 2026-07-07 — **Porta local do Postgres = 5433** (um Postgres nativo do Windows ocupa a 5432); parametrizada via `POSTGRES_PORT`/`DATABASE_URL` no `.env`. CI usa 5432 normalmente.
 - 2026-07-07 — CI GitHub Actions: `uv sync --locked` → ruff check/format → mypy → pytest com Postgres 17 service container (`actions/checkout@v7`, `astral-sh/setup-uv@v8`). Evals entram no CI quando o golden dataset existir (§7.1).
 - 2026-07-07 — Teste de paridade garante que todo campo novo do `Settings` apareça no `.env.example`.
+- 2026-07-07 — **(Etapa 1) `pipeline_runs` antecipada** para esta etapa por decisão do Beny (§18 "todo job registrado — sem exceção"); retry/backoff e DLQ continuam nas Etapas 2-3. `corporate_events` adiada: tem FK para `documents`, que só nasce na Etapa 2.
+- 2026-07-07 — **(Etapa 1) Ponte ticker→código CVM**: carteira IBrX-100 (endpoint do site da B3, índice `IBXX`) → FCA valor mobiliário (ticker↔CNPJ) → cadastro CVM (CNPJ→código). O campo `Codigo_Negociacao` do FCA é **autodeclarado e tem lixo real** (BTG "000000", CSN "4030", CSN Mineração "25585", Marfrig "ADR") → validação por regex de formato + fallback determinístico via busca de listadas da B3 com match exato de radical. Hoje: 95/99 papéis via FCA, 4/99 via fallback; 96 empresas após dedupe de classes (PETR3/PETR4 etc.).
+- 2026-07-07 — **(Etapa 1) Achados de dado real**: portal da CVM publica só a última versão de cada FCA (validado em 2025 e 2026 — sem seleção por `Versao`; mescla anual por CNPJ, ano mais recente vence); cadastro tem 107 empresas duplicadas (registro BALCÃO + BOLSA) — dedupe prefere a linha BOLSA; CNPJ da B3 vem sem zeros à esquerda — normalização com `zfill(14)`; CNPJ armazenado sempre como 14 dígitos.
+- 2026-07-07 — **(Etapa 1) Convenções**: universo = só IBrX-100 (não as ~2,7k do cadastro); URLs das fontes são constantes de `ingestion/universo.py` (não são segredo — `Settings` intocado); colunas de curadoria (`ri_url`, `ri_platform`, `youtube_channel`) nunca são tocadas pela carga; fixtures reais marcadas como binárias no `.gitattributes` (bytes ISO-8859-1/CRLF preservados).
 
 ## Notas / pendências
 
 - ✅ (resolvida 2026-07-07) Localização do repo: movido para `C:\dev\analista`; git inicializado e push feito para `BenyFridY/analista` (privado).
-- Migrações futuras: apontar `target_metadata` em `alembic/env.py` para o metadata dos modelos do `core` quando eles nascerem (Etapa 1).
+- ✅ (resolvida 2026-07-07) `target_metadata` do Alembic aponta para `core.models.Base.metadata` desde a Etapa 1.
+- Os testes de integração **truncam** `companies`/`company_aliases`/`pipeline_runs` no banco local — depois de rodar a suíte, re-rodar `uv run python -m ingestion.carga_universo` (ou separar um banco de teste; avaliar na Etapa 2).
+- O endpoint da carteira IBrX-100 é o backend do site da B3 (não documentado como API). Se quebrar, alternativa: CSV manual da carteira teórica no site.
