@@ -24,7 +24,7 @@
 
 ## Tarefas da Semana 1 (Apêndice A — bloqueadores técnicos)
 
-- [ ] 1. Solicitar cadastro no Download Múltiplo da CVM (Suporte Externo — grátis)
+- [ ] 1. Solicitar cadastro no Download Múltiplo da CVM (Suporte Externo — grátis) — **solicitado em 2026-07-07** (e-mail do Beny a suporteexterno@cvm.gov.br); primeira resposta foi genérica (apontou os portais públicos, sem processar o cadastro); follow-up enviado pedindo o cadastro específico OU confirmação expressa de que o serviço foi descontinuado — qualquer das duas respostas fecha a tarefa (o pipeline já opera pelo caminho A: dados abertos + rad, validado na Etapa 3)
 - [x] 2. Testar download em lote de 50 PDFs via `Link_Download` (rad.cvm.gov.br) — feito em 2026-07-07 na Etapa 3: 200 requests reais (2 lotes de 50, duas vezes), 0 falhas, sem sinal de rate limit com pausa 0,5s; 100% PDFs válidos
 - [ ] 3. Baixar e explorar CSVs de ITR/DFP de 5 empresas — conferir números vs releases
 - [ ] 4. Localizar áudio de calls de 10 empresas (2023-2025) — medir taxa de disponibilidade da cascata
