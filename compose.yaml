@@ -1,0 +1,4 @@
+# Wrapper para o comando canônico `docker compose up -d postgres` (CLAUDE.md)
+# funcionar da raiz; a definição real vive em infra/ (§18).
+include:
+  - infra/docker-compose.yml

@@ -11,9 +11,9 @@ RAIZ = Path(__file__).resolve().parent.parent
 @pytest.mark.integration
 def test_alembic_upgrade_head_cria_alembic_version() -> None:
     """`alembic upgrade head` roda contra o Postgres local e registra a versão."""
-    from alembic import command
     from alembic.config import Config
 
+    from alembic import command
     from core.config import Settings
 
     cfg = Config(str(RAIZ / "alembic.ini"))
