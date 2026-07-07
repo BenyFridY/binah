@@ -7,45 +7,11 @@ import pytest
 import sqlalchemy as sa
 
 from ingestion.carga_universo import JOB_CARGA_UNIVERSO, carregar_universo, executar_carga
-from ingestion.universo import (
-    EmpresaB3,
-    EmpresaUniverso,
-    TickersNaoMapeadosError,
-    mesclar_fca,
-    montar_universo,
-    parse_busca_b3,
-    parse_cadastro,
-    parse_carteira,
-    parse_fca_valor_mobiliario,
-)
+from ingestion.universo import EmpresaUniverso, TickersNaoMapeadosError
 
 pytestmark = pytest.mark.integration
 
 RAIZ = Path(__file__).resolve().parent.parent
-FIXTURES = Path(__file__).parent / "fixtures"
-
-
-def _universo_das_amostras() -> list[EmpresaUniverso]:
-    """Petrobras (PETR4) e Bradesco (BBDC3+BBDC4) montadas das fixtures reais."""
-    carteira = [
-        p
-        for p in parse_carteira((FIXTURES / "carteira_ibrx.json").read_bytes())
-        if p.ticker in {"PETR4", "BBDC3", "BBDC4"}
-    ]
-    fca = mesclar_fca(
-        [
-            parse_fca_valor_mobiliario(
-                (FIXTURES / "fca_valor_mobiliario_2026_amostra.csv").read_bytes()
-            )
-        ]
-    )
-    cadastro = parse_cadastro((FIXTURES / "cad_cia_aberta_amostra.csv").read_bytes())
-
-    def _busca(radical: str) -> list[EmpresaB3]:
-        arquivo = FIXTURES / f"b3_busca_{radical.lower()}.json"
-        return parse_busca_b3(arquivo.read_bytes()) if arquivo.exists() else []
-
-    return montar_universo(carteira, fca, cadastro, _busca)
 
 
 @pytest.fixture
@@ -87,8 +53,10 @@ def test_migracao_cria_tabelas_do_universo(banco: sa.Engine) -> None:
     assert ("company_id", "tipo", "valor") in unicas_aliases
 
 
-def test_carga_upsert_idempotente(banco: sa.Engine) -> None:
-    universo = _universo_das_amostras()
+def test_carga_upsert_idempotente(
+    banco: sa.Engine, universo_amostra: list[EmpresaUniverso]
+) -> None:
+    universo = universo_amostra
     assert len(universo) == 2  # PETR4 + BBDC3/BBDC4 → Petrobras e Bradesco
 
     primeira = carregar_universo(banco, universo)
@@ -97,8 +65,10 @@ def test_carga_upsert_idempotente(banco: sa.Engine) -> None:
     assert _contagens(banco) == (2, 6)  # re-rodar nunca duplica (§15.11)
 
 
-def test_carga_atualiza_empresa_existente(banco: sa.Engine) -> None:
-    universo = _universo_das_amostras()
+def test_carga_atualiza_empresa_existente(
+    banco: sa.Engine, universo_amostra: list[EmpresaUniverso]
+) -> None:
+    universo = universo_amostra
     carregar_universo(banco, universo)
 
     alterado = [
@@ -117,8 +87,10 @@ def test_carga_atualiza_empresa_existente(banco: sa.Engine) -> None:
     assert _contagens(banco) == (2, 6)
 
 
-def test_carga_registra_pipeline_run_de_sucesso(banco: sa.Engine) -> None:
-    universo = _universo_das_amostras()
+def test_carga_registra_pipeline_run_de_sucesso(
+    banco: sa.Engine, universo_amostra: list[EmpresaUniverso]
+) -> None:
+    universo = universo_amostra
     executar_carga(banco, lambda: universo)
 
     with banco.connect() as conn:
