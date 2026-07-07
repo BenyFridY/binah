@@ -107,8 +107,9 @@ class TickersNaoMapeadosError(Exception):
 
     def __init__(self, tickers: Iterable[str]) -> None:
         self.tickers = sorted(tickers)
-        super().__init__(f"tickers da carteira sem mapeamento para código CVM: "
-                         f"{', '.join(self.tickers)}")
+        super().__init__(
+            f"tickers da carteira sem mapeamento para código CVM: {', '.join(self.tickers)}"
+        )
 
 
 def normalizar_cnpj(texto: str) -> str:

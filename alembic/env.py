@@ -6,6 +6,7 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 from core.config import Settings
+from core.models import Base
 
 config = context.config
 
@@ -14,8 +15,7 @@ if config.config_file_name is not None:
 
 config.set_main_option("sqlalchemy.url", Settings().database_url)
 
-# Etapa 1 em diante: apontar para o metadata dos modelos SQLAlchemy do pacote core
-target_metadata = None
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
