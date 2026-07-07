@@ -1,6 +1,9 @@
 # Segredos — NUNCA no repo (CLAUDE.md / §18)
 .env
 
+# Arquivos brutos baixados da CVM (Etapa 3) — ficam fora do git
+data/
+
 # Python
 .venv/
 __pycache__/

@@ -112,6 +112,28 @@ class Document(Base):
     substituido_por_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
 
 
+class DeadLetter(Base):
+    """Fila de mortos genérica (§18: todo job tem DLQ) — uma carta por (job, referencia).
+
+    `referencia` identifica o item no domínio do job (no download de PDFs: o
+    protocolo_enet). Falha recorrente acumula `tentativas` na MESMA carta (upsert);
+    sucesso posterior preenche `resolvido_em` — nada é deletado (§18). A extração
+    da Etapa 6 (§14: validação falhou → retry 1x → DLQ) reutiliza esta tabela.
+    """
+
+    __tablename__ = "dlq"
+    __table_args__ = (UniqueConstraint("job", "referencia"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job: Mapped[str]
+    referencia: Mapped[str]
+    erro: Mapped[str]
+    tentativas: Mapped[int]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resolvido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class PipelineRun(Base):
     """Registro de execução de job de pipeline (§18: todo job, sem exceção)."""
 

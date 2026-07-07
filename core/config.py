@@ -32,3 +32,6 @@ class Settings(BaseSettings):
 
     database_url: str
     ipe_categorias_relevantes: tuple[str, ...] = CATEGORIAS_IPE_PADRAO
+    # Arquivos brutos baixados (PDFs). Local por agora (decisão 2026-07-07); a chave
+    # relativa gravada em documents.raw_path é a mesma que valerá no bucket no deploy.
+    raw_storage_dir: Path = _RAIZ / "data" / "raw"
