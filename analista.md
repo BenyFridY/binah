@@ -404,7 +404,7 @@ companies            (id, codigo_cvm UNIQUE, cnpj, nome_pregao, setor, situacao,
 company_aliases      (company_id, tipo [ticker|razao_social|cnpj_antigo], valor, vigente_de, vigente_ate)
 corporate_events     (company_id, tipo, data, descricao, fonte_document_id)
 
-documents            (id, company_id, protocolo_cvm UNIQUE, categoria, tipo, especie, assunto,
+documents            (id, company_id, protocolo_enet UNIQUE, protocolo_cvm NULL, categoria, tipo, especie, assunto,
                       data_referencia, data_entrega TIMESTAMPTZ, versao INT, link_download,
                       raw_path, sha256, status [descoberto|baixado|parseado|extraido|falha], substituido_por_id NULL)
 document_texts       (document_id, parser, parser_versao, texto, paginas JSONB)
@@ -537,10 +537,10 @@ Cada item abaixo é um bug de dias se descoberto tarde:
 5. **4T não existe como ITR:** o 4º trimestre é derivado: `4T = DFP (anual) − soma(1T..3T)`. Implementar como `financials_derived` com `metodo='derivado_4t'`
 6. **Plano de contas:** `CD_CONTA` é hierárquico (ex: `3.01` receita) mas contas abaixo do nível 2 variam entre empresas. Métricas derivadas (EBITDA, dívida líquida) precisam de mapeamento por empresa com fallback padrão — e EBITDA "da empresa" (release) ≠ EBITDA calculado; guardar ambos com origem
 7. **Reapresentações:** seção 12.3 — nunca sobrescrever, sempre versionar
-8. **`Data_Entrega` tem hora:** usar o timestamp completo (point-in-time intradiário) — um FR das 18h não era conhecível no pregão daquele dia
+8. **`Data_Entrega` NÃO tem hora no IPE** *(corrigido em 2026-07-07 com dado real)*: o dicionário oficial da CVM define o campo como `date` e os 24 arquivos anuais confirmam. Armazenar TIMESTAMPTZ à meia-noite America/Sao_Paulo, precisão diária documentada; backtests comparam por dia. Se surgir fonte com hora (ex.: página do rad, Etapa 3), enriquecer sem migração — a intenção original (um FR das 18h não era conhecível no pregão daquele dia) passa a valer onde houver hora
 9. **Categorias do IPE:** filtrar por `Categoria`/`Tipo` (Fato Relevante, Comunicado ao Mercado, Aviso aos Acionistas...) — o IPE tem dezenas de categorias irrelevantes (editais, procurações); a lista de categorias relevantes é config, não hardcode
 10. **Calls bilíngues:** muitas empresas fazem call com tradução simultânea em canal duplo — garantir que o áudio transcrito é o **canal original em PT** (transcrever tradução simultânea destrói o sinal de tom)
-11. **Idempotência:** `Protocolo_Entrega` é a chave natural de documento — reprocessar um ZIP nunca duplica linhas
+11. **Idempotência** *(corrigido em 2026-07-07 com dado real)*: `Protocolo_Entrega` **NÃO é único** — colide entre documentos distintos (centenas de casos/ano em 2015-2025; provado com dois PDFs diferentes sob o mesmo protocolo) e não existe antes de 2015 (100% vazio em 2003-2014). A chave natural de documento é o **`numProtocolo` do `Link_Download`** (`protocolo_enet`): presente em 100% das linhas desde 2003, zero colisões nas 737k linhas dos 24 anos. Reprocessar um ZIP nunca duplica linhas — o conflito é por `protocolo_enet`; o protocolo oficial fica guardado como metadado
 12. **Trimestre fiscal ≠ calendário** para um punhado de empresas — usar `DT_REFER`/`DT_FIM_EXERC`, nunca assumir mar/jun/set/dez
 
 ---
