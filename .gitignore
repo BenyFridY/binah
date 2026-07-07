@@ -1,0 +1,19 @@
+# Segredos — NUNCA no repo (CLAUDE.md / §18)
+.env
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editor / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Claude Code (estado local)
+.claude/settings.local.json
