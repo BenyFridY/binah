@@ -22,32 +22,41 @@ from ingestion.ipe import (
 
 FIXTURES = Path(__file__).parent / "fixtures"
 AMOSTRA_2026 = FIXTURES / "ipe_cia_aberta_2026_amostra.csv"
+AMOSTRA_2023 = FIXTURES / "ipe_cia_aberta_2023_amostra.csv"
 
-# Protocolos reais da amostra (recorte do ZIP oficial de 2026, baixado em 2026-07-07)
-FR_PETROBRAS = "009512IPE280120260137027168-94"
-BOLETIM_V1 = "009512IPE160420260119639368-65"
-BOLETIM_V3 = "009512IPE160420260381550020-83"
-BOLETIM_V4 = "009512IPE160420260458055485-70"
-PROPOSTA_V1 = "000906IPE100320260139254898-21"
-PROPOSTA_V2 = "000906IPE100320260296142167-67"
-PROPOSTA_V3 = "000906IPE100320260308519182-58"
-LINHA_DUPLICADA = "080152IPE260620260166648690-43"
-REFERENCIA_LIXO = "017884IPE300430260135920718-39"
+# Identidades reais das amostras (recortes dos ZIPs oficiais baixados em 2026-07-07).
+# protocolo_enet = numProtocolo do Link_Download: a única identidade sem colisão no dado
+# (verificado nos 24 anos publicados, 737k linhas). Protocolo_Entrega colide (centenas de
+# casos/ano em 2015-2025) e nem existe antes de 2015 — é metadado, não chave.
+FR_PETROBRAS = 1470713
+BOLETIM_V1 = 1490423
+BOLETIM_V3 = 1492968
+BOLETIM_V4 = 1494069
+PROPOSTA_V1 = 1474629
+PROPOSTA_V2 = 1474672
+PROPOSTA_V3 = 1475094
+LINHA_DUPLICADA = 1539068
+REFERENCIA_LIXO = 1502966
+PROVENTOS_SEM_PROTOCOLO = 1467104
+PROTOCOLO_COLIDIDO = "009512IPE290320230104501412-42"  # 2 docs reais distintos da Petrobras
 
 
 def _linhas_2026() -> list[LinhaIpe]:
-    return parse_ipe(AMOSTRA_2026.read_bytes()).linhas
+    return parse_ipe(AMOSTRA_2026.read_bytes())
 
 
 def _docs(linhas: list[LinhaIpe]) -> list[DocumentoVersao]:
-    return [DocumentoVersao(grupo_logico(linha), linha.versao, linha.protocolo) for linha in linhas]
+    return [
+        DocumentoVersao(grupo_logico(linha), linha.versao, linha.protocolo_enet)
+        for linha in linhas
+    ]
 
 
 def test_parse_ipe_amostra_real() -> None:
-    resultado = parse_ipe(AMOSTRA_2026.read_bytes())
-    # 19 linhas reais - 1 sem protocolo - 1 duplicata exata = 17
-    assert len(resultado.linhas) == 17
-    fato = next(linha for linha in resultado.linhas if linha.protocolo == FR_PETROBRAS)
+    linhas = parse_ipe(AMOSTRA_2026.read_bytes())
+    # 19 linhas reais - 1 duplicata exata = 18
+    assert len(linhas) == 18
+    fato = next(linha for linha in linhas if linha.protocolo_enet == FR_PETROBRAS)
     assert fato.codigo_cvm == 9512
     assert fato.categoria == "Fato Relevante"
     assert fato.tipo is None
@@ -55,27 +64,44 @@ def test_parse_ipe_amostra_real() -> None:
     assert fato.assunto == "Petrobras aumenta Reservas Provadas em 2025"
     assert fato.data_referencia == date(2026, 1, 28)
     assert fato.data_entrega == date(2026, 1, 28)
+    assert fato.protocolo == "009512IPE280120260137027168-94"
     assert fato.versao == 1
     assert fato.link_download.startswith("https://www.rad.cvm.gov.br/ENET/")
 
 
 def test_parse_ipe_dedupe_linhas_identicas() -> None:
-    # O arquivo real de 2026 traz pares de linhas byte a byte idênticas (86 casos)
-    repetidas = [linha for linha in _linhas_2026() if linha.protocolo == LINHA_DUPLICADA]
+    # O arquivo real de 2026 traz pares de linhas byte a byte idênticas (87 casos)
+    repetidas = [linha for linha in _linhas_2026() if linha.protocolo_enet == LINHA_DUPLICADA]
     assert len(repetidas) == 1
 
 
-def test_parse_ipe_pula_linha_sem_protocolo() -> None:
-    # 392 linhas reais de 2026 vêm sem Protocolo_Entrega (todas "Relatório Proventos")
-    resultado = parse_ipe(AMOSTRA_2026.read_bytes())
-    assert resultado.sem_protocolo == 1
-    assert all(linha.protocolo for linha in resultado.linhas)
-    assert not any(linha.categoria == "Relatório Proventos" for linha in resultado.linhas)
+def test_parse_ipe_mantem_linha_sem_protocolo() -> None:
+    # De 2003 a 2015, 100% das linhas vêm sem Protocolo_Entrega (o campo não existia);
+    # descartá-las apagaria o histórico inteiro — a identidade é o protocolo_enet
+    linha = next(
+        linha for linha in _linhas_2026() if linha.protocolo_enet == PROVENTOS_SEM_PROTOCOLO
+    )
+    assert linha.protocolo is None
+    assert linha.categoria == "Relatório Proventos"
+
+
+def test_parse_ipe_protocolo_colidido_mantem_os_dois_documentos() -> None:
+    # Caso real de 2023: dois comunicados distintos da Petrobras com o MESMO
+    # Protocolo_Entrega (falha crônica da CVM: centenas de casos/ano em 2015-2025).
+    # Deduplicar pelo protocolo descartaria um documento real silenciosamente.
+    linhas = parse_ipe(AMOSTRA_2023.read_bytes())
+    assert len(linhas) == 2
+    assert {linha.protocolo for linha in linhas} == {PROTOCOLO_COLIDIDO}
+    assert {linha.protocolo_enet for linha in linhas} == {1079828, 1079833}
+    assert {linha.assunto for linha in linhas} == {
+        "Caderno do Clima 2022",
+        "Petrobras sobre Caderno do Clima",
+    }
 
 
 def test_parse_ipe_data_referencia_com_ano_lixo() -> None:
     # Empresas digitam errado: ano 3026 existe no arquivo real e não pode quebrar o parse
-    linha = next(linha for linha in _linhas_2026() if linha.protocolo == REFERENCIA_LIXO)
+    linha = next(linha for linha in _linhas_2026() if linha.protocolo_enet == REFERENCIA_LIXO)
     assert linha.data_referencia == date(3026, 4, 30)
 
 
@@ -110,8 +136,18 @@ def test_vincular_versoes_grupo_ambiguo_sem_vinculo() -> None:
     assert sorted(linha.versao for linha in avisos) == [1, 1, 2, 2]
     vinculos = vincular_versoes(_docs(avisos))
     assert vinculos.grupos_ambiguos == 1
-    assert set(vinculos.alvos) == {linha.protocolo for linha in avisos}
+    assert set(vinculos.alvos) == {linha.protocolo_enet for linha in avisos}
     assert all(alvo is None for alvo in vinculos.alvos.values())
+
+
+def test_obter_linhas_dedupe_protocolo_entre_arquivos() -> None:
+    # Real: 3 documentos de 2023 reaparecem no arquivo de 2024 — e protocolos até
+    # colidem entre arquivos. O dedupe entre fontes usa o protocolo_enet.
+    from ingestion.carga_ipe import obter_linhas_das_fontes
+
+    linhas = obter_linhas_das_fontes([AMOSTRA_2026, AMOSTRA_2026], anos=[])
+    assert len(linhas) == 18  # idêntico a parsear o arquivo uma vez
+    assert len({linha.protocolo_enet for linha in linhas}) == 18
 
 
 def test_baixar_ipe_retry_backoff_e_404() -> None:
@@ -146,20 +182,9 @@ def test_baixar_ipe_retry_backoff_e_404() -> None:
         baixar_ipe(cliente, 2026, espera=lambda _: None)
 
 
-def test_obter_linhas_dedupe_protocolo_entre_arquivos() -> None:
-    # Real: 3 protocolos de 2023 reaparecem no arquivo de 2024 (documento re-listado).
-    # O mesmo arquivo duas vezes prova a regra: cada protocolo entra uma única vez.
-    from ingestion.carga_ipe import obter_linhas_das_fontes
-
-    resultado = obter_linhas_das_fontes([AMOSTRA_2026, AMOSTRA_2026], anos=[])
-    assert len(resultado.linhas) == 17  # idêntico a parsear o arquivo uma vez
-    assert len({linha.protocolo for linha in resultado.linhas}) == 17
-    assert resultado.sem_protocolo == 2  # contagem de linhas do CSV, por arquivo lido
-
-
 def test_meia_noite_sp() -> None:
-    # Decisão 2026-07-07: IPE só tem a data da entrega (§15.8 não vale aqui);
-    # armazenamos TIMESTAMPTZ à meia-noite de São Paulo, precisão diária
+    # Decisão 2026-07-07: IPE só tem a data da entrega (confirmado no dicionário oficial:
+    # campo tipo date); armazenamos TIMESTAMPTZ à meia-noite de São Paulo, precisão diária
     momento = meia_noite_sp(date(2026, 5, 13))
     assert momento.isoformat() == "2026-05-13T00:00:00-03:00"
     assert momento.astimezone(UTC).isoformat() == "2026-05-13T03:00:00+00:00"
