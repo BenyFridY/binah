@@ -2,3 +2,5 @@
 *.png binary
 *.pdf binary
 *.zip binary
+# fixtures reais da CVM/B3: bytes preservados (ISO-8859-1, CRLF originais)
+tests/fixtures/* binary
