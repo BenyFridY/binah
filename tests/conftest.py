@@ -57,25 +57,60 @@ def amostras_ipe() -> list[LinhaIpe]:
     return linhas
 
 
+def _criar_banco_se_preciso(url_admin: sa.URL, nome: str) -> None:
+    engine = sa.create_engine(url_admin, isolation_level="AUTOCOMMIT")
+    try:
+        with engine.connect() as conn:
+            existe = conn.execute(
+                sa.text("SELECT 1 FROM pg_database WHERE datname = :nome"), {"nome": nome}
+            ).scalar()
+            if not existe:
+                conn.execute(sa.text(f'CREATE DATABASE "{nome}"'))
+    finally:
+        engine.dispose()
+
+
 @pytest.fixture
-def banco(universo_amostra: list[EmpresaUniverso]) -> Iterator[sa.Engine]:
-    """Postgres local migrado até head, zerado e com Petrobras+Bradesco carregadas."""
+def url_banco_teste(monkeypatch: pytest.MonkeyPatch) -> sa.URL:
+    """Aponta o teste para o banco `<nome>_test` (criado se preciso) — NUNCA o real.
+
+    A suíte trunca tabelas e grava progresso de pipeline (status/raw_path/sha256),
+    e a carga — corretamente — nunca reseta progresso; contra o banco real isso
+    deixava documentos 'baixados' órfãos (visto em 2026-07-07). DATABASE_URL do
+    ambiente tem prioridade sobre o .env, então alembic/env.py e qualquer
+    Settings() dentro do teste passam a enxergar o banco de teste.
+    """
+    from core.config import Settings
+
+    url_real = sa.engine.make_url(Settings().database_url)
+    url_teste = url_real.set(database=f"{url_real.database}_test")
+    _criar_banco_se_preciso(url_real, str(url_teste.database))
+    monkeypatch.setenv("DATABASE_URL", url_teste.render_as_string(hide_password=False))
+    return url_teste
+
+
+@pytest.fixture
+def banco(
+    universo_amostra: list[EmpresaUniverso], url_banco_teste: sa.URL
+) -> Iterator[sa.Engine]:
+    """Banco de teste migrado até head, zerado e com Petrobras+Bradesco carregadas."""
     from alembic.config import Config
 
     from alembic import command
-    from core.config import Settings
     from ingestion.carga_universo import carregar_universo
 
     cfg = Config(str(RAIZ / "alembic.ini"))
     cfg.set_main_option("script_location", str(RAIZ / "alembic"))
     command.upgrade(cfg, "head")
 
-    engine = sa.create_engine(Settings().database_url)
+    engine = sa.create_engine(url_banco_teste)
     with engine.begin() as conn:
-        tabelas = "documents, company_aliases, companies, pipeline_runs"
-        if sa.inspect(conn).has_table("dlq"):  # nasce na migração da Etapa 3
-            tabelas += ", dlq"
-        conn.execute(sa.text(f"TRUNCATE {tabelas} RESTART IDENTITY"))
+        conn.execute(
+            sa.text(
+                "TRUNCATE documents, company_aliases, companies, pipeline_runs, dlq "
+                "RESTART IDENTITY"
+            )
+        )
     carregar_universo(engine, universo_amostra)
     yield engine
     engine.dispose()

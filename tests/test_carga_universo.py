@@ -1,7 +1,8 @@
-"""Etapa 1 — migração e carga idempotente do universo no Postgres local (integração)."""
+"""Etapa 1 — migração e carga idempotente do universo no Postgres de teste (integração).
 
-from collections.abc import Iterator
-from pathlib import Path
+A fixture `banco` (conftest) entrega o banco de teste já com o universo amostral
+carregado; a carga é idempotente, então recarregar aqui não duplica nada.
+"""
 
 import pytest
 import sqlalchemy as sa
@@ -10,31 +11,6 @@ from ingestion.carga_universo import JOB_CARGA_UNIVERSO, carregar_universo, exec
 from ingestion.universo import EmpresaUniverso, TickersNaoMapeadosError
 
 pytestmark = pytest.mark.integration
-
-RAIZ = Path(__file__).resolve().parent.parent
-
-
-@pytest.fixture
-def banco() -> Iterator[sa.Engine]:
-    """Postgres local migrado até head, com as tabelas do universo zeradas."""
-    from alembic.config import Config
-
-    from alembic import command
-    from core.config import Settings
-
-    cfg = Config(str(RAIZ / "alembic.ini"))
-    cfg.set_main_option("script_location", str(RAIZ / "alembic"))
-    command.upgrade(cfg, "head")
-
-    engine = sa.create_engine(Settings().database_url)
-    with engine.begin() as conn:
-        conn.execute(
-            sa.text(
-                "TRUNCATE documents, company_aliases, companies, pipeline_runs RESTART IDENTITY"
-            )
-        )
-    yield engine
-    engine.dispose()
 
 
 def _contagens(engine: sa.Engine) -> tuple[int, int]:
