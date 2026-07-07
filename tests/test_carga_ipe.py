@@ -102,9 +102,7 @@ def test_carga_ipe_protocolo_colidido_grava_os_dois_documentos(banco: sa.Engine)
     executar_carga(banco, _amostras, CATEGORIAS_IPE_PADRAO)
     with banco.connect() as conn:
         linhas = conn.execute(
-            sa.text(
-                "SELECT protocolo_enet, assunto FROM documents WHERE protocolo_cvm = :p"
-            ),
+            sa.text("SELECT protocolo_enet, assunto FROM documents WHERE protocolo_cvm = :p"),
             {"p": PROTOCOLO_COLIDIDO},
         ).all()
     assert {linha.protocolo_enet for linha in linhas} == {1079828, 1079833}

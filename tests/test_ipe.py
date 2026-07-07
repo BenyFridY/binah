@@ -47,8 +47,7 @@ def _linhas_2026() -> list[LinhaIpe]:
 
 def _docs(linhas: list[LinhaIpe]) -> list[DocumentoVersao]:
     return [
-        DocumentoVersao(grupo_logico(linha), linha.versao, linha.protocolo_enet)
-        for linha in linhas
+        DocumentoVersao(grupo_logico(linha), linha.versao, linha.protocolo_enet) for linha in linhas
     ]
 
 

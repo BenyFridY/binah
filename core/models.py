@@ -71,11 +71,14 @@ class CompanyAlias(Base):
 class Document(Base):
     """Documento IPE descoberto nos metadados da CVM (§12.2) — Etapa 2.
 
-    `data_entrega` tem precisão DIÁRIA: o CSV do IPE só traz a data (validado em
-    2025 e 2026, sem hora), armazenada à meia-noite America/Sao_Paulo (decisão
-    2026-07-07). `substituido_por_id` liga reapresentações (§12.3) apenas quando a
-    cadeia de versões é inequívoca — o IPE não tem chave de identidade de documento,
-    então grupos ambíguos ficam sem vínculo (nunca vincular errado).
+    A identidade única é `protocolo_enet` (numProtocolo do link de download): zero
+    colisões nos 24 anos publicados. `protocolo_cvm` (Protocolo_Entrega) é metadado —
+    colide entre documentos distintos (2015-2025) e não existe antes de 2015; o §15.11
+    o supunha único e o dado real desmentiu (decisão 2026-07-08). `data_entrega` tem
+    precisão DIÁRIA: o CSV do IPE só traz a data (confirmado no dicionário oficial),
+    armazenada à meia-noite America/Sao_Paulo. `substituido_por_id` liga
+    reapresentações (§12.3) apenas quando a cadeia de versões é inequívoca — grupos
+    ambíguos ficam sem vínculo (nunca vincular errado).
     """
 
     __tablename__ = "documents"
@@ -83,7 +86,8 @@ class Document(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
-    protocolo_cvm: Mapped[str] = mapped_column(unique=True)
+    protocolo_enet: Mapped[int] = mapped_column(unique=True)
+    protocolo_cvm: Mapped[str | None]
     categoria: Mapped[str]
     tipo: Mapped[str | None]
     especie: Mapped[str | None]

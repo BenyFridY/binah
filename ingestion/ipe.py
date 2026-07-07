@@ -1,23 +1,28 @@
 """Metadados IPE da CVM (Etapa 2): parse, filtro, vínculo de versões e download.
 
 Tudo aqui é determinístico (§14: LLM nunca faz trabalho que código faz melhor).
-Realidades do dado validadas em 2026-07-07 contra os ZIPs oficiais de 2025 e 2026:
+Realidades do dado validadas em 2026-07-07 contra os 24 ZIPs oficiais (2003-2026,
+737k linhas):
 
-- latin-1, separador `;` (§15.1); `Data_Entrega` traz SÓ a data, sem hora (§15.8
-  não vale para o IPE) — armazenamento à meia-noite America/Sao_Paulo;
-- `Protocolo_Entrega` é único por versão (chave de idempotência, §15.11), mas o
-  arquivo tem linhas byte a byte duplicadas e linhas sem protocolo ("Relatório
-  Proventos") — deduplicadas/puladas com contagem;
-- não existe chave de identidade de documento: o vínculo de reapresentações
-  (§12.3) usa a chave lógica (empresa, categoria, tipo, espécie, data_referência,
-  assunto) e SÓ liga cadeias inequívocas — grupo com duas entregas na mesma
-  versão fica sem vínculo (vincular errado esconderia documento real).
+- latin-1, separador `;` (§15.1); `Data_Entrega` traz SÓ a data, sem hora
+  (confirmado no dicionário oficial: tipo date) — meia-noite America/Sao_Paulo;
+- **a identidade de uma entrega é o `numProtocolo` do Link_Download**
+  (`protocolo_enet`): presente em 100% das linhas desde 2003, zero colisões.
+  O `Protocolo_Entrega` NÃO serve de chave (§15.11 estava errado): colide em
+  centenas de casos/ano (2015-2025, provado com dois PDFs distintos sob o mesmo
+  protocolo) e nem existe antes de 2015 — fica guardado como metadado;
+- o arquivo tem linhas byte a byte duplicadas (deduplicadas pelo protocolo_enet);
+- não existe chave de identidade de DOCUMENTO (entre versões): o vínculo de
+  reapresentações (§12.3) usa a chave lógica (empresa, categoria, tipo, espécie,
+  data_referência, assunto) e SÓ liga cadeias inequívocas — grupo com duas
+  entregas na mesma versão fica sem vínculo (vincular errado esconderia doc real).
 """
 
 from __future__ import annotations
 
 import csv
 import io
+import re
 import time
 import zipfile
 from collections import defaultdict
@@ -34,6 +39,9 @@ URL_IPE_ZIP = "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/IPE/DADOS/ipe_cia_a
 ENCODING_CVM = "iso-8859-1"  # §15.1: CSVs da CVM são latin-1, nunca UTF-8
 FUSO_SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 
+# Identidade da entrega no sistema ENET da CVM, embutida no link de download.
+_RE_PROTOCOLO_ENET = re.compile(r"numProtocolo=(\d+)")
+
 _TENTATIVAS_DOWNLOAD = 3
 _BACKOFF_INICIAL_SEGUNDOS = 1.0
 
@@ -48,14 +56,10 @@ class LinhaIpe(BaseModel):
     assunto: str | None
     data_referencia: date | None
     data_entrega: date  # precisão diária: o CSV do IPE não tem hora
-    protocolo: str
+    protocolo_enet: int  # numProtocolo do link — a identidade única da entrega
+    protocolo: str | None  # Protocolo_Entrega oficial: colide e falta antes de 2015
     versao: int
     link_download: str
-
-
-class ResultadoParseIpe(NamedTuple):
-    linhas: list[LinhaIpe]
-    sem_protocolo: int  # linhas reais sem Protocolo_Entrega (puladas: sem chave de idempotência)
 
 
 class DocumentoVersao(NamedTuple):
@@ -63,11 +67,11 @@ class DocumentoVersao(NamedTuple):
 
     grupo: tuple[object, ...]
     versao: int
-    protocolo: str
+    protocolo_enet: int
 
 
 class VinculosVersoes(NamedTuple):
-    alvos: dict[str, str | None]  # protocolo -> protocolo da versão substituta (None = vigente)
+    alvos: dict[int, int | None]  # protocolo_enet -> enet da versão substituta (None = vigente)
     grupos_ambiguos: int
 
 
@@ -79,20 +83,19 @@ def _data_opcional(texto: str) -> date | None:
     return date.fromisoformat(texto) if texto else None
 
 
-def parse_ipe(dados: bytes) -> ResultadoParseIpe:
-    """Lê o CSV anual do IPE; deduplica linhas idênticas e pula linhas sem protocolo."""
+def parse_ipe(dados: bytes) -> list[LinhaIpe]:
+    """Lê o CSV anual do IPE; deduplica linhas idênticas pelo protocolo_enet."""
     leitor = csv.DictReader(io.StringIO(dados.decode(ENCODING_CVM)), delimiter=";")
     linhas: list[LinhaIpe] = []
-    protocolos_vistos: set[str] = set()
-    sem_protocolo = 0
+    vistos: set[int] = set()
     for linha in leitor:
-        protocolo = linha["Protocolo_Entrega"]
-        if not protocolo:
-            sem_protocolo += 1
-            continue
-        if protocolo in protocolos_vistos:
+        vinculo = _RE_PROTOCOLO_ENET.search(linha["Link_Download"])
+        if vinculo is None:  # nunca visto em 737k linhas — falha alto se a CVM mudar o link
+            raise ValueError(f"Link_Download sem numProtocolo: {linha['Link_Download']!r}")
+        protocolo_enet = int(vinculo.group(1))
+        if protocolo_enet in vistos:
             continue  # pares byte a byte idênticos existem no arquivo oficial
-        protocolos_vistos.add(protocolo)
+        vistos.add(protocolo_enet)
         linhas.append(
             LinhaIpe(
                 codigo_cvm=int(linha["Codigo_CVM"]),
@@ -102,12 +105,13 @@ def parse_ipe(dados: bytes) -> ResultadoParseIpe:
                 assunto=_opcional(linha["Assunto"]),
                 data_referencia=_data_opcional(linha["Data_Referencia"]),
                 data_entrega=date.fromisoformat(linha["Data_Entrega"]),
-                protocolo=protocolo,
+                protocolo_enet=protocolo_enet,
+                protocolo=_opcional(linha["Protocolo_Entrega"]),
                 versao=int(linha["Versao"]),
                 link_download=linha["Link_Download"],
             )
         )
-    return ResultadoParseIpe(linhas, sem_protocolo)
+    return linhas
 
 
 def filtrar_ipe(
@@ -143,19 +147,19 @@ def vincular_versoes(docs: Iterable[DocumentoVersao]) -> VinculosVersoes:
     for doc in docs:
         grupos[doc.grupo].append(doc)
 
-    alvos: dict[str, str | None] = {}
+    alvos: dict[int, int | None] = {}
     grupos_ambiguos = 0
     for membros in grupos.values():
         versoes = [doc.versao for doc in membros]
         if len(set(versoes)) != len(versoes):
             grupos_ambiguos += 1
             for doc in membros:
-                alvos[doc.protocolo] = None
+                alvos[doc.protocolo_enet] = None
             continue
         ordenados = sorted(membros, key=lambda doc: doc.versao)
         for anterior, seguinte in pairwise(ordenados):
-            alvos[anterior.protocolo] = seguinte.protocolo
-        alvos[ordenados[-1].protocolo] = None
+            alvos[anterior.protocolo_enet] = seguinte.protocolo_enet
+        alvos[ordenados[-1].protocolo_enet] = None
     return VinculosVersoes(alvos, grupos_ambiguos)
 
 
