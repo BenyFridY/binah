@@ -1,6 +1,5 @@
 """Etapa 2 — migração de documents e carga IPE idempotente no Postgres local (integração)."""
 
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -9,13 +8,10 @@ import sqlalchemy as sa
 
 from core.config import CATEGORIAS_IPE_PADRAO
 from ingestion.carga_ipe import JOB_CARGA_IPE, executar_carga
-from ingestion.carga_universo import carregar_universo
 from ingestion.ipe import LinhaIpe, parse_ipe
-from ingestion.universo import EmpresaUniverso
 
 pytestmark = pytest.mark.integration
 
-RAIZ = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).parent / "fixtures"
 
 FR_PETROBRAS = 1470713
@@ -35,30 +31,6 @@ def _amostras() -> list[LinhaIpe]:
     ):
         linhas.extend(parse_ipe((FIXTURES / nome).read_bytes()))
     return linhas
-
-
-@pytest.fixture
-def banco(universo_amostra: list[EmpresaUniverso]) -> Iterator[sa.Engine]:
-    """Postgres local migrado até head, zerado e com Petrobras+Bradesco carregadas."""
-    from alembic.config import Config
-
-    from alembic import command
-    from core.config import Settings
-
-    cfg = Config(str(RAIZ / "alembic.ini"))
-    cfg.set_main_option("script_location", str(RAIZ / "alembic"))
-    command.upgrade(cfg, "head")
-
-    engine = sa.create_engine(Settings().database_url)
-    with engine.begin() as conn:
-        conn.execute(
-            sa.text(
-                "TRUNCATE documents, company_aliases, companies, pipeline_runs RESTART IDENTITY"
-            )
-        )
-    carregar_universo(engine, universo_amostra)
-    yield engine
-    engine.dispose()
 
 
 def _substituicoes(engine: sa.Engine) -> dict[int, int | None]:
