@@ -120,8 +120,7 @@ def test_carga_ipe_preserva_status_e_colunas_de_download(banco: sa.Engine) -> No
     with banco.connect() as conn:
         linha = conn.execute(
             sa.text(
-                "SELECT status, raw_path, sha256, assunto FROM documents "
-                "WHERE protocolo_cvm = :p"
+                "SELECT status, raw_path, sha256, assunto FROM documents WHERE protocolo_cvm = :p"
             ),
             {"p": FR_PETROBRAS},
         ).one()
@@ -166,9 +165,7 @@ def test_carga_ipe_registra_pipeline_run(banco: sa.Engine) -> None:
 
     with banco.connect() as conn:
         linha = conn.execute(
-            sa.text(
-                "SELECT job, status, docs_processados, terminado, erros FROM pipeline_runs"
-            )
+            sa.text("SELECT job, status, docs_processados, terminado, erros FROM pipeline_runs")
         ).one()
     assert linha.job == JOB_CARGA_IPE
     assert linha.status == "sucesso"

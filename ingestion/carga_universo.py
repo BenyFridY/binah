@@ -24,7 +24,8 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from core.models import Company, CompanyAlias, PipelineRun
+from core.models import Company, CompanyAlias
+from ingestion.pipeline import registrar_execucao
 from ingestion.universo import (
     EmpresaUniverso,
     TickersNaoMapeadosError,
@@ -81,31 +82,9 @@ def executar_carga(
     engine: sa.Engine, montar: Callable[[], list[EmpresaUniverso]]
 ) -> tuple[int, int]:
     """Executa a montagem + carga com registro em pipeline_runs; falha registra e propaga."""
-    with Session(engine) as sessao, sessao.begin():
-        execucao = PipelineRun(
-            job=JOB_CARGA_UNIVERSO,
-            iniciado=datetime.now(tz=UTC),
-            status="executando",
-            docs_processados=0,
-        )
-        sessao.add(execucao)
-        sessao.flush()
-        execucao_id = execucao.id
-
-    def _finalizar(**valores: object) -> None:
-        with Session(engine) as sessao, sessao.begin():
-            sessao.execute(
-                sa.update(PipelineRun)
-                .where(PipelineRun.id == execucao_id)
-                .values(terminado=datetime.now(tz=UTC), **valores)
-            )
-
-    try:
+    with registrar_execucao(engine, JOB_CARGA_UNIVERSO) as execucao:
         contagem = carregar_universo(engine, montar())
-    except Exception as exc:
-        _finalizar(status="falha", erros={"erro": str(exc)})
-        raise
-    _finalizar(status="sucesso", docs_processados=contagem[0])
+        execucao.docs_processados = contagem[0]
     return contagem
 
 

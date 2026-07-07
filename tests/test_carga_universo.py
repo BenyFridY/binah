@@ -28,7 +28,11 @@ def banco() -> Iterator[sa.Engine]:
 
     engine = sa.create_engine(Settings().database_url)
     with engine.begin() as conn:
-        conn.execute(sa.text("TRUNCATE company_aliases, companies, pipeline_runs RESTART IDENTITY"))
+        conn.execute(
+            sa.text(
+                "TRUNCATE documents, company_aliases, companies, pipeline_runs RESTART IDENTITY"
+            )
+        )
     yield engine
     engine.dispose()
 

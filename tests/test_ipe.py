@@ -45,7 +45,7 @@ def _docs(linhas: list[LinhaIpe]) -> list[DocumentoVersao]:
 
 def test_parse_ipe_amostra_real() -> None:
     resultado = parse_ipe(AMOSTRA_2026.read_bytes())
-    # 19 linhas reais − 1 sem protocolo − 1 duplicata exata = 17
+    # 19 linhas reais - 1 sem protocolo - 1 duplicata exata = 17
     assert len(resultado.linhas) == 17
     fato = next(linha for linha in resultado.linhas if linha.protocolo == FR_PETROBRAS)
     assert fato.codigo_cvm == 9512
@@ -81,15 +81,13 @@ def test_parse_ipe_data_referencia_com_ano_lixo() -> None:
 
 def test_filtrar_ipe_por_categoria_e_universo() -> None:
     filtradas = filtrar_ipe(_linhas_2026(), CATEGORIAS_IPE_PADRAO, {9512, 906})
-    assert len(filtradas) == 9  # Petrobras: FR + 3 boletins + comunicado; Bradesco: 3 propostas + DF
+    assert len(filtradas) == 9  # Petrobras: FR + 3 boletins + comunicado; Bradesco: 3 + DF
     assert {linha.codigo_cvm for linha in filtradas} == {9512, 906}
     assert all(linha.categoria in CATEGORIAS_IPE_PADRAO for linha in filtradas)
 
 
 def test_vincular_versoes_cadeia_simples() -> None:
-    proposta = [
-        linha for linha in _linhas_2026() if linha.especie == "Proposta da Administração"
-    ]
+    proposta = [linha for linha in _linhas_2026() if linha.especie == "Proposta da Administração"]
     assert sorted(linha.versao for linha in proposta) == [1, 2, 3]
     vinculos = vincular_versoes(_docs(proposta))
     assert vinculos.grupos_ambiguos == 0
@@ -98,9 +96,7 @@ def test_vincular_versoes_cadeia_simples() -> None:
 
 def test_vincular_versoes_cadeia_com_lacuna() -> None:
     # Caso real da Petrobras: v2 sumiu do arquivo oficial; a cadeia liga v1→v3→v4
-    boletins = [
-        linha for linha in _linhas_2026() if linha.especie == "Boletim de voto a distância"
-    ]
+    boletins = [linha for linha in _linhas_2026() if linha.especie == "Boletim de voto a distância"]
     assert sorted(linha.versao for linha in boletins) == [1, 3, 4]
     vinculos = vincular_versoes(_docs(boletins))
     assert vinculos.grupos_ambiguos == 0
@@ -143,9 +139,11 @@ def test_baixar_ipe_retry_backoff_e_404() -> None:
         assert baixar_ipe(cliente, 1999, espera=esperas.append) is None
     assert esperas == [1.0, 2.0]  # 404 é resposta definitiva, não gera retry
 
-    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503))) as cliente:
-        with pytest.raises(httpx.HTTPStatusError):
-            baixar_ipe(cliente, 2026, espera=lambda _: None)  # 3 falhas seguidas propagam
+    with (
+        httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503))) as cliente,
+        pytest.raises(httpx.HTTPStatusError),  # 3 falhas seguidas propagam
+    ):
+        baixar_ipe(cliente, 2026, espera=lambda _: None)
 
 
 def test_meia_noite_sp() -> None:

@@ -9,7 +9,6 @@ from ingestion.universo import (
     EmpresaUniverso,
     mesclar_fca,
     montar_universo,
-    parse_busca_b3,
     parse_cadastro,
     parse_carteira,
     parse_fca_valor_mobiliario,
