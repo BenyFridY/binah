@@ -15,6 +15,7 @@ import httpx
 import pytest
 
 from ingestion.financials import (
+    LinhaFinancial,
     baixar_financials,
     derivar_4t,
     parse_demonstracao,
@@ -27,16 +28,16 @@ PETROBRAS = 9512
 BRADESCO = 906
 VIVARA = 24805
 
-# Números reais do 4T25 da Petrobras (escala MIL nos arquivos → normalizados ×1000).
+# Números reais do 4T25 da Petrobras (escala MIL nos arquivos → normalizados x1000).
 # Consistência interna conferida à mão: 1T (123.144.000) + 2T isolado (119.128.000)
 # + 3T isolado (127.906.000) = acumulado 3T oficial (370.178.000), centavo a centavo.
 RECEITA_ANUAL_2025 = Decimal("497549000000")
 RECEITA_ACUMULADA_3T = Decimal("370178000000")
-RECEITA_4T = Decimal("127371000000")  # anual − acumulado 3T
-LUCRO_4T = Decimal("15653000000")  # 110.605.000 − 94.952.000 (MIL)
+RECEITA_4T = Decimal("127371000000")  # anual - acumulado 3T
+LUCRO_4T = Decimal("15653000000")  # 110.605.000 - 94.952.000 (MIL)
 
 
-def _dre_itr():  # type: ignore[no-untyped-def]
+def _dre_itr() -> list[LinhaFinancial]:
     return parse_demonstracao(
         (FIXTURES / "itr_dre_con_2025_amostra.csv").read_bytes(),
         doc_type="ITR",
@@ -45,7 +46,7 @@ def _dre_itr():  # type: ignore[no-untyped-def]
     )
 
 
-def _dre_dfp():  # type: ignore[no-untyped-def]
+def _dre_dfp() -> list[LinhaFinancial]:
     return parse_demonstracao(
         (FIXTURES / "dfp_dre_con_2025_amostra.csv").read_bytes(),
         doc_type="DFP",
@@ -58,9 +59,7 @@ def test_parse_metadado_tem_reapresentacao_real() -> None:
     # A data de entrega (DT_RECEB) SÓ existe no CSV de metadado do ZIP; o join é por
     # (codigo_cvm, dt_refer, versao). O 2T25 da Petrobras foi reapresentado no MESMO
     # dia: v1 e v2 convivem no metadado (caso real de §12.3).
-    entregas = parse_metadado(
-        (FIXTURES / "itr_meta_2025_amostra.csv").read_bytes(), doc_type="ITR"
-    )
+    entregas = parse_metadado((FIXTURES / "itr_meta_2025_amostra.csv").read_bytes(), doc_type="ITR")
     assert len(entregas) == 10  # Petrobras 4 (1T, 2T v1, 2T v2, 3T) + Bradesco 3 + Vivara 3
     petro_2t = [
         e for e in entregas if e.codigo_cvm == PETROBRAS and e.dt_refer == date(2025, 6, 30)
@@ -72,7 +71,7 @@ def test_parse_metadado_tem_reapresentacao_real() -> None:
 
 def test_parse_demonstracao_filtra_ultimo_e_normaliza_escala() -> None:
     # §15.3: cada linha vem em par ÚLTIMO/PENÚLTIMO — só ÚLTIMO entra (o comparativo
-    # é derivável). §15.2: ESCALA_MOEDA=MIL normaliza ×1000 com escala_aplicada=True;
+    # é derivável). §15.2: ESCALA_MOEDA=MIL normaliza x1000 com escala_aplicada=True;
     # UNIDADE (Vivara, caso real) fica intacta com escala_aplicada=False.
     linhas = _dre_dfp()
     assert len(linhas) == 123  # 246 linhas brutas, metade é PENÚLTIMO
@@ -114,7 +113,7 @@ def test_parse_demonstracao_distingue_trimestre_de_acumulado() -> None:
 
 def test_parse_dmpl_tem_coluna_df() -> None:
     # DMPL é a única demonstração com COLUNA_DF (componente do PL): a MESMA conta
-    # aparece N vezes, uma por coluna — sem coluna_df na chave, N−1 linhas somem.
+    # aparece N vezes, uma por coluna — sem coluna_df na chave, N-1 linhas somem.
     linhas = parse_demonstracao(
         (FIXTURES / "itr_dmpl_con_2025_amostra.csv").read_bytes(),
         doc_type="ITR",
@@ -142,7 +141,7 @@ def test_parse_bpa_sem_dt_ini() -> None:
 
 
 def test_derivar_4t_por_conta_com_numeros_reais() -> None:
-    # §15.5: 4T não existe como ITR → 4T = DFP (anual) − acumulado 3T, por conta.
+    # §15.5: 4T não existe como ITR → 4T = DFP (anual) - acumulado 3T, por conta.
     # Números conferidos à mão contra o release do 4T25 da Petrobras.
     resultado = derivar_4t(_dre_dfp() + _dre_itr())
     por_conta = {

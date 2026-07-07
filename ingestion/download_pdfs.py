@@ -24,20 +24,19 @@ import hashlib
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
 
 import httpx
 import sqlalchemy as sa
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from core.config import Settings
-from core.models import DeadLetter, Document
+from core.models import Document
 from ingestion.http import get_com_retry
 from ingestion.ipe import FUSO_SAO_PAULO
-from ingestion.pipeline import registrar_execucao
+from ingestion.pipeline import registrar_carta_dlq, registrar_execucao, resolver_carta_dlq
 
 JOB_DOWNLOAD_PDFS = "download_pdfs"
 
@@ -169,7 +168,6 @@ def _gravar_download(
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_bytes(conteudo)
 
-    agora = datetime.now(tz=UTC)
     with Session(engine) as sessao, sessao.begin():
         sessao.execute(
             sa.update(Document)
@@ -180,43 +178,15 @@ def _gravar_download(
                 status="baixado",
             )
         )
-        sessao.execute(  # sucesso fecha a carta aberta na dlq, se houver
-            sa.update(DeadLetter)
-            .where(
-                DeadLetter.job == JOB_DOWNLOAD_PDFS,
-                DeadLetter.referencia == str(doc.protocolo_enet),
-                DeadLetter.resolvido_em.is_(None),
-            )
-            .values(resolvido_em=agora, atualizado_em=agora)
-        )
+        resolver_carta_dlq(sessao, JOB_DOWNLOAD_PDFS, str(doc.protocolo_enet))
 
 
 def _registrar_falha(
     engine: sa.Engine, doc_id: int, protocolo_enet: int, excecao: Exception
 ) -> None:
-    agora = datetime.now(tz=UTC)
     with Session(engine) as sessao, sessao.begin():
         sessao.execute(sa.update(Document).where(Document.id == doc_id).values(status="falha"))
-        sessao.execute(
-            insert(DeadLetter)
-            .values(
-                job=JOB_DOWNLOAD_PDFS,
-                referencia=str(protocolo_enet),
-                erro=str(excecao),
-                tentativas=1,
-                criado_em=agora,
-                atualizado_em=agora,
-            )
-            .on_conflict_do_update(
-                index_elements=[DeadLetter.job, DeadLetter.referencia],
-                set_={
-                    "erro": str(excecao),
-                    "tentativas": DeadLetter.tentativas + 1,
-                    "atualizado_em": agora,
-                    "resolvido_em": None,
-                },
-            )
-        )
+        registrar_carta_dlq(sessao, JOB_DOWNLOAD_PDFS, str(protocolo_enet), str(excecao))
 
 
 def main(argv: Sequence[str] | None = None) -> int:

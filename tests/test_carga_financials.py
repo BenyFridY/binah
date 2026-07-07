@@ -200,9 +200,7 @@ def test_carga_preserva_entregas_ausentes_do_arquivo_regenerado(banco: sa.Engine
 
     dre_original = (FIXTURES / "itr_dre_con_2025_amostra.csv").read_bytes()
     sem_2t = b"\n".join(
-        linha
-        for linha in dre_original.split(b"\n")
-        if linha.split(b";")[1:2] != [b"2025-06-30"]
+        linha for linha in dre_original.split(b"\n") if linha.split(b";")[1:2] != [b"2025-06-30"]
     )
     executar_carga(banco, _fontes(itr=_zip_itr(dre=sem_2t)), DEMONSTRACOES_TESTE)
 

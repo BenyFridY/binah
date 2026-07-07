@@ -166,7 +166,7 @@ class Financial(Base):
 
 
 class FinancialDerived(Base):
-    """Métrica derivada por código (§12.2) — Etapa 4: 4T = DFP − acumulado 3T (§15.5).
+    """Métrica derivada por código (§12.2) — Etapa 4: 4T = DFP - acumulado 3T (§15.5).
 
     Uma linha por conta consolidada das demonstrações de fluxo (decisão do Beny:
     derivar tudo, não perder info). `metrica` é rótulo semântico anulável — só
