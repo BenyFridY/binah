@@ -230,6 +230,111 @@ def test_derivacao_4t_no_banco(banco: sa.Engine) -> None:
     assert set(empresas) == {9512, 906}  # Petrobras e Bradesco; Vivara fora do universo
 
 
+def _zip_itr_2021_bradsaude() -> bytes:
+    return _zip_bytes(
+        {
+            "itr_cia_aberta_2021.csv": (FIXTURES / "itr_meta_2021_bradsaude.csv").read_bytes(),
+            "itr_cia_aberta_BPA_con_2021.csv": (
+                FIXTURES / "itr_bpa_con_2021_bradsaude.csv"
+            ).read_bytes(),
+            "itr_cia_aberta_DRE_con_2021.csv": (
+                FIXTURES / "itr_dre_con_2021_bradsaude.csv"
+            ).read_bytes(),
+        }
+    )
+
+
+def _inserir_bradsaude(banco: sa.Engine) -> None:
+    """A Bradsaúde (SAUD3, IBrX) não está no universo-fixture de 2 empresas; entra
+    aqui com os dados reais do cadastro para a carga aceitar as linhas dela."""
+    with banco.begin() as conn:
+        conn.execute(
+            sa.text(
+                "INSERT INTO companies (codigo_cvm, cnpj, nome_pregao, situacao) "
+                "VALUES (20125, '58119199000151', 'BRADSAUDE', 'ATIVO')"
+            )
+        )
+
+
+def _bradsaude_2t21(banco: sa.Engine, cd_conta: str, **filtros: object) -> sa.Row[tuple]:  # type: ignore[type-arg]
+    clausulas = "".join(f" AND f.{campo} = :{campo}" for campo in filtros)
+    with banco.connect() as conn:
+        return conn.execute(
+            sa.text(
+                "SELECT f.* FROM financials f JOIN companies c ON c.id = f.company_id "
+                "WHERE c.codigo_cvm = 20125 AND f.dt_refer = '2021-06-30' "
+                f"AND f.cd_conta = :cd_conta{clausulas}"
+            ),
+            {"cd_conta": cd_conta, **filtros},
+        ).one()
+
+
+def test_carga_corrige_escala_unidade_mentirosa(banco: sa.Engine) -> None:
+    # Caso real ÚNICO no corpus 2021-2026 (auditoria de 2026-07-08): a Bradsaúde
+    # declarou ESCALA_MOEDA=UNIDADE no ITR 2T21, mas os valores estão em MILHARES
+    # (ativo "R$ 2 mi" entre trimestres de R$ 2 bi). O metadado da CVM MENTE; a
+    # detecção compara o ativo total com a mediana MIL da própria empresa.
+    _inserir_bradsaude(banco)
+    zip_2021 = _zip_itr_2021_bradsaude()
+    fontes = [
+        FonteFinancials("ITR", 2021, lambda: extrair_pacote(zip_2021, "ITR", 2021, ("BPA", "DRE")))
+    ]
+    resultado = executar_carga(banco, fontes, ("BPA", "DRE"))
+    assert resultado.escalas_corrigidas == 1
+
+    ativo = _bradsaude_2t21(banco, "1")
+    assert Decimal(ativo.vl_conta) == Decimal("2020126000")  # 2.020.126 x1000
+    assert ativo.escala_aplicada is True
+    receita = _bradsaude_2t21(banco, "3.01", dt_ini_exerc=date(2021, 1, 1))
+    assert Decimal(receita.vl_conta) == Decimal("906007000")
+    # o LPA da entrega mentirosa JÁ estava em reais/ação — a correção o poupa
+    lpa = _bradsaude_2t21(banco, "3.99.01.01", dt_ini_exerc=date(2021, 1, 1))
+    assert Decimal(lpa.vl_conta) == Decimal("0.36897")
+    assert lpa.escala_aplicada is False
+    # os trimestres vizinhos (MIL verdadeiro) não são tocados
+    with banco.connect() as conn:
+        ativo_1t = conn.execute(
+            sa.text(
+                "SELECT f.vl_conta FROM financials f JOIN companies c ON c.id = f.company_id "
+                "WHERE c.codigo_cvm = 20125 AND f.dt_refer = '2021-03-31' AND f.cd_conta = '1'"
+            )
+        ).scalar_one()
+        erros = conn.execute(
+            sa.text("SELECT erros FROM pipeline_runs ORDER BY id DESC LIMIT 1")
+        ).scalar_one()
+    assert Decimal(ativo_1t) == Decimal("2032142000")
+    assert "20125" in str(erros.get("escala_unidade_corrigida"))  # anomalia visível
+
+    # idempotência: re-run NÃO multiplica de novo (a entrega corrigida vira MIL comum)
+    segunda = executar_carga(banco, fontes, ("BPA", "DRE"))
+    assert segunda.escalas_corrigidas == 0
+    assert Decimal(_bradsaude_2t21(banco, "1").vl_conta) == Decimal("2020126000")
+
+
+def test_carga_corrige_lpa_legado(banco: sa.Engine) -> None:
+    # O x1000 indevido no 3.99* viveu na carga de 2026-07-07 a 2026-07-08; linhas
+    # gravadas nesse intervalo ficaram 1000x maiores. A carga corrige o legado
+    # (idempotente por predicado: 3.99* nunca mais nasce com escala_aplicada).
+    executar_carga(banco, _fontes(), DEMONSTRACOES_TESTE)
+    with banco.begin() as conn:
+        conn.execute(
+            sa.text(
+                "UPDATE financials SET vl_conta = vl_conta * 1000, escala_aplicada = true "
+                "WHERE cd_conta LIKE '3.99%'"  # reproduz exatamente o estado do bug
+            )
+        )
+    resultado = executar_carga(banco, _fontes(), DEMONSTRACOES_TESTE)
+    assert resultado.lpa_corrigidas > 0
+
+    lpa = _financials_petro(banco, cd_conta="3.99.01.01", doc_type="DFP", consolidado=True)
+    assert len(lpa) == 1
+    assert Decimal(lpa[0].vl_conta) == Decimal("8.54")  # LPA 2025 real da Petrobras
+    assert lpa[0].escala_aplicada is False
+
+    terceira = executar_carga(banco, _fontes(), DEMONSTRACOES_TESTE)
+    assert terceira.lpa_corrigidas == 0  # nada para corrigir de novo
+
+
 def test_carga_fonte_com_falha_vai_para_dlq_e_resolve(banco: sa.Engine) -> None:
     cliente_quebrado = httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(500)))
 

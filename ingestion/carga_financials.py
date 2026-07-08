@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from itertools import batched
 from pathlib import Path
+from typing import Any, cast
 
 import httpx
 import sqlalchemy as sa
@@ -74,6 +75,8 @@ class ResultadoCargaFinancials:
     sem_metadado: int  # linhas sem entrega correspondente no metadado (join falhou)
     arquivos_ausentes: int  # demonstrações configuradas que faltaram nos ZIPs
     fontes_falhas: int  # (doc, ano) que falharam → carta na dlq
+    lpa_corrigidas: int  # linhas 3.99* do legado divididas de volta por 1000
+    escalas_corrigidas: int  # entregas UNIDADE-mentirosa multiplicadas p/ MIL real
 
 
 def _mapa_universo(engine: sa.Engine) -> dict[int, int]:
@@ -203,6 +206,77 @@ def recomputar_derivadas(engine: sa.Engine) -> tuple[int, int]:
     return len(valores), resultado.anomalias
 
 
+def corrigir_lpa_legado(engine: sa.Engine) -> int:
+    """Divide por 1000 as linhas 3.99* que a carga escalou indevidamente.
+
+    A CVM grava LPA em reais/ação SEM aplicar ESCALA_MOEDA; o x1000 indevido
+    viveu na carga de 2026-07-07 a 2026-07-08 (achado da auditoria). Idempotente
+    por predicado: com o parser corrigido, 3.99* nunca mais nasce com
+    escala_aplicada — depois da primeira correção o UPDATE não acha nada.
+    """
+    with Session(engine) as sessao, sessao.begin():
+        resultado = cast(
+            "sa.CursorResult[Any]",
+            sessao.execute(
+                sa.update(Financial)
+                .where(Financial.cd_conta.like("3.99%"), Financial.escala_aplicada)
+                .values(vl_conta=Financial.vl_conta / 1000, escala_aplicada=False)
+            ),
+        )
+        return resultado.rowcount
+
+
+# Entrega em UNIDADE cujo ativo total é <1% da mediana MIL da própria empresa:
+# a escala declarada mente (caso real: Bradsaúde ITR 2T21). LPA (3.99*) fica de
+# fora da multiplicação — já está em reais/ação mesmo nessas entregas.
+_RAZAO_ESCALA_MENTIROSA = 0.01
+
+
+def corrigir_escalas_mentirosas(engine: sa.Engine) -> list[str]:
+    """Detecta e corrige entregas cujo ESCALA_MOEDA=UNIDADE é MIL na verdade.
+
+    Comparação sempre contra a mediana das entregas MIL da MESMA empresa (empresa
+    100% UNIDADE, como a Vivara, não tem referência e nunca é tocada). Corrigir
+    vira MIL comum (escala_aplicada=True) — o re-run não multiplica de novo.
+    Devolve as referências corrigidas p/ registro visível em pipeline_runs.
+    """
+    detectar = sa.text(
+        "WITH ativos AS ("
+        "  SELECT company_id, doc_type, dt_refer, versao, escala_aplicada, vl_conta "
+        "  FROM financials WHERE demonstracao = 'BPA' AND cd_conta = '1' AND consolidado), "
+        "referencia AS ("
+        "  SELECT company_id, "
+        "    percentile_cont(0.5) WITHIN GROUP (ORDER BY vl_conta) AS mediana "
+        "  FROM ativos WHERE escala_aplicada GROUP BY company_id) "
+        "SELECT a.company_id, a.doc_type, a.dt_refer, a.versao, c.codigo_cvm "
+        "FROM ativos a JOIN referencia r USING (company_id) "
+        "JOIN companies c ON c.id = a.company_id "
+        "WHERE NOT a.escala_aplicada AND a.vl_conta < r.mediana * :razao"
+    )
+    corrigir = sa.text(
+        "UPDATE financials SET vl_conta = vl_conta * 1000, escala_aplicada = true "
+        "WHERE company_id = :company_id AND doc_type = :doc_type "
+        "  AND dt_refer = :dt_refer AND versao = :versao "
+        "  AND NOT escala_aplicada AND cd_conta NOT LIKE '3.99%'"
+    )
+    with Session(engine) as sessao, sessao.begin():
+        entregas = sessao.execute(detectar, {"razao": _RAZAO_ESCALA_MENTIROSA}).all()
+        for entrega in entregas:
+            sessao.execute(
+                corrigir,
+                {
+                    "company_id": entrega.company_id,
+                    "doc_type": entrega.doc_type,
+                    "dt_refer": entrega.dt_refer,
+                    "versao": entrega.versao,
+                },
+            )
+    return [
+        f"{entrega.codigo_cvm}:{entrega.doc_type}:{entrega.dt_refer}:v{entrega.versao}"
+        for entrega in entregas
+    ]
+
+
 def executar_carga(
     engine: sa.Engine, fontes: Sequence[FonteFinancials], demonstracoes: Sequence[str]
 ) -> ResultadoCargaFinancials:
@@ -239,6 +313,9 @@ def executar_carga(
                 total += gravadas
                 sem_metadado += faltando
 
+        # correções autocorretivas ANTES do 4T: a derivação usa os valores certos
+        lpa_corrigidas = corrigir_lpa_legado(engine)
+        escalas_corrigidas = corrigir_escalas_mentirosas(engine)
         derivadas, anomalias = recomputar_derivadas(engine)
 
         execucao.docs_processados = total
@@ -247,6 +324,8 @@ def executar_carga(
             "arquivos_ausentes": ausentes or None,
             "sem_metadado": sem_metadado or None,
             "derivacao_sem_3t": anomalias or None,
+            "lpa_legado_corrigido": lpa_corrigidas or None,
+            "escala_unidade_corrigida": escalas_corrigidas or None,
         }
         execucao.erros = {k: v for k, v in contadores.items() if v} or None
 
@@ -258,6 +337,8 @@ def executar_carga(
             sem_metadado=sem_metadado,
             arquivos_ausentes=ausentes,
             fontes_falhas=len(falhas),
+            lpa_corrigidas=lpa_corrigidas,
+            escalas_corrigidas=len(escalas_corrigidas),
         )
 
 

@@ -38,6 +38,8 @@ URL_FINANCIALS_ZIP = (
     "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/{doc}/DADOS/{doc_minusculo}_cia_aberta_{ano}.zip"
 )
 MIL = Decimal(1000)
+# Família de contas em reais/ação (LPA): a CVM NÃO aplica ESCALA_MOEDA nelas
+PREFIXO_CONTA_POR_ACAO = "3.99"
 
 # Demonstrações de fluxo: têm DT_INI_EXERC e 4T derivável. BP é estoque (a DFP
 # anual JÁ é a posição de fim de ano) e a DMPL não subtrai (saldos por coluna).
@@ -147,6 +149,10 @@ def parse_demonstracao(
             raise ValueError(f"ESCALA_MOEDA desconhecida: {escala!r}")
         valor = Decimal(linha["VL_CONTA"])
         dt_ini = linha.get("DT_INI_EXERC")
+        # 3.99* (Lucro por Ação) vem em REAIS/AÇÃO mesmo com ESCALA_MOEDA=MIL — o
+        # próprio ds_conta diz "(Reais / Ação)"; escalar corromperia todo LPA
+        # (bug real corrigido em 2026-07-08, achado da auditoria)
+        escalar = escala == "MIL" and not linha["CD_CONTA"].startswith(PREFIXO_CONTA_POR_ACAO)
         linhas.append(
             LinhaFinancial(
                 codigo_cvm=int(linha["CD_CVM"]),
@@ -156,13 +162,13 @@ def parse_demonstracao(
                 consolidado=consolidado,
                 demonstracao=demonstracao,
                 moeda=linha["MOEDA"],
-                escala_aplicada=escala == "MIL",
+                escala_aplicada=escalar,
                 dt_ini_exerc=date.fromisoformat(dt_ini) if dt_ini else None,
                 dt_fim_exerc=date.fromisoformat(linha["DT_FIM_EXERC"]),
                 coluna_df=linha.get("COLUNA_DF") or None,
                 cd_conta=linha["CD_CONTA"],
                 ds_conta=linha["DS_CONTA"],
-                vl_conta=valor * MIL if escala == "MIL" else valor,
+                vl_conta=valor * MIL if escalar else valor,
             )
         )
     return linhas

@@ -91,6 +91,26 @@ def test_parse_demonstracao_filtra_ultimo_e_normaliza_escala() -> None:
     assert receita_vivara.escala_aplicada is False
 
 
+def test_conta_por_acao_nao_sofre_escala() -> None:
+    # Bug real corrigido em 2026-07-08 (auditoria): a CVM grava a família 3.99
+    # (Lucro por Ação) em REAIS POR AÇÃO mesmo quando ESCALA_MOEDA=MIL — o próprio
+    # ds_conta diz "(Reais / Ação)". Multiplicar por 1000 corrompia todos os LPAs
+    # (Petrobras 2023 tinha "9.570" no banco; o real é R$ 9,57).
+    linhas = _dre_dfp()
+    lpa_on = next(
+        linha
+        for linha in linhas
+        if linha.codigo_cvm == PETROBRAS and linha.cd_conta == "3.99.01.01"
+    )
+    assert lpa_on.vl_conta == Decimal("8.54")  # valor bruto real do arquivo de 2025
+    assert lpa_on.escala_aplicada is False
+    # as contas monetárias da MESMA entrega continuam normalizadas x1000
+    receita = next(
+        linha for linha in linhas if linha.codigo_cvm == PETROBRAS and linha.cd_conta == "3.01"
+    )
+    assert receita.escala_aplicada is True
+
+
 def test_parse_demonstracao_distingue_trimestre_de_acumulado() -> None:
     # A DRE do ITR traz o trimestre isolado E o acumulado do exercício para a mesma
     # conta — distinguíveis apenas por DT_INI_EXERC. Perder essa distinção colapsaria
