@@ -9,8 +9,11 @@ coberto pelo teste unitário gated (`TESTES_DOCLING=1`).
 """
 
 import hashlib
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 import sqlalchemy as sa
@@ -36,7 +39,13 @@ class CorpusTeste:
     nao_pdf: int  # protocolo_enet com o .bin real (nunca parseia)
 
 
-def _promover_a_baixado(engine: sa.Engine, raiz: Path, doc: sa.Row, fixture: str, ext: str) -> int:
+def _promover_a_baixado(
+    engine: sa.Engine,
+    raiz: Path,
+    doc: sa.Row[tuple[int, int, datetime]],
+    fixture: str,
+    ext: str,
+) -> int:
     conteudo = (FIXTURES / fixture).read_bytes()
     dia = doc.data_entrega.astimezone(FUSO_SAO_PAULO).date()
     chave = chave_bruta(dia, doc.protocolo_enet, ext)
@@ -88,7 +97,9 @@ def _docling_gravado(_: Path) -> TextoParseado:
     )
 
 
-def _textos(engine: sa.Engine, protocolo_enet: int) -> list[sa.Row]:
+def _textos(
+    engine: sa.Engine, protocolo_enet: int
+) -> Sequence[sa.Row[tuple[str, str, str, Any, Any]]]:
     with engine.connect() as conn:
         return conn.execute(
             sa.text(
@@ -102,10 +113,12 @@ def _textos(engine: sa.Engine, protocolo_enet: int) -> list[sa.Row]:
 
 def _status(engine: sa.Engine, protocolo_enet: int) -> str:
     with engine.connect() as conn:
-        return conn.execute(
-            sa.text("SELECT status FROM documents WHERE protocolo_enet = :e"),
-            {"e": protocolo_enet},
-        ).scalar_one()
+        return str(
+            conn.execute(
+                sa.text("SELECT status FROM documents WHERE protocolo_enet = :e"),
+                {"e": protocolo_enet},
+            ).scalar_one()
+        )
 
 
 @pytest.mark.integration
@@ -114,7 +127,9 @@ def test_migracao_cria_document_texts(banco: sa.Engine) -> None:
     assert "document_texts" in inspector.get_table_names()
     colunas = {c["name"] for c in inspector.get_columns("document_texts")}
     assert {"document_id", "parser", "parser_versao", "texto", "paginas", "metricas"} <= colunas
-    unicas = {tuple(uc["column_names"]) for uc in inspector.get_unique_constraints("document_texts")}
+    unicas = {
+        tuple(uc["column_names"]) for uc in inspector.get_unique_constraints("document_texts")
+    }
     # reprocessamento com versão nova CONVIVE com o antigo — nada é deletado (§18)
     assert ("document_id", "parser", "parser_versao") in unicas
     fks = {fk["referred_table"] for fk in inspector.get_foreign_keys("document_texts")}
@@ -246,9 +261,7 @@ def test_reprocessamento_com_versao_nova_convive(corpus: CorpusTeste) -> None:
 
 @pytest.mark.integration
 def test_parse_respeita_limite(corpus: CorpusTeste) -> None:
-    resultado = executar_parse(
-        corpus.engine, corpus.raiz, limite=1, parser_pesado=_docling_gravado
-    )
+    resultado = executar_parse(corpus.engine, corpus.raiz, limite=1, parser_pesado=_docling_gravado)
     assert resultado.parseados == 1
     with corpus.engine.connect() as conn:
         total = conn.execute(sa.text("SELECT count(*) FROM document_texts")).scalar_one()

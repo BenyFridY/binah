@@ -1,0 +1,160 @@
+"""Parsers de PDF da Etapa 5: pymupdf4llm clássico + Docling, com heurística de roteamento.
+
+Realidades medidas na Fase 0 (2026-07-08, amostra estratificada de 293 docs reais
++ os 100 maiores do corpus):
+- o default do pymupdf4llm 1.28 é um pipeline ML de layout (pymupdf-layout/onnx):
+  ~0,6-1,3 s/página com todos os núcleos — inviável p/ 34k docs — e quebrou num
+  PDF real de 282 páginas. `use_layout(False)` volta ao caminho clássico
+  heurístico: 0,06 s/página (p90 0,14), zero falhas nos mesmos docs;
+- o clássico preserva o conteúdo na mediana (razão md/bruto 1,01), mas em ~7% dos
+  docs perde texto de tabelas (caso real: reporte SUSEP da Porto, razão 0,25 — o
+  Docling recupera 13.347 chars vs 3.167);
+- ~1,1% do corpus é escaneado (imagem sem texto; releases de resultados inteiros)
+  → OCR via Docling (decisão do Beny em 2026-07-08: não perder info);
+- mapas de votação de assembleia chegam a 19 tabelas em 4 páginas — densidade
+  alta indica estrutura que o clássico achata.
+
+O roteamento grava as métricas POR DOCUMENTO em `document_texts.metricas`: a
+qualidade do corpus inteiro é auditável via SQL, não inferida da amostra.
+"""
+
+from __future__ import annotations
+
+import io
+from contextlib import redirect_stderr
+from dataclasses import dataclass
+from importlib.metadata import version
+from pathlib import Path
+from typing import Any
+
+import pymupdf
+import pymupdf4llm  # type: ignore[import-untyped]  # sem stubs/py.typed
+
+pymupdf4llm.use_layout(False)  # caminho clássico: rápido, sem ML — premissa do §6.3
+
+PARSER_PYMUPDF = "pymupdf4llm"
+PARSER_DOCLING = "docling"
+
+# Limiares calibrados na Fase 0 (2026-07-08) — ver PROGRESS.md p/ os números
+RAZAO_PERDA_DOCLING = 0.8  # md/bruto abaixo disso = clássico perdeu conteúdo
+CHARS_PAGINA_SEM_TEXTO = 50  # página com menos que isso é imagem/escaneada
+FRACAO_ESCANEADO = 0.5  # metade das páginas sem texto = doc escaneado (OCR)
+TABELAS_POR_PAGINA_DOCLING = 2.0  # densidade que indica estrutura achatada
+PAGINAS_INSPECIONADAS_TABELAS = 40  # cap do find_tables (docs de 799 págs existem)
+MAX_PAGINAS_DOCLING = 400  # acima disso o Docling em CPU custa mais que vale
+
+SEPARADOR_PAGINAS_DOCLING = "\n\n"
+
+
+class ConteudoNaoParseavel(Exception):
+    """O arquivo não é um PDF parseável — nunca devolver texto lixo silencioso."""
+
+
+@dataclass(frozen=True)
+class TextoParseado:
+    parser: str
+    parser_versao: str
+    texto: str
+    paginas: list[dict[str, int]]  # [{pagina, inicio, fim}] — citação por página (§14)
+    metricas: dict[str, Any]
+
+
+def versao_parser(parser: str) -> str:
+    """Versão instalada da lib — chave de convivência de reprocessamentos (§18)."""
+    return version(parser if parser == PARSER_DOCLING else "pymupdf4llm")
+
+
+def _offsets(textos_por_pagina: list[str], separador: str = "") -> tuple[str, list[dict[str, int]]]:
+    """Concatena páginas e devolve (texto, offsets contíguos [{pagina, inicio, fim}])."""
+    paginas: list[dict[str, int]] = []
+    partes: list[str] = []
+    cursor = 0
+    for numero, parte in enumerate(textos_por_pagina, start=1):
+        trecho = parte if numero == len(textos_por_pagina) else parte + separador
+        paginas.append({"pagina": numero, "inicio": cursor, "fim": cursor + len(trecho)})
+        partes.append(trecho)
+        cursor += len(trecho)
+    return "".join(partes), paginas
+
+
+def _metricas_brutas(doc: pymupdf.Document) -> dict[str, Any]:
+    """Sinais da heurística direto do PDF (mesma medição da Fase 0)."""
+    chars_brutos = 0
+    paginas_sem_texto = 0
+    n_tabelas = 0
+    inspecionadas = 0
+    for pagina in doc:  # type: ignore[attr-defined]  # o stub do pymupdf não declara __iter__
+        texto = pagina.get_text("text")
+        chars_brutos += len(texto)
+        if len(texto.strip()) < CHARS_PAGINA_SEM_TEXTO:
+            paginas_sem_texto += 1
+        if pagina.number < PAGINAS_INSPECIONADAS_TABELAS:
+            inspecionadas += 1
+            n_tabelas += len(pagina.find_tables().tables)
+    return {
+        "n_paginas": doc.page_count,
+        "chars_brutos": chars_brutos,
+        "fracao_paginas_sem_texto": paginas_sem_texto / max(doc.page_count, 1),
+        "tabelas_por_pagina": n_tabelas / max(inspecionadas, 1),
+    }
+
+
+def parsear_pymupdf(caminho: Path) -> TextoParseado:
+    """Parser padrão (97%+ do corpus): markdown clássico + offsets + métricas."""
+    try:
+        with pymupdf.open(caminho) as doc:  # type: ignore[no-untyped-call]
+            if doc.needs_pass:
+                raise ConteudoNaoParseavel(f"PDF criptografado: {caminho.name}")
+            metricas = _metricas_brutas(doc)
+            chunks = pymupdf4llm.to_markdown(doc, page_chunks=True)
+    except ConteudoNaoParseavel:
+        raise
+    except Exception as excecao:  # pymupdf/pymupdf4llm têm exceções variadas demais
+        raise ConteudoNaoParseavel(f"{caminho.name}: {excecao}") from excecao
+
+    texto, paginas = _offsets([chunk["text"] for chunk in chunks])
+    metricas["chars_markdown"] = len(texto)
+    metricas["razao_md_bruto"] = len(texto) / max(metricas["chars_brutos"], 1)
+    return TextoParseado(
+        parser=PARSER_PYMUPDF,
+        parser_versao=versao_parser(PARSER_PYMUPDF),
+        texto=texto,
+        paginas=paginas,
+        metricas=metricas,
+    )
+
+
+def decidir_docling(metricas: dict[str, Any]) -> bool:
+    """Roteia p/ o parser pesado quando o rápido perde informação (limiares da Fase 0)."""
+    if metricas["n_paginas"] > MAX_PAGINAS_DOCLING:
+        return False  # fica com o clássico; a métrica gravada permite revisitar
+    return bool(
+        metricas["razao_md_bruto"] < RAZAO_PERDA_DOCLING
+        or metricas["fracao_paginas_sem_texto"] >= FRACAO_ESCANEADO
+        or metricas["tabelas_por_pagina"] >= TABELAS_POR_PAGINA_DOCLING
+    )
+
+
+def parsear_docling(caminho: Path) -> TextoParseado:
+    """Parser pesado (Docling + OCR): tabelas estruturadas e escaneados. Import tardio:
+    carregar torch/modelos custa ~1 min e só os docs roteados pagam esse preço."""
+    from docling.document_converter import DocumentConverter
+
+    try:
+        # o docling loga progresso em stderr; o job tem seu próprio registro
+        with redirect_stderr(io.StringIO()):
+            documento = DocumentConverter().convert(caminho).document
+        partes = [
+            documento.export_to_markdown(page_no=numero) for numero in sorted(documento.pages)
+        ]
+    except Exception as excecao:
+        raise ConteudoNaoParseavel(f"{caminho.name}: {excecao}") from excecao
+
+    texto, paginas = _offsets(partes, separador=SEPARADOR_PAGINAS_DOCLING)
+    return TextoParseado(
+        parser=PARSER_DOCLING,
+        parser_versao=versao_parser(PARSER_DOCLING),
+        texto=texto,
+        paginas=paginas,
+        metricas={"n_paginas": len(partes), "chars_markdown": len(texto)},
+    )
