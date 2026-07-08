@@ -17,6 +17,7 @@ from sqlalchemy import (
     MetaData,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -110,6 +111,31 @@ class Document(Base):
         )
     )
     substituido_por_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+
+
+class DocumentText(Base):
+    """Texto extraído de um documento (§12.2) — Etapa 5.
+
+    Uma linha por (documento, parser, versão do parser): reprocessar com lib
+    nova CONVIVE com o texto antigo — nada é deletado (§18). `paginas` guarda
+    offsets [{pagina, inicio, fim}] no texto (citação por página, §14) sem
+    duplicar o conteúdo. `metricas` grava os sinais da heurística de roteamento
+    calculados POR DOCUMENTO (razão md/bruto, páginas sem texto, densidade de
+    tabelas — calibrados na Fase 0 de 2026-07-08): auditoria de qualidade do
+    corpus inteiro via SQL e re-calibração futura sem re-parse.
+    """
+
+    __tablename__ = "document_texts"
+    __table_args__ = (UniqueConstraint("document_id", "parser", "parser_versao"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"))
+    parser: Mapped[str]
+    parser_versao: Mapped[str]
+    texto: Mapped[str] = mapped_column(Text)
+    paginas: Mapped[list[dict[str, int]]] = mapped_column(JSONB)
+    metricas: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class Financial(Base):
