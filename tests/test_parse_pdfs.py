@@ -1,0 +1,255 @@
+"""Etapa 5 (integração) — job de parsing: document_texts, roteamento, DLQ, idempotência.
+
+O corpus de teste é montado com os MESMOS documentos reais da amostra IPE
+(fixture `banco` + carga da Etapa 2) e PDFs reais do rad gravados no storage
+tmp — nenhum byte inventado. O parser pesado (Docling) entra como injeção que
+devolve o markdown REAL do Docling 2.111 (fixture `docling_porto_1460047.md`),
+para a suíte não pagar ~1 min de modelos por run; o parse pesado de verdade é
+coberto pelo teste unitário gated (`TESTES_DOCLING=1`).
+"""
+
+import hashlib
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+import sqlalchemy as sa
+
+from core.config import CATEGORIAS_IPE_PADRAO
+from ingestion.carga_ipe import executar_carga
+from ingestion.download_pdfs import chave_bruta
+from ingestion.ipe import FUSO_SAO_PAULO, LinhaIpe
+from parsing.parse_pdfs import JOB_PARSE_PDFS, executar_parse
+from parsing.pdf import PARSER_DOCLING, PARSER_PYMUPDF, TextoParseado, versao_parser
+
+FIXTURES = Path(__file__).parent / "fixtures"
+MD_DOCLING_REAL = (FIXTURES / "docling_porto_1460047.md").read_text(encoding="utf-8")
+
+
+@dataclass(frozen=True)
+class CorpusTeste:
+    engine: sa.Engine
+    raiz: Path
+    simples: int  # protocolo_enet com fr_copasa (não roteia)
+    roteado: int  # protocolo_enet com comunicado_porto (razão 0,25 → docling)
+    ata: int  # protocolo_enet com ata_cogna (não roteia)
+    nao_pdf: int  # protocolo_enet com o .bin real (nunca parseia)
+
+
+def _promover_a_baixado(engine: sa.Engine, raiz: Path, doc: sa.Row, fixture: str, ext: str) -> int:
+    conteudo = (FIXTURES / fixture).read_bytes()
+    dia = doc.data_entrega.astimezone(FUSO_SAO_PAULO).date()
+    chave = chave_bruta(dia, doc.protocolo_enet, ext)
+    destino = raiz / chave
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(conteudo)
+    with engine.begin() as conn:
+        conn.execute(
+            sa.text(
+                "UPDATE documents SET raw_path = :chave, sha256 = :sha, status = 'baixado' "
+                "WHERE id = :id"
+            ),
+            {"chave": chave, "sha": hashlib.sha256(conteudo).hexdigest(), "id": doc.id},
+        )
+    return int(doc.protocolo_enet)
+
+
+@pytest.fixture
+def corpus(banco: sa.Engine, amostras_ipe: list[LinhaIpe], tmp_path: Path) -> CorpusTeste:
+    """14 docs reais da amostra IPE; 3 PDFs reais + 1 .bin real promovidos a 'baixado'."""
+    executar_carga(banco, lambda: amostras_ipe, CATEGORIAS_IPE_PADRAO)
+    with banco.connect() as conn:
+        docs = conn.execute(
+            sa.text(
+                "SELECT id, protocolo_enet, data_entrega FROM documents "
+                "ORDER BY data_entrega DESC, protocolo_enet DESC"
+            )
+        ).all()
+    return CorpusTeste(
+        engine=banco,
+        raiz=tmp_path,
+        simples=_promover_a_baixado(banco, tmp_path, docs[0], "fr_copasa_1453700.pdf", "pdf"),
+        roteado=_promover_a_baixado(
+            banco, tmp_path, docs[1], "comunicado_porto_1460047.pdf", "pdf"
+        ),
+        ata=_promover_a_baixado(banco, tmp_path, docs[2], "ata_cogna_1091600.pdf", "pdf"),
+        nao_pdf=_promover_a_baixado(banco, tmp_path, docs[3], "nao_pdf_1173389.bin", "bin"),
+    )
+
+
+def _docling_gravado(_: Path) -> TextoParseado:
+    """Dublê do parser pesado com o output REAL do Docling (fixture de 2026-07-08)."""
+    return TextoParseado(
+        parser=PARSER_DOCLING,
+        parser_versao=versao_parser(PARSER_DOCLING),
+        texto=MD_DOCLING_REAL,
+        paginas=[{"pagina": 1, "inicio": 0, "fim": len(MD_DOCLING_REAL)}],
+        metricas={},
+    )
+
+
+def _textos(engine: sa.Engine, protocolo_enet: int) -> list[sa.Row]:
+    with engine.connect() as conn:
+        return conn.execute(
+            sa.text(
+                "SELECT dt.parser, dt.parser_versao, dt.texto, dt.paginas, dt.metricas "
+                "FROM document_texts dt JOIN documents d ON d.id = dt.document_id "
+                "WHERE d.protocolo_enet = :e ORDER BY dt.parser, dt.parser_versao"
+            ),
+            {"e": protocolo_enet},
+        ).all()
+
+
+def _status(engine: sa.Engine, protocolo_enet: int) -> str:
+    with engine.connect() as conn:
+        return conn.execute(
+            sa.text("SELECT status FROM documents WHERE protocolo_enet = :e"),
+            {"e": protocolo_enet},
+        ).scalar_one()
+
+
+@pytest.mark.integration
+def test_migracao_cria_document_texts(banco: sa.Engine) -> None:
+    inspector = sa.inspect(banco)
+    assert "document_texts" in inspector.get_table_names()
+    colunas = {c["name"] for c in inspector.get_columns("document_texts")}
+    assert {"document_id", "parser", "parser_versao", "texto", "paginas", "metricas"} <= colunas
+    unicas = {tuple(uc["column_names"]) for uc in inspector.get_unique_constraints("document_texts")}
+    # reprocessamento com versão nova CONVIVE com o antigo — nada é deletado (§18)
+    assert ("document_id", "parser", "parser_versao") in unicas
+    fks = {fk["referred_table"] for fk in inspector.get_foreign_keys("document_texts")}
+    assert fks == {"documents"}
+
+
+@pytest.mark.integration
+def test_parse_job_completo(corpus: CorpusTeste) -> None:
+    resultado = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
+    assert resultado.parseados == 3
+    assert resultado.roteados_docling == 1
+    assert resultado.falhas == 0
+    assert resultado.nao_pdf == 1
+
+    simples = _textos(corpus.engine, corpus.simples)
+    assert [t.parser for t in simples] == [PARSER_PYMUPDF]
+    assert "COMPANHIA DE SANEAMENTO DE MINAS GERAIS" in simples[0].texto
+    assert simples[0].parser_versao == versao_parser(PARSER_PYMUPDF)
+    assert simples[0].paginas[0]["pagina"] == 1
+    assert simples[0].paginas[-1]["fim"] == len(simples[0].texto)  # citação por página (§14)
+    assert simples[0].metricas["razao_md_bruto"] >= 0.8
+
+    roteado = _textos(corpus.engine, corpus.roteado)
+    assert [t.parser for t in roteado] == [PARSER_DOCLING, PARSER_PYMUPDF]  # as DUAS convivem
+    docling = next(t for t in roteado if t.parser == PARSER_DOCLING)
+    assert "Sinistralidade" in docling.texto  # conteúdo real que o clássico perdeu
+
+    assert _status(corpus.engine, corpus.simples) == "parseado"
+    assert _status(corpus.engine, corpus.roteado) == "parseado"
+    assert _status(corpus.engine, corpus.ata) == "parseado"
+    assert _status(corpus.engine, corpus.nao_pdf) == "baixado"  # .bin não tem parse
+    assert _textos(corpus.engine, corpus.nao_pdf) == []
+
+    with corpus.engine.connect() as conn:
+        run = conn.execute(
+            sa.text(
+                "SELECT job, status, docs_processados, erros FROM pipeline_runs "
+                "ORDER BY id DESC LIMIT 1"
+            )
+        ).one()
+    assert run.job == JOB_PARSE_PDFS
+    assert run.status == "sucesso"
+    assert run.docs_processados == 3
+    assert run.erros == {"nao_pdf": 1}  # anomalia visível, nunca silenciosa
+
+
+@pytest.mark.integration
+def test_parse_job_idempotente(corpus: CorpusTeste) -> None:
+    primeira = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
+    segunda = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
+    assert primeira.parseados == 3
+    assert segunda.parseados == 0  # todo mundo já tem texto na versão vigente
+    assert segunda.roteados_docling == 0
+    with corpus.engine.connect() as conn:
+        total = conn.execute(sa.text("SELECT count(*) FROM document_texts")).scalar_one()
+    assert total == 4  # 3 pymupdf + 1 docling — re-run não duplica nada
+
+
+@pytest.mark.integration
+def test_parse_falha_vira_carta_e_nao_derruba(corpus: CorpusTeste) -> None:
+    with corpus.engine.connect() as conn:
+        chave = conn.execute(
+            sa.text("SELECT raw_path FROM documents WHERE protocolo_enet = :e"),
+            {"e": corpus.simples},
+        ).scalar_one()
+    arquivo = corpus.raiz / chave
+    conteudo_real = arquivo.read_bytes()
+    arquivo.unlink()  # falha operacional real: arquivo sumiu do storage
+
+    primeira = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
+    assert primeira.falhas == 1
+    assert primeira.parseados == 2  # a falha de um doc não derruba o lote
+    assert _status(corpus.engine, corpus.simples) == "baixado"  # 'falha' é do download
+
+    with corpus.engine.connect() as conn:
+        carta = conn.execute(
+            sa.text("SELECT job, tentativas, resolvido_em FROM dlq WHERE referencia = :r"),
+            {"r": str(corpus.simples)},
+        ).one()
+        erros = conn.execute(
+            sa.text("SELECT erros FROM pipeline_runs ORDER BY id DESC LIMIT 1")
+        ).scalar_one()
+    assert carta.job == JOB_PARSE_PDFS
+    assert carta.tentativas == 1
+    assert carta.resolvido_em is None
+    assert erros == {"falhas_parse": 1, "nao_pdf": 1}
+
+    # sem a flag, carta aberta é pulada (retry é decisão explícita, não loop infinito)
+    sem_flag = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
+    assert sem_flag.parseados == 0
+    assert sem_flag.falhas == 0
+
+    arquivo.write_bytes(conteudo_real)  # o arquivo real volta ao storage
+    com_flag = executar_parse(
+        corpus.engine, corpus.raiz, reprocessar_falhas=True, parser_pesado=_docling_gravado
+    )
+    assert com_flag.parseados == 1
+    assert _status(corpus.engine, corpus.simples) == "parseado"
+    with corpus.engine.connect() as conn:
+        resolvida = conn.execute(
+            sa.text("SELECT resolvido_em FROM dlq WHERE referencia = :r"),
+            {"r": str(corpus.simples)},
+        ).scalar_one()
+    assert resolvida is not None  # sucesso posterior fecha a carta
+
+
+@pytest.mark.integration
+def test_reprocessamento_com_versao_nova_convive(corpus: CorpusTeste) -> None:
+    executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
+    with corpus.engine.begin() as conn:
+        # simula um texto de versão anterior da lib (upgrade de parser no futuro)
+        conn.execute(
+            sa.text(
+                "UPDATE document_texts SET parser_versao = '0.0-antiga' "
+                "WHERE document_id = (SELECT id FROM documents WHERE protocolo_enet = :e)"
+            ),
+            {"e": corpus.simples},
+        )
+
+    resultado = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
+    assert resultado.parseados == 1  # só o doc sem texto na versão vigente
+
+    textos = _textos(corpus.engine, corpus.simples)
+    assert [(t.parser, t.parser_versao) for t in textos] == [
+        (PARSER_PYMUPDF, "0.0-antiga"),
+        (PARSER_PYMUPDF, versao_parser(PARSER_PYMUPDF)),
+    ]  # a versão antiga NÃO foi apagada — reprocessar nunca destrói (§18)
+
+
+@pytest.mark.integration
+def test_parse_respeita_limite(corpus: CorpusTeste) -> None:
+    resultado = executar_parse(
+        corpus.engine, corpus.raiz, limite=1, parser_pesado=_docling_gravado
+    )
+    assert resultado.parseados == 1
+    with corpus.engine.connect() as conn:
+        total = conn.execute(sa.text("SELECT count(*) FROM document_texts")).scalar_one()
+    assert total in (1, 2)  # 1 doc parseado (2 linhas se o sorteado foi o roteado)

@@ -1,0 +1,103 @@
+"""Etapa 5 (unit) — parser de PDF, offsets de página e heurística de roteamento.
+
+Fixtures 100% reais do corpus baixado do rad, escolhidas na medição da Fase 0
+(2026-07-08, amostra estratificada de 293 docs):
+- `fr_copasa_1453700.pdf` — FR simples, 2 págs, razão md/bruto 1,00 (não roteia);
+- `comunicado_porto_1460047.pdf` — reporte SUSEP: o parser clássico perde 75% do
+  texto bruto (razão 0,25 medida) → roteia p/ Docling por PERDA;
+- `assembleia_suzano_1507006.pdf` — mapa de votação, 19 tabelas em 4 págs →
+  roteia por DENSIDADE de tabelas;
+- `aviso_sabesp_escaneado_1502544.pdf` — 12 págs, 10 são imagem sem texto →
+  roteia como ESCANEADO (OCR);
+- `ata_cogna_1091600.pdf` — o menor doc real do corpus (1,9 KB, 1 pág);
+- `nao_pdf_1173389.bin` — o rad serviu literalmente 1 byte "0" (falha alta);
+- `docling_porto_1460047.md` — markdown REAL do Docling 2.111 para o comunicado
+  Porto (gerado em 2026-07-08): 13.347 chars vs 3.167 do clássico.
+"""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from parsing.pdf import (
+    PARSER_DOCLING,
+    PARSER_PYMUPDF,
+    ConteudoNaoParseavel,
+    decidir_docling,
+    parsear_docling,
+    parsear_pymupdf,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+FR_SIMPLES = FIXTURES / "fr_copasa_1453700.pdf"
+COM_PERDA = FIXTURES / "comunicado_porto_1460047.pdf"
+DENSO_TABELAS = FIXTURES / "assembleia_suzano_1507006.pdf"
+ESCANEADO = FIXTURES / "aviso_sabesp_escaneado_1502544.pdf"
+ATA_MINUSCULA = FIXTURES / "ata_cogna_1091600.pdf"
+NAO_PDF = FIXTURES / "nao_pdf_1173389.bin"
+
+docling_local = pytest.mark.skipif(
+    os.environ.get("TESTES_DOCLING") != "1",
+    reason="Docling é pesado (modelos + CPU): rodar local com TESTES_DOCLING=1",
+)
+
+
+def test_parsear_pdf_real_extrai_texto_e_paginas() -> None:
+    resultado = parsear_pymupdf(FR_SIMPLES)
+    assert resultado.parser == PARSER_PYMUPDF
+    assert resultado.parser_versao  # versão da lib: reprocessamento futuro convive (§18)
+    assert "COMPANHIA DE SANEAMENTO DE MINAS GERAIS" in resultado.texto
+    assert [p["pagina"] for p in resultado.paginas] == [1, 2]
+
+
+def test_paginas_offsets_reconstroem_texto() -> None:
+    resultado = parsear_pymupdf(DENSO_TABELAS)
+    assert resultado.paginas[0]["inicio"] == 0
+    assert resultado.paginas[-1]["fim"] == len(resultado.texto)
+    for anterior, seguinte in zip(resultado.paginas, resultado.paginas[1:], strict=False):
+        assert anterior["fim"] == seguinte["inicio"]  # sem buraco nem sobreposição
+    pagina_1 = resultado.texto[resultado.paginas[0]["inicio"] : resultado.paginas[0]["fim"]]
+    assert "Mapa Sintético Consolidado" in pagina_1  # citação por página (§14)
+
+
+def test_metricas_capturam_perda_e_escaneado() -> None:
+    perda = parsear_pymupdf(COM_PERDA).metricas
+    assert perda["razao_md_bruto"] < 0.3  # 0,25 medido na Fase 0: tabelas dropadas
+    escaneado = parsear_pymupdf(ESCANEADO).metricas
+    assert escaneado["fracao_paginas_sem_texto"] >= 0.5  # 10 das 12 págs são imagem
+
+
+def test_heuristica_roteia_para_docling() -> None:
+    # os três gatilhos calibrados na Fase 0: perda, escaneado, densidade de tabelas
+    assert decidir_docling(parsear_pymupdf(COM_PERDA).metricas)
+    assert decidir_docling(parsear_pymupdf(ESCANEADO).metricas)
+    assert decidir_docling(parsear_pymupdf(DENSO_TABELAS).metricas)
+    # docs simples ficam no parser rápido (97%+ do corpus, ~0,06s/página)
+    assert not decidir_docling(parsear_pymupdf(FR_SIMPLES).metricas)
+    assert not decidir_docling(parsear_pymupdf(ATA_MINUSCULA).metricas)
+
+
+def test_conteudo_nao_pdf_falha_alto() -> None:
+    with pytest.raises(ConteudoNaoParseavel):
+        parsear_pymupdf(NAO_PDF)  # nunca texto lixo silencioso
+
+
+@docling_local
+def test_parsear_docling_pdf_real() -> None:
+    resultado = parsear_docling(COM_PERDA)
+    assert resultado.parser == PARSER_DOCLING
+    assert resultado.parser_versao
+    # a Fase 0 mediu: clássico extrai 3.167 chars; o Docling recupera as tabelas (13.347)
+    assert len(resultado.texto) > 8_000
+    assert "Sinistralidade" in resultado.texto  # conteúdo que o clássico perdeu
+    assert resultado.paginas[-1]["fim"] == len(resultado.texto)
+    assert [p["pagina"] for p in resultado.paginas] == [1, 2, 3, 4]
+
+
+@docling_local
+def test_docling_ocr_recupera_escaneado_real() -> None:
+    resultado = parsear_docling(ESCANEADO)
+    # sem OCR o doc inteiro tem 2.786 chars (só a capa tem texto nato)
+    assert len(resultado.texto) > 4_000
