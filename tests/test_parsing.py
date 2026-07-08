@@ -27,6 +27,7 @@ from parsing.pdf import (
     decidir_docling,
     parsear_docling,
     parsear_pymupdf,
+    texto_final_vazio,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -82,6 +83,43 @@ def test_heuristica_roteia_para_docling() -> None:
 def test_conteudo_nao_pdf_falha_alto() -> None:
     with pytest.raises(ConteudoNaoParseavel):
         parsear_pymupdf(NAO_PDF)  # nunca texto lixo silencioso
+
+
+def test_heuristica_roteia_inflacao_para_docling() -> None:
+    # métricas REAIS do e2e de 2026-07-08: o clássico transformou um gráfico
+    # vetorial da TENDA (enet=1539855) em 4,7 MB de sopa de números (96x o bruto)
+    tenda = {
+        "n_paginas": 24,
+        "chars_brutos": 49500,
+        "chars_markdown": 4757583,
+        "razao_md_bruto": 96.11278787878788,
+        "tabelas_por_pagina": 0.125,
+        "fracao_paginas_sem_texto": 0.041666666666666664,
+    }
+    assert decidir_docling(tenda)
+    # overhead legítimo de formatação em doc curto (Santander enet=1540606,
+    # razão 2,27 medida) NÃO dispara — o limiar de inflação é 3x
+    santander = {
+        "n_paginas": 2,
+        "chars_brutos": 3386,
+        "chars_markdown": 7671,
+        "razao_md_bruto": 2.265505020673361,
+        "tabelas_por_pagina": 1.0,
+        "fracao_paginas_sem_texto": 0.0,
+    }
+    assert not decidir_docling(santander)
+
+
+def test_texto_final_vazio_detectado() -> None:
+    # caso real do e2e (BB enet=1535694): 3 págs escaneadas onde nem o OCR achou
+    # texto — o clássico deu '' e o docling só placeholders de imagem (94 chars)
+    classico = parsear_pymupdf(FIXTURES / "reuniao_bb_escaneado_1535694.pdf")
+    docling_real = (FIXTURES / "docling_bb_1535694.md").read_text(encoding="utf-8")
+    assert texto_final_vazio([classico.texto, docling_real])
+    # doc normal nunca é vazio, mesmo que UM dos textos seja curto
+    normal = parsear_pymupdf(FR_SIMPLES)
+    assert not texto_final_vazio([normal.texto])
+    assert not texto_final_vazio(["", normal.texto])
 
 
 @docling_local

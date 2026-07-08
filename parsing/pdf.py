@@ -35,13 +35,17 @@ pymupdf4llm.use_layout(False)  # caminho clássico: rápido, sem ML — premissa
 PARSER_PYMUPDF = "pymupdf4llm"
 PARSER_DOCLING = "docling"
 
-# Limiares calibrados na Fase 0 (2026-07-08) — ver PROGRESS.md p/ os números
+# Limiares calibrados na Fase 0 + e2e (2026-07-08) — ver PROGRESS.md p/ os números
 RAZAO_PERDA_DOCLING = 0.8  # md/bruto abaixo disso = clássico perdeu conteúdo
+RAZAO_INFLACAO_DOCLING = 3.0  # acima disso o clássico ALUCINOU estrutura (caso real
+# TENDA: gráfico vetorial virou 4,7 MB de sopa de números, razão 96x; o overhead
+# legítimo de formatação medido chega a 2,3x em docs curtos)
 CHARS_PAGINA_SEM_TEXTO = 50  # página com menos que isso é imagem/escaneada
 FRACAO_ESCANEADO = 0.5  # metade das páginas sem texto = doc escaneado (OCR)
 TABELAS_POR_PAGINA_DOCLING = 2.0  # densidade que indica estrutura achatada
 PAGINAS_INSPECIONADAS_TABELAS = 40  # cap do find_tables (docs de 799 págs existem)
 MAX_PAGINAS_DOCLING = 400  # acima disso o Docling em CPU custa mais que vale
+CHARS_TEXTO_VAZIO = 100  # nenhum parser passou disso = doc sem texto útil (anomalia)
 
 SEPARADOR_PAGINAS_DOCLING = "\n\n"
 
@@ -130,9 +134,16 @@ def decidir_docling(metricas: dict[str, Any]) -> bool:
         return False  # fica com o clássico; a métrica gravada permite revisitar
     return bool(
         metricas["razao_md_bruto"] < RAZAO_PERDA_DOCLING
+        or metricas["razao_md_bruto"] >= RAZAO_INFLACAO_DOCLING
         or metricas["fracao_paginas_sem_texto"] >= FRACAO_ESCANEADO
         or metricas["tabelas_por_pagina"] >= TABELAS_POR_PAGINA_DOCLING
     )
+
+
+def texto_final_vazio(textos: list[str]) -> bool:
+    """Nenhum parser extraiu texto útil (caso real: escaneado onde nem o OCR acha
+    nada) — o doc parseia e as linhas ficam, mas a anomalia é contada no job."""
+    return all(len(texto.strip()) < CHARS_TEXTO_VAZIO for texto in textos)
 
 
 def parsear_docling(caminho: Path) -> TextoParseado:

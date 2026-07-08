@@ -41,6 +41,7 @@ from parsing.pdf import (
     decidir_docling,
     parsear_docling,
     parsear_pymupdf,
+    texto_final_vazio,
     versao_parser,
 )
 
@@ -53,6 +54,7 @@ class ResultadoParse:
     roteados_docling: int  # subconjunto re-parseado pelo parser pesado
     falhas: int  # falhas desta execução (carta na dlq; status intocado)
     nao_pdf: int  # documentos 'baixado' cujo conteúdo real não é PDF (.bin)
+    texto_vazio: int  # docs onde nenhum parser (nem OCR) extraiu texto útil
 
 
 def executar_parse(
@@ -70,7 +72,7 @@ def executar_parse(
     """
     with registrar_execucao(engine, JOB_PARSE_PDFS) as execucao:
         pendentes = _pendentes(engine, limite, reprocessar_falhas)
-        parseados = roteados = falhas = 0
+        parseados = roteados = falhas = vazios = 0
         for doc in pendentes:
             try:
                 resultado = parsear_pymupdf(raiz / doc.raw_path)
@@ -82,14 +84,16 @@ def executar_parse(
                 falhas += 1
                 _registrar_falha(engine, doc.protocolo_enet, excecao)
                 continue
+            if texto_final_vazio([texto.texto for texto in textos]):
+                vazios += 1  # linhas ficam (auditáveis); a anomalia nunca é silenciosa
             _gravar_textos(engine, doc.id, doc.protocolo_enet, textos)
             parseados += 1
 
         nao_pdf = _contar_nao_pdf(engine)
         execucao.docs_processados = parseados
-        anomalias = {"falhas_parse": falhas, "nao_pdf": nao_pdf}
+        anomalias = {"falhas_parse": falhas, "nao_pdf": nao_pdf, "texto_vazio": vazios}
         execucao.erros = {k: v for k, v in anomalias.items() if v} or None
-        return ResultadoParse(parseados, roteados, falhas, nao_pdf)
+        return ResultadoParse(parseados, roteados, falhas, nao_pdf, vazios)
 
 
 def _pendentes(
@@ -195,7 +199,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         engine.dispose()
     print(
         f"parse: {resultado.parseados} parseados ({resultado.roteados_docling} via docling), "
-        f"{resultado.falhas} falhas (dlq), {resultado.nao_pdf} não-PDF pulados"
+        f"{resultado.falhas} falhas (dlq), {resultado.nao_pdf} não-PDF pulados, "
+        f"{resultado.texto_vazio} sem texto útil"
     )
     return 0
 

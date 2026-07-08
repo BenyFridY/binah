@@ -27,6 +27,7 @@ from parsing.pdf import PARSER_DOCLING, PARSER_PYMUPDF, TextoParseado, versao_pa
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MD_DOCLING_REAL = (FIXTURES / "docling_porto_1460047.md").read_text(encoding="utf-8")
+MD_DOCLING_BB_REAL = (FIXTURES / "docling_bb_1535694.md").read_text(encoding="utf-8")
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class CorpusTeste:
     roteado: int  # protocolo_enet com comunicado_porto (razão 0,25 → docling)
     ata: int  # protocolo_enet com ata_cogna (não roteia)
     nao_pdf: int  # protocolo_enet com o .bin real (nunca parseia)
+    escaneado_vazio: int  # protocolo_enet com o BB escaneado (nem OCR acha texto)
 
 
 def _promover_a_baixado(
@@ -83,16 +85,24 @@ def corpus(banco: sa.Engine, amostras_ipe: list[LinhaIpe], tmp_path: Path) -> Co
         ),
         ata=_promover_a_baixado(banco, tmp_path, docs[2], "ata_cogna_1091600.pdf", "pdf"),
         nao_pdf=_promover_a_baixado(banco, tmp_path, docs[3], "nao_pdf_1173389.bin", "bin"),
+        escaneado_vazio=_promover_a_baixado(
+            banco, tmp_path, docs[4], "reuniao_bb_escaneado_1535694.pdf", "pdf"
+        ),
     )
 
 
-def _docling_gravado(_: Path) -> TextoParseado:
-    """Dublê do parser pesado com o output REAL do Docling (fixture de 2026-07-08)."""
+_TAMANHO_BB = (FIXTURES / "reuniao_bb_escaneado_1535694.pdf").stat().st_size
+
+
+def _docling_gravado(caminho: Path) -> TextoParseado:
+    """Dublê do parser pesado com outputs REAIS do Docling (fixtures de 2026-07-08)."""
+    escaneado_bb = caminho.stat().st_size == _TAMANHO_BB
+    texto = MD_DOCLING_BB_REAL if escaneado_bb else MD_DOCLING_REAL
     return TextoParseado(
         parser=PARSER_DOCLING,
         parser_versao=versao_parser(PARSER_DOCLING),
-        texto=MD_DOCLING_REAL,
-        paginas=[{"pagina": 1, "inicio": 0, "fim": len(MD_DOCLING_REAL)}],
+        texto=texto,
+        paginas=[{"pagina": 1, "inicio": 0, "fim": len(texto)}],
         metricas={},
     )
 
@@ -139,8 +149,8 @@ def test_migracao_cria_document_texts(banco: sa.Engine) -> None:
 @pytest.mark.integration
 def test_parse_job_completo(corpus: CorpusTeste) -> None:
     resultado = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
-    assert resultado.parseados == 3
-    assert resultado.roteados_docling == 1
+    assert resultado.parseados == 4
+    assert resultado.roteados_docling == 2  # porto (perda) + BB (escaneado)
     assert resultado.falhas == 0
     assert resultado.nao_pdf == 1
 
@@ -163,6 +173,11 @@ def test_parse_job_completo(corpus: CorpusTeste) -> None:
     assert _status(corpus.engine, corpus.nao_pdf) == "baixado"  # .bin não tem parse
     assert _textos(corpus.engine, corpus.nao_pdf) == []
 
+    # o BB escaneado parseia (as duas linhas ficam), mas o texto final ~vazio
+    # é contado como anomalia — caso real do e2e: nem o OCR achou texto
+    assert _status(corpus.engine, corpus.escaneado_vazio) == "parseado"
+    assert len(_textos(corpus.engine, corpus.escaneado_vazio)) == 2
+
     with corpus.engine.connect() as conn:
         run = conn.execute(
             sa.text(
@@ -172,20 +187,20 @@ def test_parse_job_completo(corpus: CorpusTeste) -> None:
         ).one()
     assert run.job == JOB_PARSE_PDFS
     assert run.status == "sucesso"
-    assert run.docs_processados == 3
-    assert run.erros == {"nao_pdf": 1}  # anomalia visível, nunca silenciosa
+    assert run.docs_processados == 4
+    assert run.erros == {"nao_pdf": 1, "texto_vazio": 1}  # anomalias visíveis, nunca silenciosas
 
 
 @pytest.mark.integration
 def test_parse_job_idempotente(corpus: CorpusTeste) -> None:
     primeira = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
     segunda = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
-    assert primeira.parseados == 3
+    assert primeira.parseados == 4
     assert segunda.parseados == 0  # todo mundo já tem texto na versão vigente
     assert segunda.roteados_docling == 0
     with corpus.engine.connect() as conn:
         total = conn.execute(sa.text("SELECT count(*) FROM document_texts")).scalar_one()
-    assert total == 4  # 3 pymupdf + 1 docling — re-run não duplica nada
+    assert total == 6  # 4 pymupdf + 2 docling — re-run não duplica nada
 
 
 @pytest.mark.integration
@@ -201,7 +216,7 @@ def test_parse_falha_vira_carta_e_nao_derruba(corpus: CorpusTeste) -> None:
 
     primeira = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
     assert primeira.falhas == 1
-    assert primeira.parseados == 2  # a falha de um doc não derruba o lote
+    assert primeira.parseados == 3  # a falha de um doc não derruba o lote
     assert _status(corpus.engine, corpus.simples) == "baixado"  # 'falha' é do download
 
     with corpus.engine.connect() as conn:
@@ -215,7 +230,7 @@ def test_parse_falha_vira_carta_e_nao_derruba(corpus: CorpusTeste) -> None:
     assert carta.job == JOB_PARSE_PDFS
     assert carta.tentativas == 1
     assert carta.resolvido_em is None
-    assert erros == {"falhas_parse": 1, "nao_pdf": 1}
+    assert erros == {"falhas_parse": 1, "nao_pdf": 1, "texto_vazio": 1}
 
     # sem a flag, carta aberta é pulada (retry é decisão explícita, não loop infinito)
     sem_flag = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
