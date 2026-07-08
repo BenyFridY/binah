@@ -5,10 +5,12 @@ description = "Agente Analista B3 — cobre empresas listadas da B3 como um anal
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.16",
+    "docling>=2.111.0",
     "httpx>=0.28",
     "psycopg[binary]>=3.2",
     "pydantic>=2.11",
     "pydantic-settings>=2.10",
+    "pymupdf4llm>=1.28.0",
     "sqlalchemy>=2.0",
 ]
 
