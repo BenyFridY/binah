@@ -29,6 +29,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from core.config import Settings
@@ -135,20 +136,29 @@ def _pendentes(
 def _gravar_textos(
     engine: sa.Engine, doc_id: int, protocolo_enet: int, textos: list[TextoParseado]
 ) -> None:
+    """Grava com on_conflict_do_nothing: dois jobs com pendentes sobrepostos (corrida
+    real de 2026-07-09) nunca sobrescrevem nem derrubam um ao outro — quem chegou
+    primeiro vence, como nos financials (§15.7)."""
     agora = datetime.now(UTC)
     with Session(engine) as sessao, sessao.begin():
-        for texto in textos:
-            sessao.add(
-                DocumentText(
-                    document_id=doc_id,
-                    parser=texto.parser,
-                    parser_versao=texto.parser_versao,
-                    texto=texto.texto,
-                    paginas=texto.paginas,
-                    metricas=texto.metricas,
-                    criado_em=agora,
-                )
+        sessao.execute(
+            insert(DocumentText)
+            .values(
+                [
+                    {
+                        "document_id": doc_id,
+                        "parser": texto.parser,
+                        "parser_versao": texto.parser_versao,
+                        "texto": texto.texto,
+                        "paginas": texto.paginas,
+                        "metricas": texto.metricas,
+                        "criado_em": agora,
+                    }
+                    for texto in textos
+                ]
             )
+            .on_conflict_do_nothing()
+        )
         sessao.execute(sa.update(Document).where(Document.id == doc_id).values(status="parseado"))
         resolver_carta_dlq(sessao, JOB_PARSE_PDFS, str(protocolo_enet))
 

@@ -275,6 +275,39 @@ def test_reprocessamento_com_versao_nova_convive(corpus: CorpusTeste) -> None:
 
 
 @pytest.mark.integration
+def test_gravacao_sobrevive_corrida_de_jobs(corpus: CorpusTeste) -> None:
+    # Corrida REAL vista em 2026-07-09: dois jobs com pendentes sobrepostos (o
+    # snapshot de um antecede o commit do outro) tentaram gravar o mesmo
+    # (documento, parser, versão) — o segundo INSERT precisa ser no-op silencioso
+    # (mesma semântica nunca-sobrescreve dos financials), jamais derrubar o job.
+    from parsing.parse_pdfs import _gravar_textos
+
+    executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_gravado)
+    with corpus.engine.connect() as conn:
+        doc_id = conn.execute(
+            sa.text("SELECT id FROM documents WHERE protocolo_enet = :e"),
+            {"e": corpus.simples},
+        ).scalar_one()
+        antes = conn.execute(sa.text("SELECT count(*) FROM document_texts")).scalar_one()
+
+    # a outra instância chega atrasada com o mesmo texto vigente
+    duplicado = TextoParseado(
+        parser=PARSER_PYMUPDF,
+        parser_versao=versao_parser(PARSER_PYMUPDF),
+        texto="texto da instância atrasada — NÃO pode sobrescrever o gravado",
+        paginas=[{"pagina": 1, "inicio": 0, "fim": 61}],
+        metricas={},
+    )
+    _gravar_textos(corpus.engine, doc_id, corpus.simples, [duplicado])
+
+    with corpus.engine.connect() as conn:
+        depois = conn.execute(sa.text("SELECT count(*) FROM document_texts")).scalar_one()
+    assert depois == antes  # nada duplicado, nada explodiu
+    textos = _textos(corpus.engine, corpus.simples)
+    assert "COMPANHIA DE SANEAMENTO" in textos[0].texto  # o original venceu
+
+
+@pytest.mark.integration
 def test_parse_respeita_limite(corpus: CorpusTeste) -> None:
     resultado = executar_parse(corpus.engine, corpus.raiz, limite=1, parser_pesado=_docling_gravado)
     assert resultado.parseados == 1
