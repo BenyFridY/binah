@@ -64,15 +64,18 @@ def executar_parse(
     *,
     limite: int | None = None,
     reprocessar_falhas: bool = False,
+    particao: tuple[int, int] | None = None,
     parser_pesado: Callable[[Path], TextoParseado] | None = parsear_docling,
 ) -> ResultadoParse:
     """Parseia os pendentes (mais recentes primeiro), registrando em pipeline_runs.
 
     `parser_pesado=None` desliga o roteamento (só o clássico); os testes injetam
     um dublê com o output real do Docling para não pagar o modelo por run.
+    `particao=(k, n)` restringe à fatia protocolo_enet % n == k: N workers em
+    paralelo cobrem fatias disjuntas (a gravação já é à prova de corrida).
     """
     with registrar_execucao(engine, JOB_PARSE_PDFS) as execucao:
-        pendentes = _pendentes(engine, limite, reprocessar_falhas)
+        pendentes = _pendentes(engine, limite, reprocessar_falhas, particao)
         parseados = roteados = falhas = vazios = 0
         for doc in pendentes:
             try:
@@ -98,7 +101,10 @@ def executar_parse(
 
 
 def _pendentes(
-    engine: sa.Engine, limite: int | None, reprocessar_falhas: bool
+    engine: sa.Engine,
+    limite: int | None,
+    reprocessar_falhas: bool,
+    particao: tuple[int, int] | None = None,
 ) -> Sequence[sa.Row[tuple[int, int, str]]]:
     """Docs com arquivo .pdf sem texto do parser clássico na versão instalada.
 
@@ -127,6 +133,9 @@ def _pendentes(
             DeadLetter.resolvido_em.is_(None),
         )
         consulta = consulta.where(~carta_aberta)
+    if particao is not None:
+        fatia, total = particao
+        consulta = consulta.where(Document.protocolo_enet % total == fatia)
     if limite is not None:
         consulta = consulta.limit(limite)
     with engine.connect() as conn:
@@ -193,7 +202,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="desliga o parser pesado (só o clássico; roteamento fica só nas métricas)",
     )
+    parser.add_argument(
+        "--particao",
+        type=str,
+        default=None,
+        metavar="K/N",
+        help="processa só a fatia protocolo %% N == K (workers paralelos, ex.: 0/3)",
+    )
     args = parser.parse_args(argv)
+
+    particao: tuple[int, int] | None = None
+    if args.particao is not None:
+        fatia, total = (int(parte) for parte in args.particao.split("/", 1))
+        if not 0 <= fatia < total:
+            parser.error(f"partição inválida: {args.particao} (esperado K/N com 0 <= K < N)")
+        particao = (fatia, total)
 
     settings = Settings()
     engine = sa.create_engine(settings.database_url)
@@ -203,6 +226,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             settings.raw_storage_dir,
             limite=args.limite,
             reprocessar_falhas=args.reprocessar_falhas,
+            particao=particao,
             parser_pesado=None if args.sem_docling else parsear_docling,
         )
     finally:

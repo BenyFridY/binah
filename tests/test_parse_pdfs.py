@@ -275,6 +275,28 @@ def test_reprocessamento_com_versao_nova_convive(corpus: CorpusTeste) -> None:
 
 
 @pytest.mark.integration
+def test_particao_divide_pendentes_sem_sobreposicao(corpus: CorpusTeste) -> None:
+    # Paralelismo do backfill (2026-07-09): N workers, cada um com a fatia
+    # protocolo_enet % N == K — disjuntas por construção e cobrindo tudo.
+    resultado_0 = executar_parse(
+        corpus.engine, corpus.raiz, particao=(0, 2), parser_pesado=_docling_gravado
+    )
+    parseados_pela_0 = {
+        enet
+        for enet in (corpus.simples, corpus.roteado, corpus.ata, corpus.escaneado_vazio)
+        if _status(corpus.engine, enet) == "parseado"
+    }
+    assert all(enet % 2 == 0 for enet in parseados_pela_0)  # só a fatia dela
+
+    resultado_1 = executar_parse(
+        corpus.engine, corpus.raiz, particao=(1, 2), parser_pesado=_docling_gravado
+    )
+    assert resultado_0.parseados + resultado_1.parseados == 4  # juntas cobrem tudo
+    for enet in (corpus.simples, corpus.roteado, corpus.ata, corpus.escaneado_vazio):
+        assert _status(corpus.engine, enet) == "parseado"
+
+
+@pytest.mark.integration
 def test_gravacao_sobrevive_corrida_de_jobs(corpus: CorpusTeste) -> None:
     # Corrida REAL vista em 2026-07-09: dois jobs com pendentes sobrepostos (o
     # snapshot de um antecede o commit do outro) tentaram gravar o mesmo
