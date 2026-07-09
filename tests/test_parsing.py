@@ -85,6 +85,17 @@ def test_conteudo_nao_pdf_falha_alto() -> None:
         parsear_pymupdf(NAO_PDF)  # nunca texto lixo silencioso
 
 
+def test_contagem_de_perda_cobre_pagina_sem_chunk() -> None:
+    # Defesa: se o pymupdf4llm devolver MENOS chunks que páginas (nunca visto nos
+    # 700+ docs medidos, mas seria perda máxima), a página sem chunk conta como
+    # perdida — nada de zip truncando silencioso.
+    from parsing.pdf import _contar_paginas_perdidas
+
+    chars_por_pagina = [300, 250]  # duas páginas com texto real
+    paginas = [{"pagina": 1, "inicio": 0, "fim": 300}]  # chunk da pág. 2 sumiu
+    assert _contar_paginas_perdidas(chars_por_pagina, paginas, "x" * 300) == 1
+
+
 def test_heuristica_roteia_perda_de_pagina() -> None:
     # Achado da auditoria profunda (2026-07-08): em 11 de 504 docs UMA página com
     # texto real vira vazio no markdown e a razão GLOBAL não enxerga (o resto
@@ -175,3 +186,11 @@ def test_docling_ocr_recupera_escaneado_real() -> None:
     resultado = parsear_docling(ESCANEADO)
     # sem OCR o doc inteiro tem 2.786 chars (só a capa tem texto nato)
     assert len(resultado.texto) > 4_000
+    # o conversor é singleton: recriá-lo por documento recarregaria os modelos
+    # a cada parse roteado (horas desperdiçadas no backfill)
+    import parsing.pdf as modulo
+
+    conversor_apos_primeiro = modulo._conversor_docling
+    assert conversor_apos_primeiro is not None
+    parsear_docling(ESCANEADO)
+    assert modulo._conversor_docling is conversor_apos_primeiro

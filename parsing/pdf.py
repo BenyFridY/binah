@@ -75,17 +75,42 @@ def versao_parser(parser: str) -> str:
     return version(parser if parser == PARSER_DOCLING else "pymupdf4llm")
 
 
-def _offsets(textos_por_pagina: list[str], separador: str = "") -> tuple[str, list[dict[str, int]]]:
-    """Concatena páginas e devolve (texto, offsets contíguos [{pagina, inicio, fim}])."""
+def _offsets(
+    paginas_texto: list[tuple[int, str]], separador: str = ""
+) -> tuple[str, list[dict[str, int]]]:
+    """Concatena páginas e devolve (texto, offsets contíguos [{pagina, inicio, fim}]).
+
+    Recebe o número REAL de cada página (1-based, validado nos dois parsers) —
+    citação por página (§14) não pode depender da posição na lista.
+    """
     paginas: list[dict[str, int]] = []
     partes: list[str] = []
     cursor = 0
-    for numero, parte in enumerate(textos_por_pagina, start=1):
-        trecho = parte if numero == len(textos_por_pagina) else parte + separador
+    for indice, (numero, parte) in enumerate(paginas_texto):
+        trecho = parte if indice == len(paginas_texto) - 1 else parte + separador
         paginas.append({"pagina": numero, "inicio": cursor, "fim": cursor + len(trecho)})
         partes.append(trecho)
         cursor += len(trecho)
     return "".join(partes), paginas
+
+
+def _contar_paginas_perdidas(
+    chars_por_pagina: list[int], paginas: list[dict[str, int]], texto: str
+) -> int:
+    """Páginas com texto bruto real cujo markdown ficou ~vazio — inclui página SEM
+    chunk correspondente (nunca visto nos 700+ docs medidos, mas seria perda máxima)."""
+    span_por_pagina = {span["pagina"]: span for span in paginas}
+    perdidas = 0
+    for numero, bruto in enumerate(chars_por_pagina, start=1):
+        if bruto <= PAGINA_PERDIDA_CHARS_BRUTOS:
+            continue
+        span = span_por_pagina.get(numero)
+        if (
+            span is None
+            or len(texto[span["inicio"] : span["fim"]].strip()) < PAGINA_PERDIDA_CHARS_MD
+        ):
+            perdidas += 1
+    return perdidas
 
 
 def _metricas_brutas(doc: pymupdf.Document) -> tuple[dict[str, Any], list[int]]:
@@ -126,15 +151,10 @@ def parsear_pymupdf(caminho: Path) -> TextoParseado:
     except Exception as excecao:  # pymupdf/pymupdf4llm têm exceções variadas demais
         raise ConteudoNaoParseavel(f"{caminho.name}: {excecao}") from excecao
 
-    texto, paginas = _offsets([chunk["text"] for chunk in chunks])
+    texto, paginas = _offsets([(chunk["metadata"]["page"], chunk["text"]) for chunk in chunks])
     metricas["chars_markdown"] = len(texto)
     metricas["razao_md_bruto"] = len(texto) / max(metricas["chars_brutos"], 1)
-    metricas["paginas_perdidas"] = sum(
-        1
-        for bruto, span in zip(chars_por_pagina, paginas, strict=False)
-        if bruto > PAGINA_PERDIDA_CHARS_BRUTOS
-        and len(texto[span["inicio"] : span["fim"]].strip()) < PAGINA_PERDIDA_CHARS_MD
-    )
+    metricas["paginas_perdidas"] = _contar_paginas_perdidas(chars_por_pagina, paginas, texto)
     metricas["fracao_chars_desconhecidos"] = texto.count("�") / max(len(texto), 1)
     return TextoParseado(
         parser=PARSER_PYMUPDF,
@@ -168,17 +188,30 @@ def texto_final_vazio(textos: list[str]) -> bool:
     return all(len(texto.strip()) < CHARS_TEXTO_VAZIO for texto in textos)
 
 
+_conversor_docling: Any = None  # singleton: os modelos custam ~1 min p/ carregar
+
+
+def _conversor() -> Any:
+    """DocumentConverter único do processo — criar por documento recarregaria os
+    modelos a cada parse roteado (horas desperdiçadas no backfill)."""
+    global _conversor_docling
+    if _conversor_docling is None:
+        from docling.document_converter import DocumentConverter
+
+        _conversor_docling = DocumentConverter()
+    return _conversor_docling
+
+
 def parsear_docling(caminho: Path) -> TextoParseado:
     """Parser pesado (Docling + OCR): tabelas estruturadas e escaneados. Import tardio:
     carregar torch/modelos custa ~1 min e só os docs roteados pagam esse preço."""
-    from docling.document_converter import DocumentConverter
-
     try:
         # o docling loga progresso em stderr; o job tem seu próprio registro
         with redirect_stderr(io.StringIO()):
-            documento = DocumentConverter().convert(caminho).document
+            documento = _conversor().convert(caminho).document
         partes = [
-            documento.export_to_markdown(page_no=numero) for numero in sorted(documento.pages)
+            (numero, documento.export_to_markdown(page_no=numero))
+            for numero in sorted(documento.pages)
         ]
     except Exception as excecao:
         raise ConteudoNaoParseavel(f"{caminho.name}: {excecao}") from excecao
