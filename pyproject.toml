@@ -2,7 +2,7 @@
 name = "analista"
 version = "0.1.0"
 description = "Agente Analista B3 — cobre empresas listadas da B3 como um analista de buy-side"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.14"  # teto p/ resolver as wheels CUDA do índice PyTorch
 dependencies = [
     "alembic>=1.16",
     "docling>=2.111.0",
@@ -12,6 +12,10 @@ dependencies = [
     "pydantic-settings>=2.10",
     "pymupdf4llm>=1.28.0",
     "sqlalchemy>=2.0",
+    # diretas p/ o tool.uv.sources poder trocá-las pela wheel CUDA no Windows
+    # (sources não se aplicam a dependências transitivas)
+    "torch>=2.13",
+    "torchvision>=0.28",
 ]
 
 [dependency-groups]
@@ -20,6 +24,18 @@ dev = [
     "pytest>=8.4",
     "ruff>=0.12",
 ]
+
+# torch com CUDA só no Windows (a máquina de dev tem RTX 5080; o Docling detecta
+# a GPU sozinho e o parse pesado acelera ~5-15x). Linux (CI) segue com a wheel
+# CPU do PyPI — leve e sem GPU no runner.
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32'" }]
 
 [build-system]
 requires = ["hatchling"]
