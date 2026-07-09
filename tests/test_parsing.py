@@ -85,6 +85,38 @@ def test_conteudo_nao_pdf_falha_alto() -> None:
         parsear_pymupdf(NAO_PDF)  # nunca texto lixo silencioso
 
 
+def test_heuristica_roteia_perda_de_pagina() -> None:
+    # Achado da auditoria profunda (2026-07-08): em 11 de 504 docs UMA página com
+    # texto real vira vazio no markdown e a razão GLOBAL não enxerga (o resto
+    # compensa). Fixture real: assembleia da SABESP, pág. 3 perde 2.427 chars.
+    perdido = parsear_pymupdf(FIXTURES / "perda_pagina_1540187.pdf")
+    assert perdido.metricas["paginas_perdidas"] >= 1
+    assert decidir_docling(perdido.metricas)
+    integro = parsear_pymupdf(FR_SIMPLES)
+    assert integro.metricas["paginas_perdidas"] == 0
+
+
+def test_heuristica_roteia_glifos_desconhecidos() -> None:
+    # Fontes sem mapeamento Unicode viram U+FFFD no markdown (degradação da
+    # ORIGEM). Caso real: protocolo de incorporação da EMAE (SABESP, 130 págs)
+    # com 7.831 glifos perdidos — o Docling recuperou 100% (provado 2026-07-08).
+    sabesp = {
+        "n_paginas": 130,
+        "chars_brutos": 360000,
+        "chars_markdown": 363376,
+        "razao_md_bruto": 1.01,
+        "tabelas_por_pagina": 0.5,
+        "fracao_paginas_sem_texto": 0.0,
+        "paginas_perdidas": 0,
+        "fracao_chars_desconhecidos": 7831 / 363376,  # 2,16% medido
+    }
+    assert decidir_docling(sabesp)
+    # ligadura quebrada da COPASA (43 FFFD em 8.411 chars = 0,51%): cosmético,
+    # não vale re-parse — o limiar de 1% separa os dois casos reais
+    copasa = dict(sabesp, fracao_chars_desconhecidos=43 / 8411, n_paginas=3)
+    assert not decidir_docling(copasa)
+
+
 def test_heuristica_roteia_inflacao_para_docling() -> None:
     # métricas REAIS do e2e de 2026-07-08: o clássico transformou um gráfico
     # vetorial da TENDA (enet=1539855) em 4,7 MB de sopa de números (96x o bruto)
@@ -95,6 +127,8 @@ def test_heuristica_roteia_inflacao_para_docling() -> None:
         "razao_md_bruto": 96.11278787878788,
         "tabelas_por_pagina": 0.125,
         "fracao_paginas_sem_texto": 0.041666666666666664,
+        "paginas_perdidas": 0,
+        "fracao_chars_desconhecidos": 0.0,
     }
     assert decidir_docling(tenda)
     # overhead legítimo de formatação em doc curto (Santander enet=1540606,
@@ -106,6 +140,8 @@ def test_heuristica_roteia_inflacao_para_docling() -> None:
         "razao_md_bruto": 2.265505020673361,
         "tabelas_por_pagina": 1.0,
         "fracao_paginas_sem_texto": 0.0,
+        "paginas_perdidas": 0,
+        "fracao_chars_desconhecidos": 0.0,
     }
     assert not decidir_docling(santander)
 

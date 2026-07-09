@@ -35,7 +35,7 @@ pymupdf4llm.use_layout(False)  # caminho clássico: rápido, sem ML — premissa
 PARSER_PYMUPDF = "pymupdf4llm"
 PARSER_DOCLING = "docling"
 
-# Limiares calibrados na Fase 0 + e2e (2026-07-08) — ver PROGRESS.md p/ os números
+# Limiares calibrados na Fase 0 + auditorias do e2e (2026-07-08) — números no PROGRESS.md
 RAZAO_PERDA_DOCLING = 0.8  # md/bruto abaixo disso = clássico perdeu conteúdo
 RAZAO_INFLACAO_DOCLING = 3.0  # acima disso o clássico ALUCINOU estrutura (caso real
 # TENDA: gráfico vetorial virou 4,7 MB de sopa de números, razão 96x; o overhead
@@ -44,8 +44,15 @@ CHARS_PAGINA_SEM_TEXTO = 50  # página com menos que isso é imagem/escaneada
 FRACAO_ESCANEADO = 0.5  # metade das páginas sem texto = doc escaneado (OCR)
 TABELAS_POR_PAGINA_DOCLING = 2.0  # densidade que indica estrutura achatada
 PAGINAS_INSPECIONADAS_TABELAS = 40  # cap do find_tables (docs de 799 págs existem)
-MAX_PAGINAS_DOCLING = 400  # acima disso o Docling em CPU custa mais que vale
 CHARS_TEXTO_VAZIO = 100  # nenhum parser passou disso = doc sem texto útil (anomalia)
+# Perda POR PÁGINA que a razão global esconde (11 de 504 docs no e2e): página com
+# texto bruto real cujo slice de markdown ficou ~vazio
+PAGINA_PERDIDA_CHARS_BRUTOS = 200
+PAGINA_PERDIDA_CHARS_MD = 20
+# Fontes sem mapeamento Unicode viram U+FFFD no markdown (degradação da ORIGEM).
+# ≥1% do texto = material (caso real SABESP/EMAE: 2,16%, Docling recuperou 100%);
+# abaixo é cosmético (ligadura da COPASA: 0,51%)
+FRACAO_DESCONHECIDOS_DOCLING = 0.01
 
 SEPARADOR_PAGINAS_DOCLING = "\n\n"
 
@@ -81,26 +88,29 @@ def _offsets(textos_por_pagina: list[str], separador: str = "") -> tuple[str, li
     return "".join(partes), paginas
 
 
-def _metricas_brutas(doc: pymupdf.Document) -> dict[str, Any]:
-    """Sinais da heurística direto do PDF (mesma medição da Fase 0)."""
+def _metricas_brutas(doc: pymupdf.Document) -> tuple[dict[str, Any], list[int]]:
+    """Sinais da heurística direto do PDF (mesma medição da Fase 0) + chars por página."""
     chars_brutos = 0
+    chars_por_pagina: list[int] = []  # stripped: base da checagem de perda por página
     paginas_sem_texto = 0
     n_tabelas = 0
     inspecionadas = 0
     for pagina in doc:  # type: ignore[attr-defined]  # o stub do pymupdf não declara __iter__
         texto = pagina.get_text("text")
         chars_brutos += len(texto)
+        chars_por_pagina.append(len(texto.strip()))
         if len(texto.strip()) < CHARS_PAGINA_SEM_TEXTO:
             paginas_sem_texto += 1
         if pagina.number < PAGINAS_INSPECIONADAS_TABELAS:
             inspecionadas += 1
             n_tabelas += len(pagina.find_tables().tables)
-    return {
+    metricas = {
         "n_paginas": doc.page_count,
         "chars_brutos": chars_brutos,
         "fracao_paginas_sem_texto": paginas_sem_texto / max(doc.page_count, 1),
         "tabelas_por_pagina": n_tabelas / max(inspecionadas, 1),
     }
+    return metricas, chars_por_pagina
 
 
 def parsear_pymupdf(caminho: Path) -> TextoParseado:
@@ -109,7 +119,7 @@ def parsear_pymupdf(caminho: Path) -> TextoParseado:
         with pymupdf.open(caminho) as doc:  # type: ignore[no-untyped-call]
             if doc.needs_pass:
                 raise ConteudoNaoParseavel(f"PDF criptografado: {caminho.name}")
-            metricas = _metricas_brutas(doc)
+            metricas, chars_por_pagina = _metricas_brutas(doc)
             chunks = pymupdf4llm.to_markdown(doc, page_chunks=True)
     except ConteudoNaoParseavel:
         raise
@@ -119,6 +129,13 @@ def parsear_pymupdf(caminho: Path) -> TextoParseado:
     texto, paginas = _offsets([chunk["text"] for chunk in chunks])
     metricas["chars_markdown"] = len(texto)
     metricas["razao_md_bruto"] = len(texto) / max(metricas["chars_brutos"], 1)
+    metricas["paginas_perdidas"] = sum(
+        1
+        for bruto, span in zip(chars_por_pagina, paginas, strict=False)
+        if bruto > PAGINA_PERDIDA_CHARS_BRUTOS
+        and len(texto[span["inicio"] : span["fim"]].strip()) < PAGINA_PERDIDA_CHARS_MD
+    )
+    metricas["fracao_chars_desconhecidos"] = texto.count("�") / max(len(texto), 1)
     return TextoParseado(
         parser=PARSER_PYMUPDF,
         parser_versao=versao_parser(PARSER_PYMUPDF),
@@ -129,14 +146,19 @@ def parsear_pymupdf(caminho: Path) -> TextoParseado:
 
 
 def decidir_docling(metricas: dict[str, Any]) -> bool:
-    """Roteia p/ o parser pesado quando o rápido perde informação (limiares da Fase 0)."""
-    if metricas["n_paginas"] > MAX_PAGINAS_DOCLING:
-        return False  # fica com o clássico; a métrica gravada permite revisitar
+    """Roteia p/ o parser pesado quando o rápido perde informação.
+
+    Limiares calibrados com dado real (Fase 0 + auditorias do e2e). Sem cap de
+    páginas: só 3 docs do corpus passam de 400 págs e um deles perde 97% do
+    conteúdo no clássico — a DLQ é a rede se o Docling travar num gigante.
+    """
     return bool(
         metricas["razao_md_bruto"] < RAZAO_PERDA_DOCLING
         or metricas["razao_md_bruto"] >= RAZAO_INFLACAO_DOCLING
         or metricas["fracao_paginas_sem_texto"] >= FRACAO_ESCANEADO
         or metricas["tabelas_por_pagina"] >= TABELAS_POR_PAGINA_DOCLING
+        or metricas["paginas_perdidas"] >= 1
+        or metricas["fracao_chars_desconhecidos"] >= FRACAO_DESCONHECIDOS_DOCLING
     )
 
 
