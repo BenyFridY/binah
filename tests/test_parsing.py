@@ -96,6 +96,21 @@ def test_contagem_de_perda_cobre_pagina_sem_chunk() -> None:
     assert _contar_paginas_perdidas(chars_por_pagina, paginas, "x" * 300) == 1
 
 
+def test_offsets_removem_bytes_nul() -> None:
+    # Caso real do backfill em nuvem (2026-07-10): mapa de votação com fonte
+    # quebrada (enet=1362238) sai do Docling com 32 bytes NUL — o Postgres
+    # proíbe \x00 em text e o INSERT inteiro morre. A limpeza vive em _offsets
+    # para texto e offsets nascerem consistentes por construção.
+    from parsing.pdf import _offsets
+
+    texto, paginas = _offsets([(1, "AGO\x001.Tomar"), (2, "li\x00mpo")], separador="\n\n")
+    assert "\x00" not in texto
+    assert texto == "AGO1.Tomar\n\nlimpo"
+    assert paginas[-1]["fim"] == len(texto)
+    for span in paginas:
+        assert texto[span["inicio"] : span["fim"]]  # offsets seguem reconstruindo
+
+
 def test_heuristica_roteia_perda_de_pagina() -> None:
     # Achado da auditoria profunda (2026-07-08): em 11 de 504 docs UMA página com
     # texto real vira vazio no markdown e a razão GLOBAL não enxerga (o resto
@@ -179,6 +194,16 @@ def test_parsear_docling_pdf_real() -> None:
     assert "Sinistralidade" in resultado.texto  # conteúdo que o clássico perdeu
     assert resultado.paginas[-1]["fim"] == len(resultado.texto)
     assert [p["pagina"] for p in resultado.paginas] == [1, 2, 3, 4]
+
+
+@docling_local
+def test_parsear_docling_sem_bytes_nul_em_fonte_quebrada() -> None:
+    # Fixture real do bug de 2026-07-10: assembleia (enet=1362238) cujo mapa de
+    # votação tem fonte que o Docling extrai como \x00 (32 ocorrências medidas).
+    resultado = parsear_docling(FIXTURES / "mapa_votacao_nul_1362238.pdf")
+    assert "\x00" not in resultado.texto
+    assert "Mapa sint" in resultado.texto  # conteúdo continua lá
+    assert resultado.paginas[-1]["fim"] == len(resultado.texto)
 
 
 @docling_local

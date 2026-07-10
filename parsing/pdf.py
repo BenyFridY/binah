@@ -82,11 +82,16 @@ def _offsets(
 
     Recebe o número REAL de cada página (1-based, validado nos dois parsers) —
     citação por página (§14) não pode depender da posição na lista.
+
+    Remove bytes NUL aqui, ANTES dos offsets: o Postgres proíbe \\x00 em text
+    (fonte quebrada real: mapa de votação enet=1362238 saiu do Docling com 32
+    NULs) e limpar depois dessincronizaria offsets do texto gravado.
     """
     paginas: list[dict[str, int]] = []
     partes: list[str] = []
     cursor = 0
-    for indice, (numero, parte) in enumerate(paginas_texto):
+    for indice, (numero, parte_bruta) in enumerate(paginas_texto):
+        parte = parte_bruta.replace("\x00", "")
         trecho = parte if indice == len(paginas_texto) - 1 else parte + separador
         paginas.append({"pagina": numero, "inicio": cursor, "fim": cursor + len(trecho)})
         partes.append(trecho)
