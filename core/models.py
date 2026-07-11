@@ -222,6 +222,38 @@ class FinancialDerived(Base):
     versao_pipeline: Mapped[str]
 
 
+class Extraction(Base):
+    """Extração LLM de um documento (§12.2) — Etapa 6.
+
+    Uma linha por (documento, schema, versão do schema, versão do pipeline,
+    passada): a dupla passada (§6.5) grava passada 1 e 2 e `divergencia` marca
+    quando o CÓDIGO detectou leituras diferentes entre elas — é a fila de
+    revisão humana da Etapa 10. Reprocessar com prompt/modelo novo
+    (versao_pipeline nova) CONVIVE com o antigo: trocar a régua sem evento
+    registrado quebraria a série longitudinal (§7.4). `payload` é o contrato
+    Pydantic validado (extraction/schemas.py). `transcript_id` do §12.2 entra
+    na Etapa 7, junto com a tabela transcripts.
+    """
+
+    __tablename__ = "extractions"
+    __table_args__ = (
+        UniqueConstraint(
+            "document_id", "schema_type", "schema_versao", "versao_pipeline", "passada"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"))
+    schema_type: Mapped[str]
+    schema_versao: Mapped[int]
+    versao_pipeline: Mapped[str]
+    passada: Mapped[int]
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    divergencia: Mapped[bool]
+    revisado_por: Mapped[str | None]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class DeadLetter(Base):
     """Fila de mortos genérica (§18: todo job tem DLQ) — uma carta por (job, referencia).
 

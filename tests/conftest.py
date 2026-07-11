@@ -105,8 +105,9 @@ def banco(universo_amostra: list[EmpresaUniverso], url_banco_teste: sa.URL) -> I
     with engine.begin() as conn:
         conn.execute(
             sa.text(
-                "TRUNCATE document_texts, documents, financials, financials_derived, "
-                "company_aliases, companies, pipeline_runs, dlq RESTART IDENTITY"
+                "TRUNCATE extractions, document_texts, documents, financials, "
+                "financials_derived, company_aliases, companies, pipeline_runs, dlq "
+                "RESTART IDENTITY"
             )
         )
     carregar_universo(engine, universo_amostra)
