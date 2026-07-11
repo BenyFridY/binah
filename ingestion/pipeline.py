@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 import sqlalchemy as sa
@@ -27,6 +28,7 @@ class Execucao:
 
     docs_processados: int = 0
     erros: dict[str, Any] | None = field(default=None)
+    custo_llm: Decimal | None = None  # preenchido pelos jobs que pagam LLM (Etapa 6+, §12.2)
 
 
 @contextmanager
@@ -61,7 +63,12 @@ def registrar_execucao(engine: sa.Engine, job: str) -> Iterator[Execucao]:
     except Exception as exc:
         _finalizar(status="falha", erros={"erro": str(exc)})
         raise
-    _finalizar(status="sucesso", docs_processados=execucao.docs_processados, erros=execucao.erros)
+    _finalizar(
+        status="sucesso",
+        docs_processados=execucao.docs_processados,
+        erros=execucao.erros,
+        custo_llm=execucao.custo_llm,
+    )
 
 
 def registrar_carta_dlq(sessao: Session, job: str, referencia: str, erro: str) -> None:

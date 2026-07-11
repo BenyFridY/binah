@@ -1,0 +1,214 @@
+"""Extração de Fato Relevante (Etapa 6): Claude + citação verificável + retry.
+
+Fluxo de UMA passada: chamada com structured outputs (o SDK valida a resposta
+contra `RespostaFR` por construção) → o CÓDIGO localiza a citação literal no
+texto vigente e deriva a página dos offsets (§14: LLM nunca informa página).
+Citação que não existe no documento é falha de validação: retry 1x e depois
+`ExtracaoInvalida` — quem chama (o job) abre a carta na DLQ (§14). O custo em
+tokens conta TODAS as tentativas: dinheiro gasto não some do registro.
+
+Versionamento (§7.4): a régua é (prompt, modelo) — `versao_pipeline()` nomeia
+os dois; mudar o texto do prompt exige incrementar VERSAO_PROMPT_FR, e mudar
+campo dos contratos exige incrementar SCHEMA_VERSAO_FR.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import anthropic
+import pydantic
+
+from extraction.schemas import ExtracaoFatoRelevante, RespostaFR, Trecho
+
+SCHEMA_TYPE_FR = "fato_relevante"
+SCHEMA_VERSAO_FR = 1
+VERSAO_PROMPT_FR = "fr-v1"
+TENTATIVAS = 2  # §14: falha de validação → retry 1x → DLQ
+MAX_TOKENS_RESPOSTA = 8192  # payload é pequeno; a folga cobre o thinking adaptativo
+
+# Prompt v1 (2026-07-11), calibrado na Fase 0 com 12 FRs reais: documentos são
+# bilíngues (PT + EN no mesmo PDF), o rotineiro domina (~65% "outro") e docs
+# roteados por OCR podem ter ruído — daí as três instruções finais.
+PROMPT_FR_V1 = """\
+Você é um analista buy-side sênior que cobre empresas listadas da B3. Leia o \
+Fato Relevante fornecido e extraia os campos pedidos, em português.
+
+tipo_evento — escolha exatamente um:
+- ma: fusão, aquisição, incorporação, cisão, combinação de negócios, OPA, \
+compra/venda de participação relevante
+- guidance: divulgação, alteração, reafirmação ou retirada de projeções \
+financeiras ou operacionais
+- rj: recuperação judicial ou extrajudicial, falência ou reestruturação de \
+dívida — da companhia, de controladas ou de investidas relevantes
+- executivo: renúncia, destituição, eleição ou substituição de \
+executivos-chave (CEO, CFO, DRI) ou de membros do conselho
+- auditor: troca de auditor independente; parecer com ressalva, ênfase ou \
+abstenção
+- investigacao: investigação, inquérito, processo sancionador, acordo de \
+leniência ou desdobramento judicial/regulatório relevante
+- outro: qualquer outro tema (dividendos/JCP, recompra de ações, debêntures, \
+formador de mercado, contratos, atualizações operacionais)
+
+materialidade.nivel:
+- alta: tende a alterar a tese de investimento ou o preço (M&A relevante, RJ, \
+guidance novo/alterado/retirado, saída de CEO/CFO, investigação grave)
+- media: relevante para acompanhamento, sem alterar a tese de imediato
+- baixa: rotineiro ou administrativo (JCP/dividendos regulares, recompra \
+pequena, formador de mercado)
+materialidade.justificativa: uma frase objetiva.
+
+resumo: 1 a 3 frases factuais em português (o quê, quem, números-chave).
+
+entidades: empresas e pessoas centrais do evento, com os nomes como aparecem \
+no texto.
+
+trecho_chave: copie do texto a passagem de 1 a 3 frases contíguas que melhor \
+sustenta tipo_evento e materialidade. A cópia deve ser LITERAL, caractere por \
+caractere, incluindo pontuação e formatação — não traduza, não parafraseie, \
+não corrija erros do documento.
+
+Regras finais:
+- Muitos documentos trazem a versão em inglês depois da portuguesa: use \
+somente a parte em português.
+- Se houver ruído de OCR, escolha o trecho_chave em uma parte limpa do texto.
+- Classifique pelo evento principal do documento, não por temas citados de \
+passagem.\
+"""
+
+
+class TrechoNaoEncontrado(Exception):
+    """A citação do modelo não existe no texto vigente — falha de validação."""
+
+
+class ExtracaoInvalida(Exception):
+    """Duas tentativas falharam a validação — o documento vira carta na DLQ.
+
+    Carrega os tokens consumidos: dinheiro gasto em tentativa perdida também
+    entra no custo_llm do pipeline_runs (nada some do registro).
+    """
+
+    def __init__(self, mensagem: str, *, tokens_entrada: int = 0, tokens_saida: int = 0) -> None:
+        super().__init__(mensagem)
+        self.tokens_entrada = tokens_entrada
+        self.tokens_saida = tokens_saida
+
+
+@dataclass(frozen=True)
+class RespostaComUso:
+    resposta: RespostaFR
+    tokens_entrada: int
+    tokens_saida: int
+
+
+@dataclass(frozen=True)
+class ResultadoExtracao:
+    extracao: ExtracaoFatoRelevante
+    tokens_entrada: int  # soma de todas as tentativas (custo real)
+    tokens_saida: int
+
+
+def versao_pipeline(modelo: str) -> str:
+    """§7.4: modelo fixado + prompt nomeado — nada muda de régua sem trocar isto."""
+    return f"{VERSAO_PROMPT_FR}/{modelo}"
+
+
+def _pagina_do_offset(paginas: list[dict[str, int]], offset: int) -> int:
+    for pagina in paginas:
+        if pagina["inicio"] <= offset < pagina["fim"]:
+            return pagina["pagina"]
+    return paginas[-1]["pagina"]
+
+
+def localizar_trecho(texto: str, paginas: list[dict[str, int]], citacao: str) -> Trecho:
+    """Acha a citação literal (fallback: whitespace normalizado) e deriva a página.
+
+    O fallback existe porque o markdown da Etapa 5 quebra linhas onde o PDF
+    quebra — o modelo tende a citar com espaços simples. Qualquer coisa além
+    disso (paráfrase, tradução, "correção") é rejeitada: a citação é a prova.
+    """
+    citacao = citacao.strip()
+    if not citacao or not paginas:
+        raise TrechoNaoEncontrado("citação vazia ou documento sem offsets de página")
+    inicio = texto.find(citacao)
+    encontrado = citacao
+    if inicio < 0:
+        padrao = r"\s+".join(re.escape(parte) for parte in citacao.split())
+        achado = re.search(padrao, texto)
+        if achado is None:
+            raise TrechoNaoEncontrado(f"citação não está no texto: {citacao[:120]!r}")
+        inicio, encontrado = achado.start(), achado.group(0)
+    return Trecho(texto=encontrado, pagina=_pagina_do_offset(paginas, inicio))
+
+
+def montar_extracao(
+    resposta: RespostaFR, texto: str, paginas: list[dict[str, int]]
+) -> ExtracaoFatoRelevante:
+    trecho = localizar_trecho(texto, paginas, resposta.trecho_chave)
+    return ExtracaoFatoRelevante(
+        tipo_evento=resposta.tipo_evento,
+        resumo=resposta.resumo,
+        materialidade=resposta.materialidade,
+        entidades=resposta.entidades,
+        trecho_chave=trecho,
+    )
+
+
+def divergem(a: ExtracaoFatoRelevante, b: ExtracaoFatoRelevante) -> bool:
+    """Critério v0 da dupla passada (§6.5): só os campos de leitura fechada.
+
+    resumo/entidades variam por natureza entre passadas (texto livre) — usá-los
+    marcaria tudo divergente e a fila de revisão viraria ruído.
+    """
+    return a.tipo_evento != b.tipo_evento or a.materialidade.nivel != b.materialidade.nivel
+
+
+def extrair_fato_relevante(
+    chamar: Callable[[], RespostaComUso], texto: str, paginas: list[dict[str, int]]
+) -> ResultadoExtracao:
+    """Uma passada com retry 1x; os testes injetam `chamar`, o job usa a API real."""
+    entrada = saida = 0
+    ultima_falha: Exception | None = None
+    for _ in range(TENTATIVAS):
+        try:
+            resposta = chamar()
+        except pydantic.ValidationError as excecao:
+            ultima_falha = excecao
+            continue
+        entrada += resposta.tokens_entrada
+        saida += resposta.tokens_saida
+        try:
+            extracao = montar_extracao(resposta.resposta, texto, paginas)
+        except TrechoNaoEncontrado as excecao:
+            ultima_falha = excecao
+            continue
+        return ResultadoExtracao(extracao, entrada, saida)
+    raise ExtracaoInvalida(
+        str(ultima_falha), tokens_entrada=entrada, tokens_saida=saida
+    ) from ultima_falha
+
+
+def chamador_api(
+    cliente: anthropic.Anthropic, modelo: str, texto: str
+) -> Callable[[], RespostaComUso]:
+    """Fábrica da chamada real: structured outputs validam `RespostaFR` na borda."""
+
+    def chamar() -> RespostaComUso:
+        resposta = cliente.messages.parse(
+            model=modelo,
+            max_tokens=MAX_TOKENS_RESPOSTA,
+            system=PROMPT_FR_V1,
+            messages=[{"role": "user", "content": texto}],
+            output_format=RespostaFR,
+        )
+        if resposta.parsed_output is None:
+            raise ExtracaoInvalida(f"resposta sem payload estruturado ({resposta.stop_reason})")
+        return RespostaComUso(
+            resposta=resposta.parsed_output,
+            tokens_entrada=resposta.usage.input_tokens,
+            tokens_saida=resposta.usage.output_tokens,
+        )
+
+    return chamar

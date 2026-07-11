@@ -50,3 +50,12 @@ class Settings(BaseSettings):
     # Arquivos brutos baixados (PDFs). Local por agora (decisão 2026-07-07); a chave
     # relativa gravada em documents.raw_path é a mesma que valerá no bucket no deploy.
     raw_storage_dir: Path = _RAIZ / "data" / "raw"
+    # Extração LLM (Etapa 6). Modelo PINADO (§7.4): upgrade é deliberado e passa
+    # pelos evals — nunca automático. Decisão do Beny (2026-07-11): claude-sonnet-5.
+    anthropic_api_key: str | None = None
+    extraction_modelo: str = "claude-sonnet-5"
+    # Observabilidade LLM (Langfuse Cloud, §6.5). Sem as chaves o tracing é no-op —
+    # testes e CI nunca tocam a rede; os traces só carregam documento público da CVM.
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_host: str = "https://cloud.langfuse.com"
