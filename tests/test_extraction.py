@@ -7,6 +7,7 @@ coberta por `test_payload_real_da_api_valida` (fixture gravada no piloto) e
 pelo teste gated `TESTES_LLM=1`.
 """
 
+import os
 from pathlib import Path
 
 import pydantic
@@ -30,6 +31,11 @@ from extraction.schemas import (
 from parsing.pdf import parsear_pymupdf
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+llm_local = pytest.mark.skipif(
+    os.environ.get("TESTES_LLM") != "1",
+    reason="chama a API real da Anthropic (custa dinheiro): rodar local com TESTES_LLM=1",
+)
 
 
 @pytest.fixture(scope="module")
@@ -172,3 +178,33 @@ def test_falha_de_validacao_faz_retry_uma_vez_depois_propaga(
     with pytest.raises(ExtracaoInvalida):
         extrair_fato_relevante(falha_sempre, texto, paginas)
     assert len(chamadas) == 2  # exatamente 1 retry, nunca loop
+
+
+@llm_local
+def test_extracao_real_fr_petrobras() -> None:
+    """E2e de UMA passada contra a API real, no FR real da Petrobras (fixture)."""
+    import anthropic
+
+    from core.config import Settings
+    from extraction.fato_relevante import chamador_api
+    from extraction.schemas import TipoEventoFR
+
+    settings = Settings()
+    assert settings.anthropic_api_key, "defina ANTHROPIC_API_KEY no .env"
+    resultado_parse = parsear_pymupdf(FIXTURES / "fr_petrobras_1470713.pdf")
+    cliente = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    chamar = chamador_api(cliente, settings.extraction_modelo, resultado_parse.texto)
+
+    resultado = extrair_fato_relevante(chamar, resultado_parse.texto, resultado_parse.paginas)
+    extracao = resultado.extracao
+    assert extracao.tipo_evento in TipoEventoFR
+    assert extracao.trecho_chave.texto in resultado_parse.texto  # citação é LITERAL
+    assert extracao.trecho_chave.pagina >= 1
+    assert extracao.resumo
+    assert resultado.tokens_entrada > 0
+    print(
+        f"\nextração real: tipo={extracao.tipo_evento.value} "
+        f"nivel={extracao.materialidade.nivel.value} pag={extracao.trecho_chave.pagina} "
+        f"tokens={resultado.tokens_entrada}+{resultado.tokens_saida}\n"
+        f"trecho: {extracao.trecho_chave.texto[:160]}"
+    )
