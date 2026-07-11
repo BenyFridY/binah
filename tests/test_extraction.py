@@ -1,0 +1,174 @@
+"""Etapa 6 (unit) — contratos de extração, citação verificável, dupla passada.
+
+O texto e os offsets usados nos testes de citação vêm de um PDF REAL da CVM
+parseado pelo pipeline da Etapa 5 (nenhum byte inventado). Os payloads que
+simulam a API são dublês do NOSSO contrato — a resposta real da Anthropic é
+coberta por `test_payload_real_da_api_valida` (fixture gravada no piloto) e
+pelo teste gated `TESTES_LLM=1`.
+"""
+
+from pathlib import Path
+
+import pydantic
+import pytest
+
+from extraction.fato_relevante import (
+    ExtracaoInvalida,
+    RespostaComUso,
+    TrechoNaoEncontrado,
+    divergem,
+    extrair_fato_relevante,
+    localizar_trecho,
+)
+from extraction.schemas import (
+    ExtracaoFatoRelevante,
+    Materialidade,
+    RespostaFR,
+    TipoEventoFR,
+    Trecho,
+)
+from parsing.pdf import parsear_pymupdf
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture(scope="module")
+def texto_real() -> tuple[str, list[dict[str, int]]]:
+    """FR real da COPASA parseado pelo pipeline da Etapa 5 (texto + offsets)."""
+    resultado = parsear_pymupdf(FIXTURES / "fr_copasa_1453700.pdf")
+    return resultado.texto, resultado.paginas
+
+
+def _resposta(tipo: TipoEventoFR, nivel: str, citacao: str) -> RespostaFR:
+    return RespostaFR(
+        tipo_evento=tipo,
+        resumo="Resumo do evento em uma frase.",
+        materialidade=Materialidade(nivel=nivel, justificativa="Justificativa da nota."),
+        entidades=["COPASA"],
+        trecho_chave=citacao,
+    )
+
+
+def test_schema_fr_rejeita_tipo_evento_fora_da_taxonomia() -> None:
+    """Enum fechado (§14): o LLM não inventa categoria — validação dura rejeita."""
+    with pytest.raises(pydantic.ValidationError):
+        RespostaFR.model_validate(
+            {
+                "tipo_evento": "fusao_de_categorias_inventadas",
+                "resumo": "x",
+                "materialidade": {"nivel": "alta", "justificativa": "x"},
+                "entidades": [],
+                "trecho_chave": "x",
+            }
+        )
+    with pytest.raises(pydantic.ValidationError):  # campo extra também é rejeitado
+        RespostaFR.model_validate(
+            {
+                "tipo_evento": "outro",
+                "resumo": "x",
+                "materialidade": {"nivel": "alta", "justificativa": "x"},
+                "entidades": [],
+                "trecho_chave": "x",
+                "campo_inventado": True,
+            }
+        )
+
+
+def test_trecho_chave_localizado_e_pagina_derivada_dos_offsets(
+    texto_real: tuple[str, list[dict[str, int]]],
+) -> None:
+    """O código localiza a citação literal e deriva a página — o LLM nunca a informa."""
+    texto, paginas = texto_real
+    ultima = paginas[-1]
+    citacao = texto[ultima["inicio"] + 50 : ultima["inicio"] + 170].strip()
+    assert citacao  # sanidade da fixture
+
+    trecho = localizar_trecho(texto, paginas, citacao)
+    assert trecho.texto == citacao
+    assert trecho.pagina == ultima["pagina"]
+
+    primeira = texto[paginas[0]["inicio"] : paginas[0]["inicio"] + 80].strip()
+    assert localizar_trecho(texto, paginas, primeira).pagina == paginas[0]["pagina"]
+
+
+def test_citacao_com_whitespace_de_markdown_e_encontrada(
+    texto_real: tuple[str, list[dict[str, int]]],
+) -> None:
+    """Quebras de linha do markdown não invalidam citação legítima (fallback normalizado)."""
+    texto, paginas = texto_real
+    ultima = paginas[-1]
+    original = texto[ultima["inicio"] + 50 : ultima["inicio"] + 170].strip()
+    assert "\n" in original  # o caso só interessa se a fatia real tiver quebra
+    citacao_normalizada = " ".join(original.split())
+    assert citacao_normalizada != original
+
+    trecho = localizar_trecho(texto, paginas, citacao_normalizada)
+    assert trecho.pagina == ultima["pagina"]
+    assert " ".join(trecho.texto.split()) == citacao_normalizada
+
+
+def test_trecho_inventado_falha_validacao(
+    texto_real: tuple[str, list[dict[str, int]]],
+) -> None:
+    texto, paginas = texto_real
+    with pytest.raises(TrechoNaoEncontrado):
+        localizar_trecho(texto, paginas, "este trecho não existe em documento nenhum da CVM")
+
+
+def test_divergencia_por_tipo_evento_ou_materialidade() -> None:
+    """Critério v0: tipo_evento OU materialidade.nivel diferentes = divergência."""
+
+    def extracao(tipo: TipoEventoFR, nivel: str, resumo: str) -> ExtracaoFatoRelevante:
+        return ExtracaoFatoRelevante(
+            tipo_evento=tipo,
+            resumo=resumo,
+            materialidade=Materialidade(nivel=nivel, justificativa="x"),
+            entidades=["A"],
+            trecho_chave=Trecho(texto="t", pagina=1),
+        )
+
+    base = extracao(TipoEventoFR.GUIDANCE, "alta", "resumo a")
+    # resumo diferente NÃO é divergência (varia por natureza entre passadas)
+    assert not divergem(base, extracao(TipoEventoFR.GUIDANCE, "alta", "resumo b"))
+    assert divergem(base, extracao(TipoEventoFR.MA, "alta", "resumo a"))
+    assert divergem(base, extracao(TipoEventoFR.GUIDANCE, "media", "resumo a"))
+
+
+def test_falha_de_validacao_faz_retry_uma_vez_depois_propaga(
+    texto_real: tuple[str, list[dict[str, int]]],
+) -> None:
+    """Semântica do §14: falha de validação → retry 1x → quem chama abre a carta."""
+    texto, paginas = texto_real
+    citacao_boa = texto[paginas[0]["inicio"] : paginas[0]["inicio"] + 80].strip()
+    boa = RespostaComUso(
+        resposta=_resposta(TipoEventoFR.OUTRO, "baixa", citacao_boa),
+        tokens_entrada=100,
+        tokens_saida=20,
+    )
+    ruim = RespostaComUso(
+        resposta=_resposta(TipoEventoFR.OUTRO, "baixa", "citação inventada pelo modelo"),
+        tokens_entrada=100,
+        tokens_saida=20,
+    )
+
+    chamadas: list[int] = []
+
+    def falha_uma_vez() -> RespostaComUso:
+        chamadas.append(1)
+        return ruim if len(chamadas) == 1 else boa
+
+    resultado = extrair_fato_relevante(falha_uma_vez, texto, paginas)
+    assert len(chamadas) == 2  # falhou, tentou de novo, passou
+    assert resultado.extracao.trecho_chave.texto == citacao_boa
+    assert resultado.extracao.trecho_chave.pagina == paginas[0]["pagina"]
+    assert resultado.tokens_entrada == 200  # custo conta TODAS as tentativas
+    assert resultado.tokens_saida == 40
+
+    def falha_sempre() -> RespostaComUso:
+        chamadas.append(1)
+        return ruim
+
+    chamadas.clear()
+    with pytest.raises(ExtracaoInvalida):
+        extrair_fato_relevante(falha_sempre, texto, paginas)
+    assert len(chamadas) == 2  # exatamente 1 retry, nunca loop
