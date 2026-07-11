@@ -1,0 +1,8 @@
+{
+ "protocolo_enet": 1373751,
+ "tipo_evento": "ma",
+ "materialidade_nivel": "baixa",
+ "entidades_obrigatorias": ["ENGIE", "Companhia Energética Estreito"],
+ "nota": "Caso de nuance: é incorporação (ma), mas de controlada integral — simplificação societária sem mudança de controle nem impacto econômico material. Testa se o modelo separa o TIPO do evento da MATERIALIDADE dele.",
+ "anotado_por": "rascunho do agente (2026-07-11) — VALIDAR: Beny (§7.1: a anotação é humana)"
+}

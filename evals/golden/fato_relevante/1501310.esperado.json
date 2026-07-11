@@ -1,0 +1,8 @@
+{
+ "protocolo_enet": 1501310,
+ "tipo_evento": "executivo",
+ "materialidade_nivel": "alta",
+ "entidades_obrigatorias": ["Embraer", "Antonio Carlos Garcia"],
+ "nota": "Renúncia do CFO/DRI (Antonio Carlos Garcia); o CEO Francisco Gomes Neto acumula o cargo interinamente. Saída de CFO fora de ciclo é red flag clássica (§13.1 SAIDA_EXECUTIVO) — alta.",
+ "anotado_por": "rascunho do agente (2026-07-11) — VALIDAR: Beny (§7.1: a anotação é humana)"
+}

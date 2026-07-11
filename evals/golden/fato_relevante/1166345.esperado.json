@@ -1,0 +1,8 @@
+{
+ "protocolo_enet": 1166345,
+ "tipo_evento": "outro",
+ "materialidade_nivel": "baixa",
+ "entidades_obrigatorias": ["Itaú"],
+ "nota": "JCP rotineiro (R$ 0,24724/ação, pagamento usual). Representa o bucket dominante do corpus (~65% dos FRs do IBrX-100 são rotina): o filtro de materialidade baixa é o que protege o cliente de ruído (§16.3: silêncio é feature).",
+ "anotado_por": "rascunho do agente (2026-07-11) — VALIDAR: Beny (§7.1: a anotação é humana)"
+}
