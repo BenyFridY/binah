@@ -144,24 +144,20 @@ _GLIFOS_EQUIVALENTES = {
 
 
 def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
-    """Remove marcação, dobra glifos e colapsa whitespace, com offset ORIGINAL por char.
+    """Remove marcação, whitespace e dobra glifos, com offset ORIGINAL por char.
 
-    O mapa permite recuperar o span verbatim do documento a partir de um match
-    na versão normalizada — a citação gravada continua sendo texto literal.
+    Whitespace some POR COMPLETO (não é colapsado): o markdown da Etapa 5
+    insere quebras e espaços onde o PDF quebra linha, marca negrito ou tem
+    kerning — caso real do e2e de 2026-07-12: '(“ **Aquisição** ”)' citado
+    pelo modelo como '("Aquisição")'. A classe de equivalência de "mesmo
+    texto" ignora espaçamento; o mapa permite recuperar o span verbatim do
+    documento, então a citação gravada continua sendo texto literal.
     """
     chars: list[str] = []
     mapa: list[int] = []
-    espaco_pendente = False
     for offset, char in enumerate(texto):
-        if char in _MARCACAO_MARKDOWN:
+        if char in _MARCACAO_MARKDOWN or char.isspace():
             continue
-        if char.isspace():
-            espaco_pendente = True
-            continue
-        if espaco_pendente and chars:
-            chars.append(" ")
-            mapa.append(offset)
-        espaco_pendente = False
         chars.append(_GLIFOS_EQUIVALENTES.get(char, char))
         mapa.append(offset)
     return "".join(chars), mapa

@@ -190,6 +190,24 @@ def test_citacao_com_ponto_final_inventado_e_encontrada(
     assert trecho.pagina == paginas[0]["pagina"]
 
 
+def test_citacao_sem_espacos_espurios_do_markdown_e_encontrada() -> None:
+    """Caso REAL do e2e (2026-07-12, 8 cartas persistentes): o markdown traz
+    '(“ **Aquisição** ”),\\n\\npela Marfood' e o modelo cita '("Aquisição"),
+    pela Marfood' — sem os espaços espúrios colados nas aspas. Whitespace não
+    pode separar match de não-match; o span devolvido segue literal."""
+    doc = json.loads((FIXTURES / "texto_fr_1538612.json").read_text(encoding="utf-8"))
+    texto, paginas = doc["texto"], doc["paginas"]
+    # a citação REAL devolvida pelo Sonnet 5 na perícia (prefixo dela)
+    citacao_do_modelo = (
+        'foi aprovada a aquisição ("Aquisição"), pela Marfood Comércio e Serviços '
+        'de Hotelaria Ltda. ("Compradora"), controlada da Companhia'
+    )
+    trecho = localizar_trecho(texto, paginas, citacao_do_modelo)
+    assert trecho.texto in texto  # span verbatim (com aspas curvas, negrito e espaços)
+    assert "Marfood" in trecho.texto
+    assert trecho.pagina == 1
+
+
 def test_trecho_inventado_falha_validacao(
     texto_real: tuple[str, list[dict[str, int]]],
 ) -> None:
