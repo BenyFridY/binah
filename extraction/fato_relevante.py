@@ -14,6 +14,7 @@ campo dos contratos exige incrementar SCHEMA_VERSAO_FR.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -125,6 +126,11 @@ def _pagina_do_offset(paginas: list[dict[str, int]], offset: int) -> int:
 # real do piloto de 2026-07-12: "( _US_ _Securities..." citado sem sublinhados.
 _MARCACAO_MARKDOWN = frozenset("*_")
 
+# Tags HTML de formatação que o pymupdf4llm emite no markdown (sublinhado,
+# sobrescrito...) e o modelo omite ao citar — caso real do e2e de 2026-07-12:
+# '<u>exerceu de forma irrevogável</u><u>,...' citado como texto limpo.
+_TAGS_HTML = re.compile(r"</?(?:u|sup|sub|b|i|br)\s*/?>", re.IGNORECASE)
+
 # Glifos tipográficos que o modelo achata para ASCII ao citar — caso real do
 # eval de 2026-07-12: a Cosan escreve “Credores Signatários” (aspas curvas) e
 # o Sonnet 5 cita com aspas retas. Dobrar os DOIS lados preserva a prova: o
@@ -153,10 +159,14 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
     texto" ignora espaçamento; o mapa permite recuperar o span verbatim do
     documento, então a citação gravada continua sendo texto literal.
     """
+    dentro_de_tag = bytearray(len(texto))
+    for tag in _TAGS_HTML.finditer(texto):
+        for posicao in range(tag.start(), tag.end()):
+            dentro_de_tag[posicao] = 1
     chars: list[str] = []
     mapa: list[int] = []
     for offset, char in enumerate(texto):
-        if char in _MARCACAO_MARKDOWN or char.isspace():
+        if dentro_de_tag[offset] or char in _MARCACAO_MARKDOWN or char.isspace():
             continue
         chars.append(_GLIFOS_EQUIVALENTES.get(char, char))
         mapa.append(offset)

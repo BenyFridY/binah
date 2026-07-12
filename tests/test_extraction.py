@@ -208,6 +208,24 @@ def test_citacao_sem_espacos_espurios_do_markdown_e_encontrada() -> None:
     assert trecho.pagina == 1
 
 
+def test_citacao_sem_tags_html_do_markdown_e_encontrada() -> None:
+    """Caso REAL do e2e (2026-07-12): o markdown traz sublinhado como tag HTML
+    ('<u>exerceu de forma irrevogável e irretratável</u><u>,...') e o modelo
+    cita o texto limpo. Tags de formatação não são conteúdo."""
+    doc = json.loads((FIXTURES / "texto_fr_1538732.json").read_text(encoding="utf-8"))
+    texto, paginas = doc["texto"], doc["paginas"]
+    assert "<u>" in texto  # o caso só interessa com a tag real no markdown
+    # a citação REAL devolvida pelo Sonnet 5 na perícia (prefixo dela)
+    citacao_do_modelo = (
+        "A Companhia comunica que exerceu de forma irrevogável e irretratável, "
+        "o direito de preferência para a aquisição da totalidade dos imóveis rurais"
+    )
+    trecho = localizar_trecho(texto, paginas, citacao_do_modelo)
+    assert trecho.texto in texto  # span verbatim (as tags do documento ficam nele)
+    assert "direito de preferência" in trecho.texto.replace("<u>", "").replace("</u>", "")
+    assert trecho.pagina == 1
+
+
 def test_trecho_inventado_falha_validacao(
     texto_real: tuple[str, list[dict[str, int]]],
 ) -> None:
