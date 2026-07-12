@@ -243,6 +243,42 @@ def test_citacao_com_ponto_dentro_das_aspas_e_encontrada() -> None:
     assert trecho.pagina == 1
 
 
+def test_citacao_com_tag_mark_do_markdown_e_encontrada() -> None:
+    """Caso REAL do piloto do backfill (2026-07-12, carta 1419786): o parse
+    emite '...Atlântica</mark><mark>Hospitais...' e o modelo cita o texto
+    limpo. <mark> não estava no strip de tags — formatação não é conteúdo."""
+    doc = json.loads((FIXTURES / "texto_fr_1419786.json").read_text(encoding="utf-8"))
+    texto, paginas = doc["texto"], doc["paginas"]
+    assert "<mark>" in texto  # o caso só interessa com a tag real no markdown
+    trecho = localizar_trecho(texto, paginas, doc["citacao_real_do_modelo"])
+    assert trecho.texto in texto  # span verbatim (as tags do documento ficam nele)
+    assert "Hospitais" in trecho.texto
+
+
+def test_citacao_de_texto_com_link_markdown_e_encontrada() -> None:
+    """Caso REAL do piloto do backfill (2026-07-12, carta 1232833): o parse
+    emite link markdown '[...ente controlador da](https://www.aen.pr.gov...)'
+    e o modelo cita só o texto visível. A URL do link não é conteúdo."""
+    doc = json.loads((FIXTURES / "texto_fr_1232833.json").read_text(encoding="utf-8"))
+    texto, paginas = doc["texto"], doc["paginas"]
+    assert "](https://" in texto  # o caso só interessa com o link real no markdown
+    trecho = localizar_trecho(texto, paginas, doc["citacao_real_do_modelo"])
+    assert trecho.texto in texto
+    assert "controlador" in trecho.texto
+
+
+def test_trecho_nao_encontrado_carrega_citacao_completa() -> None:
+    """Perícia do piloto (2026-07-12): a carta truncava a citação em 120 chars
+    e cegou o diagnóstico de 6 dos 13 casos. O erro carrega a citação INTEIRA."""
+    citacao = "este trecho não existe em documento nenhum da CVM e é longo o "
+    citacao += "suficiente para passar dos cento e vinte caracteres que a versão "
+    citacao += "antiga do erro truncava, cegando a perícia das cartas"
+    assert len(citacao) > 120
+    with pytest.raises(TrechoNaoEncontrado) as excinfo:
+        localizar_trecho("texto qualquer", [{"pagina": 1, "inicio": 0, "fim": 14}], citacao)
+    assert citacao in str(excinfo.value)
+
+
 def test_trecho_inventado_falha_validacao(
     texto_real: tuple[str, list[dict[str, int]]],
 ) -> None:

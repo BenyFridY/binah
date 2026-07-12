@@ -124,12 +124,21 @@ def _pagina_do_offset(paginas: list[dict[str, int]], offset: int) -> int:
 
 # Marcação do markdown (Etapa 5) que o modelo tende a omitir ao citar — caso
 # real do piloto de 2026-07-12: "( _US_ _Securities..." citado sem sublinhados.
-_MARCACAO_MARKDOWN = frozenset("*_")
+# Colchetes: sintaxe de link '[texto](url)' — o '](url)' some via
+# _LINK_MARKDOWN; o '[' (e ']' órfão) somem aqui, simétrico nos dois lados.
+_MARCACAO_MARKDOWN = frozenset("*_[]")
 
 # Tags HTML de formatação que o pymupdf4llm emite no markdown (sublinhado,
 # sobrescrito...) e o modelo omite ao citar — caso real do e2e de 2026-07-12:
 # '<u>exerceu de forma irrevogável</u><u>,...' citado como texto limpo.
-_TAGS_HTML = re.compile(r"</?(?:u|sup|sub|b|i|br)\s*/?>", re.IGNORECASE)
+# 'mark' (e a família em/strong/span) é caso real do piloto do backfill:
+# '...Atlântica</mark><mark>Hospitais...' citado limpo (carta 1419786).
+_TAGS_HTML = re.compile(r"</?(?:u|sup|sub|b|i|br|mark|em|strong|span)\s*/?>", re.IGNORECASE)
+
+# Link do markdown: o modelo cita o texto VISÍVEL e omite a URL — caso real do
+# piloto do backfill (carta 1232833): '[...ente controlador da](https://www.
+# aen.pr.gov...)' citado sem o link. A URL não é conteúdo do documento.
+_LINK_MARKDOWN = re.compile(r"\]\([^()\s]*\)")
 
 # Glifos tipográficos que o modelo achata para ASCII ao citar — caso real do
 # eval de 2026-07-12: a Cosan escreve “Credores Signatários” (aspas curvas) e
@@ -160,9 +169,10 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
     documento, então a citação gravada continua sendo texto literal.
     """
     dentro_de_tag = bytearray(len(texto))
-    for tag in _TAGS_HTML.finditer(texto):
-        for posicao in range(tag.start(), tag.end()):
-            dentro_de_tag[posicao] = 1
+    for padrao in (_TAGS_HTML, _LINK_MARKDOWN):
+        for trecho_marcado in padrao.finditer(texto):
+            for posicao in range(trecho_marcado.start(), trecho_marcado.end()):
+                dentro_de_tag[posicao] = 1
     chars: list[str] = []
     mapa: list[int] = []
     for offset, char in enumerate(texto):
@@ -207,7 +217,9 @@ def localizar_trecho(texto: str, paginas: list[dict[str, int]], citacao: str) ->
             alvo = aparado
             posicao = normalizado.find(alvo)
     if posicao < 0:
-        raise TrechoNaoEncontrado(f"citação não está no texto: {citacao[:120]!r}")
+        # Citação INTEIRA no erro: a carta é o insumo da perícia (o corte em
+        # 120 chars cegou 6 dos 13 diagnósticos do piloto de 2026-07-12).
+        raise TrechoNaoEncontrado(f"citação não está no texto: {citacao!r}")
     inicio = mapa[posicao]
     fim = mapa[posicao + len(alvo) - 1] + 1
     return Trecho(texto=texto[inicio:fim], pagina=_pagina_do_offset(paginas, inicio))
