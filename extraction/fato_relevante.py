@@ -14,7 +14,6 @@ campo dos contratos exige incrementar SCHEMA_VERSAO_FR.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -122,25 +121,59 @@ def _pagina_do_offset(paginas: list[dict[str, int]], offset: int) -> int:
     return paginas[-1]["pagina"]
 
 
-def localizar_trecho(texto: str, paginas: list[dict[str, int]], citacao: str) -> Trecho:
-    """Acha a citação literal (fallback: whitespace normalizado) e deriva a página.
+# Marcação do markdown (Etapa 5) que o modelo tende a omitir ao citar — caso
+# real do piloto de 2026-07-12: "( _US_ _Securities..." citado sem sublinhados.
+_MARCACAO_MARKDOWN = frozenset("*_")
 
-    O fallback existe porque o markdown da Etapa 5 quebra linhas onde o PDF
-    quebra — o modelo tende a citar com espaços simples. Qualquer coisa além
-    disso (paráfrase, tradução, "correção") é rejeitada: a citação é a prova.
+
+def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
+    """Remove marcação e colapsa whitespace; guarda o offset ORIGINAL de cada char.
+
+    O mapa permite recuperar o span verbatim do documento a partir de um match
+    na versão normalizada — a citação gravada continua sendo texto literal.
+    """
+    chars: list[str] = []
+    mapa: list[int] = []
+    espaco_pendente = False
+    for offset, char in enumerate(texto):
+        if char in _MARCACAO_MARKDOWN:
+            continue
+        if char.isspace():
+            espaco_pendente = True
+            continue
+        if espaco_pendente and chars:
+            chars.append(" ")
+            mapa.append(offset)
+        espaco_pendente = False
+        chars.append(char)
+        mapa.append(offset)
+    return "".join(chars), mapa
+
+
+def localizar_trecho(texto: str, paginas: list[dict[str, int]], citacao: str) -> Trecho:
+    """Acha a citação literal e deriva a página dos offsets.
+
+    Fallback normalizado (whitespace colapsado + marcação markdown ignorada):
+    o markdown da Etapa 5 quebra linhas e marca ênfase onde o PDF as tem, e o
+    modelo tende a citar sem isso. O trecho devolvido é sempre o span ORIGINAL
+    do documento. Qualquer coisa além (paráfrase, tradução, "correção") é
+    rejeitada: a citação é a prova.
     """
     citacao = citacao.strip()
     if not citacao or not paginas:
         raise TrechoNaoEncontrado("citação vazia ou documento sem offsets de página")
     inicio = texto.find(citacao)
-    encontrado = citacao
-    if inicio < 0:
-        padrao = r"\s+".join(re.escape(parte) for parte in citacao.split())
-        achado = re.search(padrao, texto)
-        if achado is None:
-            raise TrechoNaoEncontrado(f"citação não está no texto: {citacao[:120]!r}")
-        inicio, encontrado = achado.start(), achado.group(0)
-    return Trecho(texto=encontrado, pagina=_pagina_do_offset(paginas, inicio))
+    if inicio >= 0:
+        return Trecho(texto=citacao, pagina=_pagina_do_offset(paginas, inicio))
+
+    alvo, _ = _normalizar_com_mapa(citacao)
+    normalizado, mapa = _normalizar_com_mapa(texto)
+    posicao = normalizado.find(alvo) if alvo else -1
+    if posicao < 0:
+        raise TrechoNaoEncontrado(f"citação não está no texto: {citacao[:120]!r}")
+    inicio = mapa[posicao]
+    fim = mapa[posicao + len(alvo) - 1] + 1
+    return Trecho(texto=texto[inicio:fim], pagina=_pagina_do_offset(paginas, inicio))
 
 
 def montar_extracao(

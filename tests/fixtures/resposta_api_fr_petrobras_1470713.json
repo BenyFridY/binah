@@ -1,0 +1,23 @@
+{
+ "modelo": "claude-sonnet-5",
+ "gravado_em": "2026-07-12",
+ "protocolo_enet": 1470713,
+ "tokens_entrada": 4126,
+ "tokens_saida": 502,
+ "resposta": {
+  "tipo_evento": "outro",
+  "resumo": "A Petrobras informou que suas reservas provadas de óleo, condensado e gás natural, segundo critérios da SEC, atingiram 12,1 bilhões de boe em 31 de dezembro de 2025, com adição de 1,7 bilhão de boe no ano. O índice de reposição de reservas (IRR) foi de 175% e a relação reservas/produção (R/P) está em 12,5 anos. Segundo o critério ANP/SPE, as reservas provadas atingiram 12,5 bilhões de boe.",
+  "materialidade": {
+   "nivel": "media",
+   "justificativa": "Trata-se de atualização operacional relevante para acompanhamento do desempenho da companhia, mas não altera a tese de investimento de imediato nem envolve evento extraordinário."
+  },
+  "entidades": [
+   "Petróleo Brasileiro S.A. - Petrobras",
+   "SEC",
+   "DeGolyer and MacNaughton (D&M)",
+   "ANP",
+   "SPE"
+  ],
+  "trecho_chave": "Em 2025, a Petrobras seguiu a trajetória de adição significativa de reservas (1,7 bilhão de boe), mantendo o foco na geração de valor para a sociedade e acionistas, e buscando garantir a segurança energética necessária para o desenvolvimento sustentável do país e para uma transição energética justa. O índice de reposição de reservas (IRR) foi de 175%, mesmo diante da produção recorde de 2025."
+ }
+}

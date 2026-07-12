@@ -7,6 +7,7 @@ coberta por `test_payload_real_da_api_valida` (fixture gravada no piloto) e
 pelo teste gated `TESTES_LLM=1`.
 """
 
+import json
 import os
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from extraction.fato_relevante import (
     divergem,
     extrair_fato_relevante,
     localizar_trecho,
+    montar_extracao,
 )
 from extraction.schemas import (
     ExtracaoFatoRelevante,
@@ -111,6 +113,41 @@ def test_citacao_com_whitespace_de_markdown_e_encontrada(
     trecho = localizar_trecho(texto, paginas, citacao_normalizada)
     assert trecho.pagina == ultima["pagina"]
     assert " ".join(trecho.texto.split()) == citacao_normalizada
+
+
+def test_payload_real_da_api_valida() -> None:
+    """Resposta REAL da API (gravada no piloto de 2026-07-12) valida no contrato.
+
+    Prova que o mundo real satisfaz o schema: enum dentro da taxonomia, citação
+    do modelo localizada no documento e página derivada por código."""
+    gravado = json.loads(
+        (FIXTURES / "resposta_api_fr_petrobras_1470713.json").read_text(encoding="utf-8")
+    )
+    resposta = RespostaFR.model_validate(gravado["resposta"])
+    resultado_parse = parsear_pymupdf(FIXTURES / "fr_petrobras_1470713.pdf")
+    extracao = montar_extracao(resposta, resultado_parse.texto, resultado_parse.paginas)
+    assert extracao.trecho_chave.texto in resultado_parse.texto  # citação é literal
+    assert extracao.trecho_chave.pagina >= 1
+    assert gravado["tokens_entrada"] > 0
+
+
+def test_citacao_sem_marcacao_markdown_e_encontrada() -> None:
+    """Caso REAL do piloto (2026-07-12): o modelo omite a marcação markdown.
+
+    O FR da Petrobras traz "( _US_ _Securities and Exchange Commission_...")
+    e o modelo citou sem os sublinhados — a citação continua sendo o texto do
+    documento; o localizador devolve o span ORIGINAL (com a marcação)."""
+    resultado = parsear_pymupdf(FIXTURES / "fr_petrobras_1470713.pdf")
+    ancora = resultado.texto.find("estimativas de reservas provadas")
+    assert ancora > 0
+    original = resultado.texto[ancora - 60 : ancora + 200]
+    assert "_" in original  # o caso só interessa se a fatia real tiver marcação
+
+    citacao_do_modelo = " ".join(original.replace("_", "").replace("*", "").split())
+    trecho = localizar_trecho(resultado.texto, resultado.paginas, citacao_do_modelo)
+    assert trecho.texto in resultado.texto  # span verbatim do documento
+    assert "estimativas de reservas provadas" in trecho.texto
+    assert trecho.pagina == 1
 
 
 def test_trecho_inventado_falha_validacao(
