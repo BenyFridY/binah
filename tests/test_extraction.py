@@ -222,7 +222,24 @@ def test_citacao_sem_tags_html_do_markdown_e_encontrada() -> None:
     )
     trecho = localizar_trecho(texto, paginas, citacao_do_modelo)
     assert trecho.texto in texto  # span verbatim (as tags do documento ficam nele)
-    assert "direito de preferência" in trecho.texto.replace("<u>", "").replace("</u>", "")
+    sem_tags = " ".join(trecho.texto.replace("<u>", "").replace("</u>", "").split())
+    assert "direito de preferência" in sem_tags
+    assert trecho.pagina == 1
+
+
+def test_citacao_com_ponto_dentro_das_aspas_e_encontrada() -> None:
+    """Caso REAL do e2e (2026-07-12, última carta): o modelo fecha '...Grosso."'
+    (ponto dentro das aspas, estilo americano) onde o documento tem
+    '...Grosso".' — o rabo de pontuação+aspas da citação é descartável."""
+    doc = json.loads((FIXTURES / "texto_fr_1538732.json").read_text(encoding="utf-8"))
+    citacao_do_modelo = (
+        "A Companhia comunica que exerceu de forma irrevogável e irretratável, "
+        "o direito de preferência para a aquisição da totalidade dos imóveis "
+        "rurais que compõem o portfólio denominado “Bloco Mato Grosso.”"
+    )
+    trecho = localizar_trecho(doc["texto"], doc["paginas"], citacao_do_modelo)
+    assert trecho.texto in doc["texto"]
+    assert "Bloco Mato Grosso" in trecho.texto
     assert trecho.pagina == 1
 
 

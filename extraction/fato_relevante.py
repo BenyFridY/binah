@@ -174,10 +174,12 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
 
 
 # Pontuação que o modelo acrescenta ao ENCERRAR a citação numa fronteira de
-# frase — caso real do e2e de 2026-07-12 (9 cartas): '...condições.' citado
-# onde o documento segue '...condições, que incluem...'. Descartar a pontuação
-# terminal da citação só ENCURTA a prova; o span devolvido segue literal.
-_PONTUACAO_TERMINAL = ".,;:!?…"
+# frase — casos reais do e2e de 2026-07-12: '...condições.' citado onde o
+# documento segue '...condições, que incluem...'; e '...Grosso."' (ponto
+# DENTRO das aspas, estilo americano) onde o documento tem '...Grosso".'.
+# Descartar o rabo de pontuação/aspas da citação só ENCURTA a prova; o span
+# devolvido segue literal. (Aspas já chegam dobradas para ASCII aqui.)
+_PONTUACAO_TERMINAL = ".,;:!?…\"'"
 
 
 def localizar_trecho(texto: str, paginas: list[dict[str, int]], citacao: str) -> Trecho:
