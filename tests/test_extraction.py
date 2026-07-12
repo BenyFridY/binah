@@ -318,6 +318,48 @@ def test_citacao_sem_hifen_de_quebra_de_linha_e_encontrada() -> None:
     assert "Pinheiro" in trecho.texto
 
 
+def test_citacao_com_entidade_html_amp_e_encontrada() -> None:
+    """Caso REAL da onda 1 (2026-07-12, carta 1431242): o docling escapa o
+    e-comercial como '&amp;' ('grupo J&amp;F S.A.') e o modelo cita 'J&F'.
+    A entidade equivale ao caractere '&'."""
+    doc = json.loads((FIXTURES / "texto_fr_1431242.json").read_text(encoding="utf-8"))
+    assert "&amp;" in doc["texto"]  # o caso só interessa com a entidade real
+    trecho = localizar_trecho(doc["texto"], doc["paginas"], doc["citacao_real_do_modelo"])
+    assert trecho.texto in doc["texto"]
+    assert "Santa Cruz" in " ".join(trecho.texto.split())
+
+
+def test_citacao_com_hifen_de_composto_que_o_texto_perdeu() -> None:
+    """Caso REAL da onda 1 (2026-07-12, carta 1426830): o modelo cita
+    'econômico-financeiras' (grafia correta) mas o parse do PDF perdeu o
+    hífen na quebra de linha. Hífen ENTRE LETRAS é descartado dos dois
+    lados — dígitos ('4T24', '20-B', ranges) ficam intactos."""
+    doc = json.loads((FIXTURES / "texto_fr_1426830.json").read_text(encoding="utf-8"))
+    trecho = localizar_trecho(doc["texto"], doc["paginas"], doc["citacao_real_do_modelo"])
+    assert trecho.texto in doc["texto"]
+
+
+def test_citacao_com_hifen_que_o_documento_nao_tem() -> None:
+    """Caso REAL da onda 1 (2026-07-12, carta 1418285): o documento define
+    '"Data Limite"' e o modelo cita '"Data-Limite"'. Mesma regra do hífen
+    entre letras, na direção oposta."""
+    doc = json.loads((FIXTURES / "texto_fr_1418285.json").read_text(encoding="utf-8"))
+    trecho = localizar_trecho(doc["texto"], doc["paginas"], doc["citacao_real_do_modelo"])
+    assert trecho.texto in doc["texto"]
+    assert "Data" in trecho.texto
+
+
+def test_citacao_sem_bullet_de_word_em_codespan_e_encontrada() -> None:
+    """Caso REAL da onda 1 (2026-07-12, carta 1454311): listas do Word viram
+    '`o`' (bullet dentro de code span) no markdown e o modelo cita o item
+    limpo. Code span curto (≤3 chars) é marcação de lista, não conteúdo."""
+    doc = json.loads((FIXTURES / "texto_fr_1454311.json").read_text(encoding="utf-8"))
+    assert "`" in doc["texto"]  # o caso só interessa com o code span real
+    trecho = localizar_trecho(doc["texto"], doc["paginas"], doc["citacao_real_do_modelo"])
+    assert trecho.texto in doc["texto"]
+    assert "bonifica" in trecho.texto
+
+
 def test_trecho_nao_encontrado_carrega_citacao_completa() -> None:
     """Perícia do piloto (2026-07-12): a carta truncava a citação em 120 chars
     e cegou o diagnóstico de 6 dos 13 casos. O erro carrega a citação INTEIRA."""

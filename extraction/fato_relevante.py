@@ -126,7 +126,17 @@ def _pagina_do_offset(paginas: list[dict[str, int]], offset: int) -> int:
 # real do piloto de 2026-07-12: "( _US_ _Securities..." citado sem sublinhados.
 # Colchetes: sintaxe de link '[texto](url)' — o '](url)' some via
 # _LINK_MARKDOWN; o '[' (e ']' órfão) somem aqui, simétrico nos dois lados.
-_MARCACAO_MARKDOWN = frozenset("*_[]")
+# Crase: code span do markdown (caso real 1454311) — nunca é conteúdo da CVM.
+_MARCACAO_MARKDOWN = frozenset("*_[]`")
+
+# Bullet do Word em code span: listas viram '`o`' no markdown (caso real da
+# onda 1, carta 1454311) e o modelo cita o item limpo. Só spans CURTOS
+# (≤3 chars) — span longo é conteúdo mal-embrulhado e apenas perde as crases.
+_CODESPAN_BULLET = re.compile(r"`[^`\n]{0,3}`")
+
+# Entidade HTML que o docling escapa — caso real da onda 1 (carta 1431242):
+# 'grupo J&amp;F S.A.' citado como 'J&F'. Mantém o '&', descarta o 'amp;'.
+_ENTIDADE_AMP = re.compile(r"&(amp;)")
 
 # Tags HTML de formatação que o pymupdf4llm emite no markdown (sublinhado,
 # sobrescrito...) e o modelo omite ao citar — caso real do e2e de 2026-07-12:
@@ -181,10 +191,13 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
     documento, então a citação gravada continua sendo texto literal.
     """
     dentro_de_tag = bytearray(len(texto))
-    for padrao in (_TAGS_HTML, _LINK_MARKDOWN, _ENUMERADOR):
+    for padrao in (_TAGS_HTML, _LINK_MARKDOWN, _ENUMERADOR, _CODESPAN_BULLET):
         for trecho_marcado in padrao.finditer(texto):
             for posicao in range(trecho_marcado.start(), trecho_marcado.end()):
                 dentro_de_tag[posicao] = 1
+    for entidade in _ENTIDADE_AMP.finditer(texto):
+        for posicao in range(entidade.start(1), entidade.end(1)):
+            dentro_de_tag[posicao] = 1  # o '&' fica; o 'amp;' some
     chars: list[str] = []
     mapa: list[int] = []
     for offset, char in enumerate(texto):
@@ -194,17 +207,27 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
             # Área privada do Unicode: glifo de fonte (bullet Wingdings do
             # docling, caso real 1467295) — nunca é conteúdo textual.
             continue
-        if char == "-" and (
-            offset == 0
-            or texto[offset - 1].isspace()
-            or offset + 1 == len(texto)
-            or texto[offset + 1].isspace()
-        ):
-            # Traço SOLTO (vizinho de whitespace no original): item de lista
-            # ';\n- Uma opção' (1533419) ou hífen encostado na quebra de
-            # linha 'com -\nsuporte' (1460586) — marcação, não conteúdo.
-            # '45,0-47,0' e '20-B' têm vizinhos não-espaço e ficam.
-            continue
+        if char == "-":
+            solto = (
+                offset == 0
+                or texto[offset - 1].isspace()
+                or offset + 1 == len(texto)
+                or texto[offset + 1].isspace()
+            )
+            entre_letras = (
+                0 < offset < len(texto) - 1
+                and texto[offset - 1].isalpha()
+                and texto[offset + 1].isalpha()
+            )
+            if solto or entre_letras:
+                # Traço SOLTO (vizinho de whitespace): item de lista
+                # ';\n- Uma opção' (1533419) ou hífen na quebra de linha
+                # 'com -\nsuporte' (1460586). Hífen ENTRE LETRAS: composto
+                # que o parse perdeu na quebra ('econômico-financeiras' vs
+                # 'econômicofinanceiras', 1426830) ou que o modelo grafou
+                # ('Data-Limite' vs 'Data Limite', 1418285). Dígitos ficam:
+                # '45,0-47,0', '20-B' e sinais negativos são conteúdo.
+                continue
         chars.append(_GLIFOS_EQUIVALENTES.get(char, char))
         mapa.append(offset)
     return "".join(chars), mapa
