@@ -169,6 +169,27 @@ def test_citacao_com_aspas_retas_acha_texto_com_aspas_curvas() -> None:
     assert trecho.pagina == 1
 
 
+def test_citacao_com_ponto_final_inventado_e_encontrada(
+    texto_real: tuple[str, list[dict[str, int]]],
+) -> None:
+    """Caso REAL do e2e (2026-07-12, 9 cartas): o modelo encerra a citação com
+    ponto final onde o documento segue com vírgula ('...condições.' vs
+    '...condições, que incluem...'). A pontuação terminal da citação é
+    descartada no fallback; o span devolvido é o texto original SEM o ponto
+    inventado."""
+    texto, paginas = texto_real
+    inicio = paginas[0]["inicio"]
+    fatia = texto[inicio : inicio + 400]
+    virgula = fatia.index(",", 80)
+    original = fatia[:virgula].strip()  # termina em palavra, sem pontuação
+
+    citacao_do_modelo = " ".join(original.split()) + "."
+    trecho = localizar_trecho(texto, paginas, citacao_do_modelo)
+    assert " ".join(trecho.texto.split()) == " ".join(original.split())
+    assert not trecho.texto.endswith(".")  # o ponto inventado não entra na prova
+    assert trecho.pagina == paginas[0]["pagina"]
+
+
 def test_trecho_inventado_falha_validacao(
     texto_real: tuple[str, list[dict[str, int]]],
 ) -> None:

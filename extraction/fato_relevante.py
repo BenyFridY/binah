@@ -167,14 +167,21 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
     return "".join(chars), mapa
 
 
+# Pontuação que o modelo acrescenta ao ENCERRAR a citação numa fronteira de
+# frase — caso real do e2e de 2026-07-12 (9 cartas): '...condições.' citado
+# onde o documento segue '...condições, que incluem...'. Descartar a pontuação
+# terminal da citação só ENCURTA a prova; o span devolvido segue literal.
+_PONTUACAO_TERMINAL = ".,;:!?…"
+
+
 def localizar_trecho(texto: str, paginas: list[dict[str, int]], citacao: str) -> Trecho:
     """Acha a citação literal e deriva a página dos offsets.
 
-    Fallback normalizado (whitespace colapsado + marcação markdown ignorada):
-    o markdown da Etapa 5 quebra linhas e marca ênfase onde o PDF as tem, e o
-    modelo tende a citar sem isso. O trecho devolvido é sempre o span ORIGINAL
-    do documento. Qualquer coisa além (paráfrase, tradução, "correção") é
-    rejeitada: a citação é a prova.
+    Fallback normalizado (whitespace colapsado, marcação markdown ignorada,
+    glifos tipográficos dobrados, pontuação terminal descartada): o markdown
+    da Etapa 5 e o teclado do modelo divergem nesses detalhes. O trecho
+    devolvido é sempre o span ORIGINAL do documento. Qualquer coisa além
+    (paráfrase, tradução, "correção") é rejeitada: a citação é a prova.
     """
     citacao = citacao.strip()
     if not citacao or not paginas:
@@ -186,6 +193,11 @@ def localizar_trecho(texto: str, paginas: list[dict[str, int]], citacao: str) ->
     alvo, _ = _normalizar_com_mapa(citacao)
     normalizado, mapa = _normalizar_com_mapa(texto)
     posicao = normalizado.find(alvo) if alvo else -1
+    if posicao < 0 and alvo:
+        aparado = alvo.rstrip(_PONTUACAO_TERMINAL).rstrip()
+        if aparado != alvo and aparado:
+            alvo = aparado
+            posicao = normalizado.find(alvo)
     if posicao < 0:
         raise TrechoNaoEncontrado(f"citação não está no texto: {citacao[:120]!r}")
     inicio = mapa[posicao]
