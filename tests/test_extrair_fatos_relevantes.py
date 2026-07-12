@@ -12,12 +12,20 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 import sqlalchemy as sa
 
 from core.config import CATEGORIAS_IPE_PADRAO
-from extraction.extrair_fatos_relevantes import JOB_EXTRAIR_FR, executar_extracao
+from extraction.extrair_fatos_relevantes import (
+    JOB_EXTRAIR_FR,
+    BatchNaoColetado,
+    coletar_batch,
+    enviar_batch,
+    executar_extracao,
+)
 from extraction.fato_relevante import RespostaComUso, versao_pipeline
 from extraction.schemas import Materialidade, NivelMaterialidade, RespostaFR, TipoEventoFR
 from ingestion.carga_ipe import executar_carga
@@ -374,3 +382,235 @@ def test_outra_categoria_nao_e_selecionada(corpus_fr: CorpusFR) -> None:
     )
     assert _extracoes(corpus_fr.engine, corpus_fr.nao_fr) == []
     assert _status(corpus_fr.engine, corpus_fr.nao_fr) == "parseado"
+
+
+# --- modo Batch (§6.5: retroativo com -50%) — testes herméticos, zero chamada paga ---
+
+
+def _resposta_batch(citacao: str, nivel: NivelMaterialidade) -> RespostaFR:
+    return RespostaFR(
+        tipo_evento=TipoEventoFR.OUTRO,
+        resumo="Resumo do evento.",
+        materialidade=Materialidade(nivel=nivel, justificativa="justificativa"),
+        entidades=["COPASA"],
+        trecho_chave=citacao,
+    )
+
+
+def _resultado_batch(custom_id: str, resposta: RespostaFR) -> Any:
+    """Dublê no formato do MessageBatchIndividualResponse (payload real-shaped)."""
+    return SimpleNamespace(
+        custom_id=custom_id,
+        result=SimpleNamespace(
+            type="succeeded",
+            message=SimpleNamespace(
+                content=[SimpleNamespace(type="text", text=resposta.model_dump_json())],
+                usage=SimpleNamespace(input_tokens=1000, output_tokens=200),
+            ),
+        ),
+    )
+
+
+def _resultado_batch_errado(custom_id: str) -> Any:
+    return SimpleNamespace(
+        custom_id=custom_id,
+        result=SimpleNamespace(type="errored", error=SimpleNamespace(type="api_error")),
+    )
+
+
+def _citacao_real(corpus: CorpusFR) -> str:
+    return corpus.texto[corpus.paginas[0]["inicio"] : corpus.paginas[0]["inicio"] + 80].strip()
+
+
+def _resultados_ok(corpus: CorpusFR, *, divergente: int | None = None) -> list[Any]:
+    """Um par de passadas por FR, em ordem embaralhada (batch não garante ordem)."""
+    citacao = _citacao_real(corpus)
+    resultados = []
+    for protocolo in corpus.frs:
+        nivel_p2 = NivelMaterialidade.MEDIA if protocolo == divergente else NivelMaterialidade.ALTA
+        resultados.append(
+            _resultado_batch(f"{protocolo}-p1", _resposta_batch(citacao, NivelMaterialidade.ALTA))
+        )
+        resultados.append(_resultado_batch(f"{protocolo}-p2", _resposta_batch(citacao, nivel_p2)))
+    return resultados[::-1]  # ordem invertida de propósito
+
+
+@pytest.mark.integration
+def test_batch_enviar_monta_solicitacoes_e_registra_guarda(corpus_fr: CorpusFR) -> None:
+    capturadas: list[Any] = []
+
+    def submeter(solicitacoes: list[Any]) -> str:
+        capturadas.extend(solicitacoes)
+        return "msgbatch_teste_1"
+
+    envio = enviar_batch(corpus_fr.engine, modelo=MODELO_DUBLE, submeter=submeter)
+    n = len(corpus_fr.frs)
+    assert envio.batch_id == "msgbatch_teste_1"
+    assert envio.documentos == n
+    assert envio.solicitacoes == 2 * n == len(capturadas)
+
+    ids = {solicitacao["custom_id"] for solicitacao in capturadas}
+    assert ids == {f"{p}-p{passada}" for p in corpus_fr.frs for passada in (1, 2)}
+    parametros = capturadas[0]["params"]
+    assert parametros["model"] == MODELO_DUBLE
+    assert "analista" in parametros["system"]  # PROMPT_FR_V1 embarcado
+    assert parametros["messages"][0]["content"] == corpus_fr.texto
+    schema = parametros["output_config"]["format"]["schema"]
+    assert schema.get("additionalProperties") is False  # structured outputs exige
+
+    with corpus_fr.engine.connect() as conn:
+        registrado = conn.execute(
+            sa.text(
+                "SELECT erros->>'batch_enviado' FROM pipeline_runs "
+                "WHERE job = :job ORDER BY id DESC LIMIT 1"
+            ),
+            {"job": JOB_EXTRAIR_FR},
+        ).scalar_one()
+    assert registrado == "msgbatch_teste_1"
+
+
+@pytest.mark.integration
+def test_batch_enviar_recusa_com_batch_nao_coletado(corpus_fr: CorpusFR) -> None:
+    """Guarda anti-desperdício: enviar de novo antes de coletar pagaria tudo em dobro."""
+
+    def submeter(solicitacoes: list[Any]) -> str:
+        return "msgbatch_aberto"
+
+    enviar_batch(corpus_fr.engine, modelo=MODELO_DUBLE, submeter=submeter)
+    with pytest.raises(BatchNaoColetado):
+        enviar_batch(corpus_fr.engine, modelo=MODELO_DUBLE, submeter=submeter)
+    # operação consciente continua possível
+    forcado = enviar_batch(corpus_fr.engine, modelo=MODELO_DUBLE, submeter=submeter, forcar=True)
+    assert forcado.documentos == len(corpus_fr.frs)
+
+
+@pytest.mark.integration
+def test_batch_coletar_grava_com_semantica_do_job(corpus_fr: CorpusFR) -> None:
+    divergente = corpus_fr.frs[0]
+    resultado = coletar_batch(
+        corpus_fr.engine,
+        modelo=MODELO_DUBLE,
+        batch_id="msgbatch_teste_2",
+        resultados=_resultados_ok(corpus_fr, divergente=divergente),
+    )
+    n = len(corpus_fr.frs)
+    assert resultado.extraidos == n
+    assert resultado.divergencias == 1
+    assert resultado.falhas == 0
+    # mesmo volume de tokens do job síncrono, com o fator 0,5 do Batch (§6.5)
+    assert resultado.custo_usd == Decimal("0.006") * n
+
+    for protocolo in corpus_fr.frs:
+        linhas = _extracoes(corpus_fr.engine, protocolo)
+        assert [linha.passada for linha in linhas] == [1, 2]
+        esperado = protocolo == divergente
+        assert [linha.divergencia for linha in linhas] == [esperado, esperado]
+        assert linhas[0].payload["trecho_chave"]["pagina"] == corpus_fr.paginas[0]["pagina"]
+        assert _status(corpus_fr.engine, protocolo) == "extraido"
+
+    with corpus_fr.engine.connect() as conn:
+        coletado = conn.execute(
+            sa.text(
+                "SELECT erros->>'batch_coletado' FROM pipeline_runs "
+                "WHERE job = :job ORDER BY id DESC LIMIT 1"
+            ),
+            {"job": JOB_EXTRAIR_FR},
+        ).scalar_one()
+    assert coletado == "msgbatch_teste_2"
+
+
+@pytest.mark.integration
+def test_batch_ciclo_completo_libera_novo_envio_e_coleta_e_idempotente(
+    corpus_fr: CorpusFR,
+) -> None:
+    def submeter(solicitacoes: list[Any]) -> str:
+        return "msgbatch_ciclo"
+
+    enviar_batch(corpus_fr.engine, modelo=MODELO_DUBLE, submeter=submeter)
+    resultados = _resultados_ok(corpus_fr)
+    primeiro = coletar_batch(
+        corpus_fr.engine, modelo=MODELO_DUBLE, batch_id="msgbatch_ciclo", resultados=resultados
+    )
+    assert primeiro.extraidos == len(corpus_fr.frs)
+
+    # coletar de novo o MESMO batch: nada duplica, nada re-grava
+    segundo = coletar_batch(
+        corpus_fr.engine, modelo=MODELO_DUBLE, batch_id="msgbatch_ciclo", resultados=resultados
+    )
+    assert segundo.extraidos == 0
+    with corpus_fr.engine.connect() as conn:
+        total = conn.execute(sa.text("SELECT count(*) FROM extractions")).scalar_one()
+    assert total == 2 * len(corpus_fr.frs)
+
+    # batch coletado libera a guarda; sem pendentes, novo envio é vazio e NÃO submete
+    chamadas: list[Any] = []
+
+    def submeter_contando(solicitacoes: list[Any]) -> str:
+        chamadas.append(solicitacoes)
+        return "msgbatch_nunca"
+
+    envio = enviar_batch(corpus_fr.engine, modelo=MODELO_DUBLE, submeter=submeter_contando)
+    assert envio.batch_id is None
+    assert envio.documentos == 0
+    assert chamadas == []
+
+
+@pytest.mark.integration
+def test_batch_resultado_com_erro_e_citacao_ruim_viram_carta(corpus_fr: CorpusFR) -> None:
+    """Erro de API e citação inexistente não derrubam a coleta: viram carta por doc."""
+    citacao = _citacao_real(corpus_fr)
+    com_erro_api = corpus_fr.frs[0]
+    com_citacao_ruim = corpus_fr.frs[1]
+    resultados: list[Any] = []
+    for protocolo in corpus_fr.frs:
+        if protocolo == com_erro_api:
+            resultados.append(_resultado_batch_errado(f"{protocolo}-p1"))
+            resultados.append(
+                _resultado_batch(
+                    f"{protocolo}-p2", _resposta_batch(citacao, NivelMaterialidade.ALTA)
+                )
+            )
+        elif protocolo == com_citacao_ruim:
+            resultados.append(
+                _resultado_batch(
+                    f"{protocolo}-p1",
+                    _resposta_batch("citação que não existe no documento", NivelMaterialidade.ALTA),
+                )
+            )
+            resultados.append(
+                _resultado_batch(
+                    f"{protocolo}-p2", _resposta_batch(citacao, NivelMaterialidade.ALTA)
+                )
+            )
+        else:
+            resultados.append(
+                _resultado_batch(
+                    f"{protocolo}-p1", _resposta_batch(citacao, NivelMaterialidade.ALTA)
+                )
+            )
+            resultados.append(
+                _resultado_batch(
+                    f"{protocolo}-p2", _resposta_batch(citacao, NivelMaterialidade.ALTA)
+                )
+            )
+
+    resultado = coletar_batch(
+        corpus_fr.engine, modelo=MODELO_DUBLE, batch_id="msgbatch_erros", resultados=resultados
+    )
+    assert resultado.falhas == 2
+    assert resultado.extraidos == len(corpus_fr.frs) - 2
+
+    with corpus_fr.engine.connect() as conn:
+        cartas = {
+            linha.referencia: linha.erro
+            for linha in conn.execute(
+                sa.text(
+                    "SELECT referencia, erro FROM dlq WHERE job = :job AND resolvido_em IS NULL"
+                ),
+                {"job": JOB_EXTRAIR_FR},
+            )
+        }
+    assert set(cartas) == {str(com_erro_api), str(com_citacao_ruim)}
+    assert "citação" in cartas[str(com_citacao_ruim)]
+    assert _status(corpus_fr.engine, com_erro_api) == "parseado"  # status intocado
+    # o rabo é limpo pelo caminho síncrono já testado: --reprocessar-falhas (com retry §14)
