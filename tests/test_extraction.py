@@ -150,6 +150,25 @@ def test_citacao_sem_marcacao_markdown_e_encontrada() -> None:
     assert trecho.pagina == 1
 
 
+def test_citacao_com_aspas_retas_acha_texto_com_aspas_curvas() -> None:
+    """Caso REAL do eval do golden (2026-07-12): o FR da Cosan usa aspas curvas
+    (“Credores Signatários”) e o modelo cita com aspas retas — glifos
+    equivalentes não podem invalidar citação legítima."""
+    golden = Path(__file__).parents[1] / "evals" / "golden" / "fato_relevante"
+    doc = json.loads((golden / "1488759.doc.json").read_text(encoding="utf-8"))
+    texto, paginas = doc["texto"], doc["paginas"]
+    ancora = texto.find("consensualmente estruturada")
+    assert ancora > 0
+    original = texto[ancora : ancora + 220]
+    assert "“" in original  # a fatia real tem aspas curvas
+
+    citacao_do_modelo = " ".join(original.replace("“", '"').replace("”", '"').split())
+    trecho = localizar_trecho(texto, paginas, citacao_do_modelo)
+    assert trecho.texto in texto  # span verbatim do documento (aspas curvas preservadas)
+    assert "“" in trecho.texto
+    assert trecho.pagina == 1
+
+
 def test_trecho_inventado_falha_validacao(
     texto_real: tuple[str, list[dict[str, int]]],
 ) -> None:

@@ -125,9 +125,26 @@ def _pagina_do_offset(paginas: list[dict[str, int]], offset: int) -> int:
 # real do piloto de 2026-07-12: "( _US_ _Securities..." citado sem sublinhados.
 _MARCACAO_MARKDOWN = frozenset("*_")
 
+# Glifos tipográficos que o modelo achata para ASCII ao citar — caso real do
+# eval de 2026-07-12: a Cosan escreve “Credores Signatários” (aspas curvas) e
+# o Sonnet 5 cita com aspas retas. Dobrar os DOIS lados preserva a prova: o
+# span devolvido é sempre o texto original do documento.
+_GLIFOS_EQUIVALENTES = {
+    "“": '"',  # “
+    "”": '"',  # ”
+    "„": '"',  # „
+    "«": '"',  # «
+    "»": '"',  # »
+    "‘": "'",  # ‘
+    "’": "'",  # ’
+    "‚": "'",  # ‚
+    "–": "-",  # – (en dash)
+    "—": "-",  # — (em dash)
+}
+
 
 def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
-    """Remove marcação e colapsa whitespace; guarda o offset ORIGINAL de cada char.
+    """Remove marcação, dobra glifos e colapsa whitespace, com offset ORIGINAL por char.
 
     O mapa permite recuperar o span verbatim do documento a partir de um match
     na versão normalizada — a citação gravada continua sendo texto literal.
@@ -145,7 +162,7 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
             chars.append(" ")
             mapa.append(offset)
         espaco_pendente = False
-        chars.append(char)
+        chars.append(_GLIFOS_EQUIVALENTES.get(char, char))
         mapa.append(offset)
     return "".join(chars), mapa
 
