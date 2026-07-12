@@ -130,16 +130,16 @@ _MARCACAO_MARKDOWN = frozenset("*_")
 # o Sonnet 5 cita com aspas retas. Dobrar os DOIS lados preserva a prova: o
 # span devolvido é sempre o texto original do documento.
 _GLIFOS_EQUIVALENTES = {
-    "“": '"',  # “
-    "”": '"',  # ”
-    "„": '"',  # „
-    "«": '"',  # «
-    "»": '"',  # »
-    "‘": "'",  # ‘
-    "’": "'",  # ’
-    "‚": "'",  # ‚
-    "–": "-",  # – (en dash)
-    "—": "-",  # — (em dash)
+    "“": '"',  # aspas duplas curvas (abertura)
+    "”": '"',  # aspas duplas curvas (fechamento)
+    "„": '"',  # aspas duplas baixas
+    "«": '"',  # aspas angulares (abertura)
+    "»": '"',  # aspas angulares (fechamento)
+    "‘": "'",  # aspas simples curvas (abertura)
+    "’": "'",  # aspas simples curvas (fechamento)
+    "‚": "'",  # aspas simples baixas
+    "–": "-",  # meia-risca (en dash)
+    "—": "-",  # travessão (em dash)
 }
 
 
