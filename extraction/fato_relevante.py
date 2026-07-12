@@ -135,10 +135,10 @@ _GLIFOS_EQUIVALENTES = {
     "„": '"',  # aspas duplas baixas
     "«": '"',  # aspas angulares (abertura)
     "»": '"',  # aspas angulares (fechamento)
-    "‘": "'",  # aspas simples curvas (abertura)
-    "’": "'",  # aspas simples curvas (fechamento)
-    "‚": "'",  # aspas simples baixas
-    "–": "-",  # meia-risca (en dash)
+    "‘": "'",  # aspas simples curvas (abertura)  # noqa: RUF001
+    "’": "'",  # aspas simples curvas (fechamento)  # noqa: RUF001
+    "‚": "'",  # aspas simples baixas  # noqa: RUF001
+    "–": "-",  # meia-risca (en dash)  # noqa: RUF001
     "—": "-",  # travessão (em dash)
 }
 
