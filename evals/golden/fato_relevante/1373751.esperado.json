@@ -3,6 +3,6 @@
  "tipo_evento": "ma",
  "materialidade_nivel": "baixa",
  "entidades_obrigatorias": ["ENGIE", "Companhia Energética Estreito"],
- "nota": "Caso de nuance: é incorporação (ma), mas de controlada integral — simplificação societária sem mudança de controle nem impacto econômico material. Testa se o modelo separa o TIPO do evento da MATERIALIDADE dele.",
- "anotado_por": "rascunho do agente (2026-07-11) — VALIDAR: Beny (§7.1: a anotação é humana)"
+ "nota": "Caso de nuance: é incorporação (ma), mas de controlada já consolidada — simplificação societária sem mudança de controle nem impacto econômico. Testa se o modelo separa o TIPO do evento da MATERIALIDADE dele. Evidência do veredito 'baixa' (trilha real no corpus + web): laudo a valor contábil (12/09/2025), sem relação de troca nem recesso, e a consumação em 22/09/2025 foi protocolada pela PRÓPRIA ENGIE como 'Outros Comunicados Não Considerados Fatos Relevantes' — a empresa mesma não tratou o desfecho como relevante. O modelo diz 'media' nas duas passadas (conservador — erra na direção segura p/ alertas); caso mantido no golden como régua de regressão.",
+ "anotado_por": "agente (2026-07-11); veredito confirmado por evidência documental em 2026-07-12 — verificação delegada pelo Beny no chat ('ver isso por favor'); revisável por ele a qualquer momento (§7.1)"
 }
