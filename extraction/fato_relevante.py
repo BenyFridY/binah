@@ -140,6 +140,16 @@ _TAGS_HTML = re.compile(r"</?(?:u|sup|sub|b|i|br|mark|em|strong|span)\s*/?>", re
 # aen.pr.gov...)' citado sem o link. A URL não é conteúdo do documento.
 _LINK_MARKDOWN = re.compile(r"\]\([^()\s]*\)")
 
+# Enumeradores que o modelo omite ao citar — casos reais da onda de 2026-07-12:
+# '(ii) Projeção de custo...' citado sem o '(ii)' (1489307) e '.a) Quantidade'
+# citado sem o 'a)' (1133715). O conteúdo que segue ancora o span; o marcador
+# é navegação. Romanos enumerados explicitamente ('(civil)' é conteúdo e não
+# casa); 'x)' solto exige não-letra antes ('empresa)' não casa).
+_ENUMERADOR = re.compile(
+    r"\((?:ii|iii|iv|vi|vii|viii|ix|xi|xii|xiii|xiv|xv|\d{1,2}|[a-z])\)"
+    r"|(?<![0-9A-Za-zÀ-ÖØ-öø-ÿ])[a-z]\)"
+)
+
 # Glifos tipográficos que o modelo achata para ASCII ao citar — caso real do
 # eval de 2026-07-12: a Cosan escreve “Credores Signatários” (aspas curvas) e
 # o Sonnet 5 cita com aspas retas. Dobrar os DOIS lados preserva a prova: o
@@ -155,6 +165,8 @@ _GLIFOS_EQUIVALENTES = {
     "‚": "'",  # aspas simples baixas  # noqa: RUF001
     "–": "-",  # meia-risca (en dash)  # noqa: RUF001
     "—": "-",  # travessão (em dash)
+    "º": "o",  # ordinal masculino — caso real 1538216: doc 'parágrafo 1o',
+    "ª": "a",  # modelo cita '1º' (e vice-versa)
 }
 
 
@@ -169,7 +181,7 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
     documento, então a citação gravada continua sendo texto literal.
     """
     dentro_de_tag = bytearray(len(texto))
-    for padrao in (_TAGS_HTML, _LINK_MARKDOWN):
+    for padrao in (_TAGS_HTML, _LINK_MARKDOWN, _ENUMERADOR):
         for trecho_marcado in padrao.finditer(texto):
             for posicao in range(trecho_marcado.start(), trecho_marcado.end()):
                 dentro_de_tag[posicao] = 1
@@ -177,6 +189,21 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
     mapa: list[int] = []
     for offset, char in enumerate(texto):
         if dentro_de_tag[offset] or char in _MARCACAO_MARKDOWN or char.isspace():
+            continue
+        if "" <= char <= "":
+            # Área privada do Unicode: glifo de fonte (bullet Wingdings do
+            # docling, caso real 1467295) — nunca é conteúdo textual.
+            continue
+        if char == "-" and (
+            offset == 0
+            or texto[offset - 1].isspace()
+            or offset + 1 == len(texto)
+            or texto[offset + 1].isspace()
+        ):
+            # Traço SOLTO (vizinho de whitespace no original): item de lista
+            # ';\n- Uma opção' (1533419) ou hífen encostado na quebra de
+            # linha 'com -\nsuporte' (1460586) — marcação, não conteúdo.
+            # '45,0-47,0' e '20-B' têm vizinhos não-espaço e ficam.
             continue
         chars.append(_GLIFOS_EQUIVALENTES.get(char, char))
         mapa.append(offset)

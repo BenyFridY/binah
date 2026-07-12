@@ -267,6 +267,57 @@ def test_citacao_de_texto_com_link_markdown_e_encontrada() -> None:
     assert "controlador" in trecho.texto
 
 
+def test_citacao_sem_traco_de_lista_e_encontrada() -> None:
+    """Caso REAL da onda síncrona (2026-07-12, carta 1533419): o markdown traz
+    itens de lista como ';\n- Uma opção...' e o modelo cita sem o traço.
+    Traço SOLTO (vizinho de whitespace) é marcação, não conteúdo."""
+    doc = json.loads((FIXTURES / "texto_fr_1533419.json").read_text(encoding="utf-8"))
+    trecho = localizar_trecho(doc["texto"], doc["paginas"], doc["citacao_real_do_modelo"])
+    assert trecho.texto in doc["texto"]
+    assert "Amazonas" in trecho.texto
+
+
+def test_citacao_sem_glifo_de_area_privada_e_encontrada() -> None:
+    """Caso REAL da onda síncrona (2026-07-12, carta 1467295): o docling emite
+    bullets como U+F0B7 (área privada do Unicode, glifo de fonte) e o modelo
+    os omite. Área privada nunca é conteúdo textual."""
+    doc = json.loads((FIXTURES / "texto_fr_1467295.json").read_text(encoding="utf-8"))
+    assert "" in doc["texto"]  # o caso só interessa com o glifo real
+    trecho = localizar_trecho(doc["texto"], doc["paginas"], doc["citacao_real_do_modelo"])
+    assert trecho.texto in doc["texto"]
+    assert "guidance" in trecho.texto
+
+
+def test_citacao_sem_enumerador_parentetico_e_encontrada() -> None:
+    """Caso REAL da onda síncrona (2026-07-12, carta 1489307): o documento
+    enumera '(ii) Projeção de custo...' e o modelo cita sem o '(ii)'. O
+    conteúdo que segue ancora o span; o marcador é navegação."""
+    doc = json.loads((FIXTURES / "texto_fr_1489307.json").read_text(encoding="utf-8"))
+    trecho = localizar_trecho(doc["texto"], doc["paginas"], doc["citacao_real_do_modelo"])
+    assert trecho.texto in doc["texto"]
+    assert "45,0" in trecho.texto
+
+
+def test_citacao_com_ordinal_dobrado_e_encontrada() -> None:
+    """Caso REAL da onda síncrona (2026-07-12, carta 1538216): o texto tem
+    'parágrafo 1o' (letra o) e o modelo cita 'parágrafo 1º' (ordinal). Os
+    dois lados dobram º→o / ª→a."""
+    doc = json.loads((FIXTURES / "texto_fr_1538216.json").read_text(encoding="utf-8"))
+    trecho = localizar_trecho(doc["texto"], doc["paginas"], doc["citacao_real_do_modelo"])
+    assert trecho.texto in doc["texto"]
+    assert "20-B" in trecho.texto
+
+
+def test_citacao_sem_hifen_de_quebra_de_linha_e_encontrada() -> None:
+    """Caso REAL da onda síncrona (2026-07-12, carta 1460586): o markdown traz
+    hífen encostado em quebra de linha ('com -\\nsuporte') e o modelo cita o
+    texto corrido. Mesma regra do traço solto."""
+    doc = json.loads((FIXTURES / "texto_fr_1460586.json").read_text(encoding="utf-8"))
+    trecho = localizar_trecho(doc["texto"], doc["paginas"], doc["citacao_real_do_modelo"])
+    assert trecho.texto in doc["texto"]
+    assert "Pinheiro" in trecho.texto
+
+
 def test_trecho_nao_encontrado_carrega_citacao_completa() -> None:
     """Perícia do piloto (2026-07-12): a carta truncava a citação em 120 chars
     e cegou o diagnóstico de 6 dos 13 casos. O erro carrega a citação INTEIRA."""
