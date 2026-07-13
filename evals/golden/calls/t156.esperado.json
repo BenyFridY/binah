@@ -1,0 +1,22 @@
+{
+ "transcript_id": 156,
+ "empresa": "DIRECIONAL",
+ "titulo": "Apresentação de Resultados ● Direcional 4T25",
+ "participantes_esperados": [
+  {"speaker_label": "SPEAKER_06", "nome_contem": "Ricardo", "cargo_contem": "president"},
+  {"speaker_label": "SPEAKER_10", "nome_contem": "Paulo", "cargo_contem": "financeiro"}
+ ],
+ "tom_esperado": {
+  "SPEAKER_06": {"confianca": 5, "hedging": 3, "evasao": 2, "especificidade": 5},
+  "SPEAKER_10": {"confianca": 4, "hedging": 2, "evasao": 2, "especificidade": 5}
+ },
+ "qa_esperado": [
+  {"ancoras": ["safra de compra de terrenos", "impacto caixa dessa safra", "impacto de caixa relevante"], "resposta_tipo": "direta"},
+  {"ancoras": ["patamar interno de VSO", "nível de VSO", "VSO ideal", "VSO que a empresa consideraria"], "resposta_tipo": "direta"},
+  {"ancoras": ["minoritários"], "resposta_tipo": "parcial"},
+  {"ancoras": ["margem desses novos", "novos terrenos", "margem dos novos"], "resposta_tipo": "direta"},
+  {"ancoras": ["Moura", "parceria"], "resposta_tipo": "parcial"}
+ ],
+ "nota": "Ricardo (SPEAKER_06, co-CEO): conviccao explicita recorrente ('nao tem a menor duvida', 'sem duvida nenhuma', confronta relatorios de analistas 'bastante equivocados') = confianca 5; condicionais tecnicos com mecanismo nomeado (convergencia de margens 'desde que haja aumento de VSO') = hedging 3; responde tudo com substancia, contorna so o detalhe da parceria com a Moura ('prefiro nao entrar nos detalhes' + substituto hipotetico) = evasao 2; a conta VSO->caixa (1% VSO ~ 100 mi/ano), 42,8%, 700 mi de 800, teto 350->400 mil = especificidade 5. Paulo (SPEAKER_10, CFO): confiante com mecanismo, uma declaracao de conviccao ('confianca muito grande'), sem juramentos sistematicos = confianca 4; majoritariamente categorico ('o fluxo de caixa e dado'), qualificadores pontuais (sazonalidade, 'sem dar guidance') = hedging 2; recusa pontual de guide (minoritarios) compensada com mecanismo = evasao 2; margens 42,1/400bps/758mi/17,4%/211mi/533mi/2,2bi/64 meses + conta do repasse 80-85% = especificidade 5. Pares de Q&A: call responsiva, sem evasiva pura (a ancora de evasiva da rubrica vem de outras calls do corpus).",
+ "anotado_por": "rascunho do agente (2026-07-13), rubrica v1.1 validada pelo Beny; leitura integral na Fase 0 ANTES do piloto; nas 3 dimensoes em que o modelo divergiu no piloto (evasao Ricardo, hedging/especificidade Paulo) as leituras do anotador foram MANTIDAS sem ajuste. VALIDAR: Beny (§7.1: a anotacao e humana)"
+}

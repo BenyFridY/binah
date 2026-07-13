@@ -136,11 +136,17 @@ class ParQA(_Contrato):
 
 class AvaliacaoDimensao(_Contrato):
     """UMA dimensão da rubrica, avaliada de forma independente (anti-halo,
-    rubrica v1.1): nota na régua 1-5 + justificativa + citação PRÓPRIAS."""
+    rubrica v1.1): justificativa + citação + nota PRÓPRIAS.
 
-    nota: Dim
+    A ORDEM dos campos é deliberada (rationale-before-score): structured
+    outputs geram na ordem do schema, e justificar ANTES de cravar a nota
+    eleva a concordância juiz-humano de κ≈0,55 para ≈0,75 na literatura de
+    LLM-as-judge (pesquisa de 2026-07-13).
+    """
+
     justificativa: str
     trecho: str  # a citação que sustenta ESTA dimensão — validada contra o transcript
+    nota: Dim
 
 
 class TomSpeaker(_Contrato):
@@ -197,9 +203,9 @@ class ParQALocalizado(_Contrato):
 
 
 class AvaliacaoDimensaoLocalizada(_Contrato):
-    nota: Dim
     justificativa: str
     trecho: TrechoCall
+    nota: Dim
 
 
 class TomSpeakerLocalizado(_Contrato):

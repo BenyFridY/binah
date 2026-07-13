@@ -1,0 +1,22 @@
+{
+ "transcript_id": 237,
+ "empresa": "IGUATEMI",
+ "titulo": "Áudio da Teleconferência 3T25 — Iguatemi",
+ "participantes_esperados": [
+  {"speaker_label": "SPEAKER_02", "nome_contem": "Ciro", "cargo_contem": "president"},
+  {"speaker_label": "SPEAKER_06", "nome_contem": "Guido", "cargo_contem": "finan"}
+ ],
+ "tom_esperado": {
+  "SPEAKER_02": {"confianca": 4, "hedging": 3, "evasao": 2, "especificidade": 3},
+  "SPEAKER_06": {"confianca": 5, "hedging": 2, "evasao": 1, "especificidade": 5}
+ },
+ "qa_esperado": [
+  {"ancoras": ["330", "atrasado em relação ao guidance", "191 milhões"], "resposta_tipo": "direta"},
+  {"ancoras": ["ganhos adicionais", "queda em várias linhas de despesa"], "resposta_tipo": "direta"},
+  {"ancoras": ["dividendos extraordinários", "dividendo extraordinário"], "resposta_tipo": "parcial"},
+  {"ancoras": ["margem EBITDA", "teto do guidance", "83"], "resposta_tipo": "direta"},
+  {"ancoras": ["capitaliza"], "resposta_tipo": "direta"}
+ ],
+ "nota": "Guido (SPEAKER_06, VP Financas/DRI): superlativos assumidos publicamente ('a gente provou ser a melhor empresa em fazer M&A', 'principal player do Internacional') + compromissos de guidance ('margem EBITDA acima ou no teto do guidance') = confianca 5; categorico com numeros, 'deve' pontual amarrado a metrica = hedging 2; responde TUDO com numero, inclusive admite atraso de CAPEX espontaneamente com meses e valores = evasao 1; torrente encadeada (93,5->97%, 18,4%, 191/330-400, 550 mi c/ carryover, 150->210 R$/m2, M&A 3,5 bi = 1 bi + 700 mi + 2,5 bi, lease spread +7% real, KPI 100 vs 115) = especificidade 5. Ciro (SPEAKER_02, diretor-presidente): confiante com mecanismo, sem juramento ('trimestre solido, execucao consistente', 'com certeza isso ja gerou resultados' pontual) = confianca 4; 'eu acho que' denso + 'a gente acredita bastante' recorrentes, mas compromissos reais = hedging 3; responde o essencial, adia so o nome do supermercadista ('assim que for possivel a gente vai divulgar', justificado por assinatura de contrato) = evasao 2; narrativa estrategica (quadrantes, mix, marcas) com numeros esparsos (dois digitos, 120 lojas vagas, 2-3x aluguel JK) = especificidade 3. Pares: dividendo ordinario respondido com numeros (200 mi, 4x50) mas o nucleo 'extraordinarios: houve avanco?' nao e abordado = parcial. Sem evasiva pura na call.",
+ "anotado_por": "rascunho do agente (2026-07-13), rubrica v1.1 validada pelo Beny; anotacao 100% cega (o modelo nunca rodou nesta call). VALIDAR: Beny (§7.1: a anotacao e humana)"
+}

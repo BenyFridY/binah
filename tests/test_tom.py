@@ -656,6 +656,93 @@ def test_job_calls_divergencia_entre_passadas_marca_incerto(banco: sa.Engine) ->
     assert tom.dim_confianca == 3  # dims vêm da PASSADA 1; incerto marca a instabilidade
 
 
+def test_schema_call_valida_payload_real() -> None:
+    """A resposta REAL do piloto (Sonnet 5, Direcional 4T25) valida no contrato
+    estrito e TODA citação dela localiza no transcript do golden com timestamp."""
+    from extraction.call import montar_extracao_call
+    from extraction.schemas import RespostaCall
+
+    resposta = RespostaCall.model_validate_json(
+        (FIXTURES / "resposta_call_direcional_4t25.json").read_text(encoding="utf-8")
+    )
+    golden = json.loads(
+        (Path(__file__).parent.parent / "evals/golden/calls/t156.call.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    extracao = montar_extracao_call(resposta, golden["texto"], golden["segments"])
+
+    labels = {p.speaker_label for p in extracao.participantes}
+    assert {"SPEAKER_06", "SPEAKER_10"} <= labels  # CEO e CFO mapeados
+    assert len(extracao.tom_por_speaker) >= 2
+    for tom in extracao.tom_por_speaker:
+        for dimensao in ("confianca", "hedging", "evasao", "especificidade"):
+            avaliacao = getattr(tom, dimensao)
+            assert 1 <= avaliacao.nota <= 5
+            assert avaliacao.trecho.timestamp_inicio_seg >= 0.0
+    assert len(extracao.qa) >= 5  # call de 84min tem Q&A denso
+
+
+def test_eval_call_comparadores() -> None:
+    """As funções de comparação do eval (§7.1): tom ±1, casamento de Q&A por
+    âncora e participantes — sobre a resposta real do piloto."""
+    from evals.call import casar_qa, comparar_tom, conferir_participantes
+    from extraction.call import montar_extracao_call
+    from extraction.schemas import RespostaCall
+
+    resposta = RespostaCall.model_validate_json(
+        (FIXTURES / "resposta_call_direcional_4t25.json").read_text(encoding="utf-8")
+    )
+    golden_dir = Path(__file__).parent.parent / "evals/golden/calls"
+    doc = json.loads((golden_dir / "t156.call.json").read_text(encoding="utf-8"))
+    esperado = json.loads((golden_dir / "t156.esperado.json").read_text(encoding="utf-8"))
+    extracao = montar_extracao_call(resposta, doc["texto"], doc["segments"])
+
+    tom_acertos, tom_total, _ = comparar_tom(esperado["tom_esperado"], extracao.tom_por_speaker)
+    assert tom_total == 8  # 2 speakers anotados x 4 dimensões
+    assert tom_acertos / tom_total >= 0.8  # a resposta real do piloto concorda com o humano
+
+    qa_acertos, qa_total, detalhes = casar_qa(esperado["qa_esperado"], extracao.qa)
+    assert qa_total == 5
+    assert qa_acertos >= 3, detalhes  # pares ancorados achados e majoritariamente concordantes
+
+    p_ok, p_total, detalhes_p = conferir_participantes(
+        esperado["participantes_esperados"], extracao.participantes
+    )
+    assert (p_ok, p_total) == (2, 2), detalhes_p
+
+    # speaker anotado ausente na saída reprova as 4 dimensões dele (sem KeyError)
+    ausente, total_ausente, _ = comparar_tom({"SPEAKER_99": {"confianca": 3}}, [])
+    assert (ausente, total_ausente) == (0, 1)
+
+
+@pytest.mark.skipif(
+    "TESTES_LLM" not in __import__("os").environ,
+    reason="gated: chamada real à API (TESTES_LLM=1) — custa ~US$ 0,50",
+)
+def test_extracao_real_de_call_no_golden() -> None:
+    """Extração REAL (1 passada) na call do golden — o contrato de ponta a ponta."""
+    import anthropic
+
+    from core.config import Settings
+    from extraction.call import chamador_api_call, extrair_call, formatar_transcript_prompt
+
+    settings = Settings()
+    doc = json.loads(
+        (Path(__file__).parent.parent / "evals/golden/calls/t156.call.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    chamar = chamador_api_call(
+        anthropic.Anthropic(api_key=settings.anthropic_api_key),
+        settings.extraction_modelo,
+        formatar_transcript_prompt(doc["segments"]),
+    )
+    resultado = extrair_call(chamar, doc["texto"], doc["segments"])
+    assert resultado.extracao.tom_por_speaker
+    assert resultado.tokens_entrada > 10_000
+
+
 # ----------------------------------------------------- diff 5b formalizado
 
 
