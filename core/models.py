@@ -9,6 +9,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    CheckConstraint,
     Date,
     DateTime,
     Enum,
@@ -222,28 +223,116 @@ class FinancialDerived(Base):
     versao_pipeline: Mapped[str]
 
 
-class Extraction(Base):
-    """Extração LLM de um documento (§12.2) — Etapa 6.
+class MediaAsset(Base):
+    """Áudio/vídeo de call de resultado (§12.2) — Etapa 7.
 
-    Uma linha por (documento, schema, versão do schema, versão do pipeline,
+    Identidade natural: `url_origem` (re-descobrir o mesmo canal nunca duplica).
+    `event_date` vem do upload do vídeo (metadado por vídeo do yt-dlp; o
+    flat-playlist não traz data — achado da Fase 0 de 2026-07-12). `idioma` é
+    'pt'/'en' pelo título/metadado: empresas publicam as DUAS versões como
+    vídeos separados (§15.10 — o canal PT é o padrão do tom). Desvios do §12.2
+    literal registrados: `sha256` (proveniência, como em documents), `status` e
+    `criado_em` (progresso de pipeline).
+    """
+
+    __tablename__ = "media_assets"
+    __table_args__ = (Index("ix_media_assets_company_id_event_date", "company_id", "event_date"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    event_date: Mapped[date | None] = mapped_column(Date)
+    tipo: Mapped[str] = mapped_column(
+        Enum("call_audio", "call_video", "webcast", name="media_asset_tipo", native_enum=False)
+    )
+    fonte: Mapped[str] = mapped_column(
+        Enum("youtube", "ri", "podcast", "quartr", name="media_asset_fonte", native_enum=False)
+    )
+    url_origem: Mapped[str] = mapped_column(unique=True)
+    titulo: Mapped[str | None]
+    raw_path: Mapped[str | None]  # preenchido no download
+    sha256: Mapped[str | None]  # preenchido no download
+    duracao_seg: Mapped[int | None]
+    idioma: Mapped[str | None]
+    status: Mapped[str] = mapped_column(
+        Enum(
+            "descoberto",
+            "baixado",
+            "transcrito",
+            "falha",
+            name="media_asset_status",
+            native_enum=False,
+        )
+    )
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Transcript(Base):
+    """Transcrição de uma call (§12.2) — Etapa 7.
+
+    Exatamente UMA origem física: `media_asset_id` (transcrição própria de
+    áudio) OU `document_id` (transcrição oficial protocolada/PDF — entra na
+    Etapa 8 com o Sinal B do §4.4.4); o CHECK recusa órfã/dupla na borda.
+    Re-transcrever com modelo novo (versao_pipeline nova) CONVIVE com a linha
+    antiga (§7.4 — nada é deletado). `segments` guarda os trechos com
+    start/end (e speaker quando `diarizado`) — a citação por timestamp do §14.
+    `fonte_degradada` marca transcrição pronta usada como fallback do tom
+    (§4.4.4: threshold de alerta mais conservador).
+    """
+
+    __tablename__ = "transcripts"
+    __table_args__ = (
+        CheckConstraint(
+            "(media_asset_id IS NULL) != (document_id IS NULL)", name="uma_origem"
+        ),
+        UniqueConstraint("media_asset_id", "versao_pipeline"),
+        UniqueConstraint("document_id", "versao_pipeline"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    media_asset_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    origem: Mapped[str] = mapped_column(
+        Enum("propria", "mz", "ri", "ipe", name="transcript_origem", native_enum=False)
+    )
+    modelo_transcricao: Mapped[str]
+    versao_pipeline: Mapped[str]
+    texto: Mapped[str] = mapped_column(Text)
+    segments: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    diarizado: Mapped[bool]
+    fonte_degradada: Mapped[bool]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Extraction(Base):
+    """Extração LLM de um documento OU transcrição (§12.2) — Etapas 6-7.
+
+    Uma linha por (origem, schema, versão do schema, versão do pipeline,
     passada): a dupla passada (§6.5) grava passada 1 e 2 e `divergencia` marca
     quando o CÓDIGO detectou leituras diferentes entre elas — é a fila de
     revisão humana da Etapa 10. Reprocessar com prompt/modelo novo
     (versao_pipeline nova) CONVIVE com o antigo: trocar a régua sem evento
     registrado quebraria a série longitudinal (§7.4). `payload` é o contrato
-    Pydantic validado (extraction/schemas.py). `transcript_id` do §12.2 entra
-    na Etapa 7, junto com a tabela transcripts.
+    Pydantic validado (extraction/schemas.py). A origem é exatamente-um-de
+    (`document_id`, `transcript_id`) — CHECK na borda; a extração de
+    transcrição em si entra na Etapa 8.
     """
 
     __tablename__ = "extractions"
     __table_args__ = (
+        CheckConstraint(
+            "(document_id IS NULL) != (transcript_id IS NULL)", name="uma_origem"
+        ),
         UniqueConstraint(
             "document_id", "schema_type", "schema_versao", "versao_pipeline", "passada"
+        ),
+        UniqueConstraint(
+            "transcript_id", "schema_type", "schema_versao", "versao_pipeline", "passada"
         ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"))
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    transcript_id: Mapped[int | None] = mapped_column(ForeignKey("transcripts.id"))
     schema_type: Mapped[str]
     schema_versao: Mapped[int]
     versao_pipeline: Mapped[str]

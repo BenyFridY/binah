@@ -89,7 +89,8 @@ def test_migracao_cria_extractions(banco: sa.Engine) -> None:
         "passada",
     ) in unicas
     fks = {fk["referred_table"] for fk in inspector.get_foreign_keys("extractions")}
-    assert fks == {"documents"}
+    # transcripts entrou na Etapa 7 (dívida declarada do §12.2: document_id|transcript_id)
+    assert fks == {"documents", "transcripts"}
 
 
 @pytest.mark.integration
