@@ -339,6 +339,54 @@ class Extraction(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class ToneScore(Base):
+    """Score de tom por speaker de uma call (§12.2) — Etapa 8.
+
+    A régua é a rubrica ancorada do §7.2 (4 dimensões 1-5, CHECK no banco);
+    o LLM pontua, o CÓDIGO deriva esta linha da passada 1 da extração.
+    Desvios registrados do §12.2 (mesmo padrão das etapas anteriores):
+    `event_id` vira `transcript_id` (o evento v0 É a call transcrita; a data
+    vem do media_asset); `data_evento` é nullable (áudio de RI sem data no
+    nome do arquivo — caso real Iguatemi); `data_entrega` é a data em que NÓS
+    obtivemos o áudio (call não tem protocolo CVM — verdade point-in-time da
+    aquisição). `speaker` é nome/cargo quando o mapeamento existir, senão o
+    rótulo SPEAKER_XX da diarização. `incerto` marca instabilidade entre as
+    duas passadas (§7.2 self-consistency); `fonte_degradada` marca tom medido
+    sobre faixa de tradução simultânea/diarização colapsada (<6 vozes —
+    achado real da Fase 0: Vale e Iguatemi 4T24). Re-régua com prompt/modelo
+    novo (versao_pipeline nova) CONVIVE com a antiga (§7.4).
+    """
+
+    __tablename__ = "tone_scores"
+    __table_args__ = (
+        UniqueConstraint("transcript_id", "speaker", "versao_pipeline"),
+        CheckConstraint(
+            "dim_confianca BETWEEN 1 AND 5 AND dim_hedging BETWEEN 1 AND 5"
+            " AND dim_evasao BETWEEN 1 AND 5 AND dim_especificidade BETWEEN 1 AND 5",
+            name="dims_na_regua",
+        ),
+        Index("ix_tone_scores_company_id_data_evento", "company_id", "data_evento"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    transcript_id: Mapped[int] = mapped_column(ForeignKey("transcripts.id"))
+    speaker: Mapped[str]
+    event_type: Mapped[str] = mapped_column(
+        Enum("tri", "anual", "extraordinaria", name="tone_score_event_type", native_enum=False)
+    )
+    dim_confianca: Mapped[int]
+    dim_hedging: Mapped[int]
+    dim_evasao: Mapped[int]
+    dim_especificidade: Mapped[int]
+    incerto: Mapped[bool]
+    fonte_degradada: Mapped[bool]
+    versao_pipeline: Mapped[str]
+    data_evento: Mapped[date | None] = mapped_column(Date)
+    data_entrega: Mapped[date] = mapped_column(Date)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class DeadLetter(Base):
     """Fila de mortos genérica (§18: todo job tem DLQ) — uma carta por (job, referencia).
 
