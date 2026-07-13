@@ -11,10 +11,14 @@ prompt+modelo (§7.4) e muda junto com ela.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from extraction.citacao import localizar_span
+import pydantic
+
+from extraction.citacao import TrechoNaoEncontrado, localizar_span
+from extraction.fato_relevante import TENTATIVAS, ExtracaoInvalida
 from extraction.schemas import (
     ExtracaoCall,
     GuidanceCallLocalizado,
@@ -141,6 +145,7 @@ class DivergenciaTom:
 
     divergente: bool
     speakers_incertos: frozenset[str]
+    qa_divergente: bool  # a LEITURA do Q&A mudou → todo score da call é incerto
 
 
 def divergem_call(a: RespostaCall, b: RespostaCall) -> DivergenciaTom:
@@ -174,4 +179,117 @@ def divergem_call(a: RespostaCall, b: RespostaCall) -> DivergenciaTom:
     return DivergenciaTom(
         divergente=bool(incertos) or qa_divergente,
         speakers_incertos=frozenset(incertos),
+        qa_divergente=qa_divergente,
     )
+
+
+def versao_pipeline_call(modelo: str) -> str:
+    """§7.4: prompt nomeado + modelo fixado — nada muda de régua sem trocar isto."""
+    return f"{VERSAO_PROMPT_CALL}/{modelo}"
+
+
+def formatar_transcript_prompt(segments: list[dict[str, Any]]) -> str:
+    """O transcript como o LLM vê: `[h:mm:ss] SPEAKER_XX: fala` por segment.
+
+    O prefixo é navegação (o prompt manda citar só a FALA, verbatim); a
+    validação da citação roda contra o texto CRU do transcript, nunca contra
+    esta visão formatada.
+    """
+
+    def hms(segundos: float) -> str:
+        minutos, seg = divmod(int(segundos), 60)
+        horas, minutos = divmod(minutos, 60)
+        return f"{horas}:{minutos:02d}:{seg:02d}" if horas else f"{minutos:02d}:{seg:02d}"
+
+    return "\n".join(
+        f"[{hms(s['inicio'])}] {s.get('speaker') or '???'}: {s['texto']}"
+        for s in segments
+        if s["texto"]
+    )
+
+
+@dataclass(frozen=True)
+class RespostaCallComUso:
+    resposta: RespostaCall
+    tokens_entrada: int
+    tokens_saida: int
+
+
+@dataclass(frozen=True)
+class ResultadoExtracaoCall:
+    """Uma passada validada: a resposta crua (p/ divergência) e o payload
+    localizado (p/ gravação), com o custo real de todas as tentativas."""
+
+    resposta: RespostaCall
+    extracao: ExtracaoCall
+    tokens_entrada: int
+    tokens_saida: int
+
+
+def extrair_call(
+    chamar: Callable[[], RespostaCallComUso],
+    texto: str,
+    segments: list[dict[str, Any]],
+) -> ResultadoExtracaoCall:
+    """Uma passada com retry 1x (§14); os testes injetam `chamar`, o job usa a API."""
+    entrada = saida = 0
+    ultima_falha: Exception | None = None
+    for _ in range(TENTATIVAS):
+        try:
+            resposta = chamar()
+        except pydantic.ValidationError as excecao:
+            ultima_falha = excecao
+            continue
+        entrada += resposta.tokens_entrada
+        saida += resposta.tokens_saida
+        try:
+            extracao = montar_extracao_call(resposta.resposta, texto, segments)
+        except TrechoNaoEncontrado as excecao:
+            ultima_falha = excecao
+            continue
+        return ResultadoExtracaoCall(resposta.resposta, extracao, entrada, saida)
+    raise ExtracaoInvalida(
+        str(ultima_falha), tokens_entrada=entrada, tokens_saida=saida
+    ) from ultima_falha
+
+
+@dataclass(frozen=True)
+class ToneScoreDerivado:
+    """Uma linha de tone_scores derivada POR CÓDIGO da passada 1 (§12.2)."""
+
+    speaker: str  # nome mapeado via participantes; senão o rótulo da diarização
+    speaker_label: str
+    dim_confianca: int
+    dim_hedging: int
+    dim_evasao: int
+    dim_especificidade: int
+    incerto: bool
+
+
+def derivar_tone_scores(
+    extracao_p1: ExtracaoCall, divergencia: DivergenciaTom
+) -> list[ToneScoreDerivado]:
+    """Dims da PASSADA 1; `incerto` marca a instabilidade entre passadas (§7.2):
+    o speaker cujas dims oscilaram ≥2 OU a call inteira quando a leitura do
+    Q&A mudou. Rótulo duplicado no tom_por_speaker: o primeiro vence (unique
+    do banco protege de resto)."""
+    nomes = {p.speaker_label: p.nome for p in extracao_p1.participantes if p.speaker_label}
+    derivados: list[ToneScoreDerivado] = []
+    vistos: set[str] = set()
+    for tom in extracao_p1.tom_por_speaker:
+        if tom.speaker_label in vistos:
+            continue
+        vistos.add(tom.speaker_label)
+        derivados.append(
+            ToneScoreDerivado(
+                speaker=nomes.get(tom.speaker_label) or tom.speaker_label,
+                speaker_label=tom.speaker_label,
+                dim_confianca=tom.dim_confianca,
+                dim_hedging=tom.dim_hedging,
+                dim_evasao=tom.dim_evasao,
+                dim_especificidade=tom.dim_especificidade,
+                incerto=tom.speaker_label in divergencia.speakers_incertos
+                or divergencia.qa_divergente,
+            )
+        )
+    return derivados

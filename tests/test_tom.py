@@ -33,6 +33,15 @@ def _segments_reais() -> list[dict[str, Any]]:
     return montar_segments(dados)
 
 
+def _resultado_diarizado_real() -> dict[str, Any]:
+    """Output REAL do worker (GPU + pyannote community-1) no mesmo clipe real —
+    gravado na Fase 0 da Etapa 8 (2026-07-13)."""
+    dados: dict[str, Any] = json.loads(
+        (FIXTURES / "whisperx_diarizado_clipe_direcional_2t23.json").read_text(encoding="utf-8")
+    )
+    return dados
+
+
 def _texto_do_transcript(segments: list[dict[str, Any]]) -> str:
     """A MESMA concatenação de parsing.transcrever_calls.importar_resultado."""
     return "\n".join(s["texto"] for s in segments if s["texto"])
@@ -284,6 +293,232 @@ def test_divergencia_de_tom_entre_passadas_marca_incerto() -> None:
 
     sumiu = divergem_call(resposta(4, tipos), resposta(4, tipos[:2]))
     assert sumiu.divergente is True  # par que some entre passadas também é instabilidade
+
+
+# ------------------------------------------------------------ job (§18)
+
+
+def _transcript_diarizado(banco: sa.Engine, url: str = "https://youtu.be/tom-job") -> int:
+    """Asset real-shaped + transcript importado do output REAL diarizado do worker."""
+    from datetime import UTC, datetime
+
+    from core.models import MediaAsset
+    from parsing.transcrever_calls import importar_resultado
+
+    with Session(banco) as sessao, sessao.begin():
+        asset = MediaAsset(
+            company_id=1,
+            event_date=date(2024, 7, 30),
+            tipo="call_video",
+            fonte="youtube",
+            url_origem=url,
+            titulo="Apresentação de Resultados ● DIRECIONAL 2T23",
+            status="baixado",
+            criado_em=datetime.now(tz=UTC),
+        )
+        sessao.add(asset)
+        sessao.flush()
+        asset_id = asset.id
+    importar_resultado(banco, asset_id, _resultado_diarizado_real(), modelo="small")
+    with banco.connect() as conn:
+        transcript_id = conn.execute(
+            sa.text("SELECT id FROM transcripts WHERE media_asset_id = :a AND diarizado"),
+            {"a": asset_id},
+        ).scalar_one()
+    return int(transcript_id)
+
+
+VIGENTE_TESTE = "wx-v1/small+pyannote-community-1"  # a versão que o import acima grava
+
+
+def _resposta_call_real(dim_confianca: int = 4, tipo: str = "direta") -> Any:
+    """RespostaCall citando trechos VERBATIM do transcript real diarizado."""
+    from extraction.schemas import ParQA, Participante, RespostaCall, TomSpeaker
+    from parsing.transcrever_calls import montar_segments
+
+    segments = montar_segments(_resultado_diarizado_real())
+    return RespostaCall(
+        participantes=[
+            Participante(nome="Ricardo Ribeiro", cargo="Diretor", speaker_label="SPEAKER_00")
+        ],
+        guidances=[],
+        qa=[
+            ParQA(
+                pergunta="Como foi o trimestre?",
+                tema="resultado",
+                resposta_tipo=tipo,
+                trecho=segments[2]["texto"],
+            )
+        ],
+        tom_por_speaker=[
+            TomSpeaker(
+                speaker_label="SPEAKER_00",
+                dim_confianca=dim_confianca,
+                dim_hedging=2,
+                dim_evasao=1,
+                dim_especificidade=5,
+                justificativa="números concretos, sem hedge",
+                trecho=segments[0]["texto"],
+            )
+        ],
+        mencoes_alavancagem=[],
+        red_flags_candidatas=[],
+    )
+
+
+def _fabrica_duble(*respostas: Any) -> Any:
+    """Fábrica de chamador: devolve as respostas na ordem (cicla a última)."""
+    from extraction.call import RespostaCallComUso
+
+    fila = list(respostas)
+
+    def fabrica(transcript_id: int, texto_formatado: str) -> Any:
+        assert "SPEAKER_00" in texto_formatado  # o LLM vê o transcript COM speakers
+
+        def chamar() -> RespostaCallComUso:
+            resposta = fila.pop(0) if len(fila) > 1 else fila[0]
+            return RespostaCallComUso(resposta=resposta, tokens_entrada=1000, tokens_saida=200)
+
+        return chamar
+
+    return fabrica
+
+
+@pytest.mark.integration
+def test_job_extrai_call_dupla_passada_e_deriva_tone_scores(banco: sa.Engine) -> None:
+    """§14+§12.2: 2 linhas em extractions (payload com timestamps derivados) e
+    tone_scores por speaker com nome MAPEADO dos participantes, event_type do
+    título, fonte degradada pela diarização (<6 vozes no clipe) e datas reais."""
+    from extraction.extrair_calls import executar_extracao_calls
+
+    _transcript_diarizado(banco)
+    resultado = executar_extracao_calls(
+        banco,
+        modelo="claude-sonnet-5",
+        fabrica_chamador=_fabrica_duble(_resposta_call_real()),
+        transcricao_vigente=VIGENTE_TESTE,
+    )
+    assert resultado.extraidas == 1
+    assert resultado.divergencias == 0
+    assert resultado.tone_scores_gravados == 1
+
+    with banco.connect() as conn:
+        extracoes = conn.execute(
+            sa.text(
+                "SELECT passada, payload, divergencia FROM extractions"
+                " WHERE schema_type = 'call' ORDER BY passada"
+            )
+        ).all()
+        assert [e.passada for e in extracoes] == [1, 2]
+        assert all(e.divergencia is False for e in extracoes)
+        trecho_qa = extracoes[0].payload["qa"][0]["trecho"]
+        assert trecho_qa["timestamp_inicio_seg"] > 0  # derivado por código, não LLM
+
+        tom = conn.execute(sa.text("SELECT * FROM tone_scores")).one()
+        assert tom.speaker == "Ricardo Ribeiro"  # SPEAKER_00 mapeado pelo participante
+        assert tom.event_type == "tri"  # do título real "... 2T23"
+        assert tom.fonte_degradada is True  # clipe tem 1 voz (<6) — detector honesto
+        assert tom.incerto is False
+        assert tom.dim_confianca == 4
+        assert tom.versao_pipeline == "call-v1/claude-sonnet-5"
+        assert str(tom.data_evento) == "2024-07-30"
+
+
+@pytest.mark.integration
+def test_job_calls_idempotente_e_versao_nova_convive(banco: sa.Engine) -> None:
+    """Re-rodar não duplica (§18); trocar o modelo re-pendencia e CONVIVE (§7.4)."""
+    from extraction.extrair_calls import executar_extracao_calls
+
+    _transcript_diarizado(banco)
+    argumentos: dict[str, Any] = {
+        "fabrica_chamador": _fabrica_duble(_resposta_call_real()),
+        "transcricao_vigente": VIGENTE_TESTE,
+    }
+    primeira = executar_extracao_calls(banco, modelo="claude-sonnet-5", **argumentos)
+    segunda = executar_extracao_calls(banco, modelo="claude-sonnet-5", **argumentos)
+    assert (primeira.extraidas, segunda.extraidas) == (1, 0)
+
+    outra_regua = executar_extracao_calls(banco, modelo="claude-haiku-4-5", **argumentos)
+    assert outra_regua.extraidas == 1
+    with banco.connect() as conn:
+        versoes = (
+            conn.execute(sa.text("SELECT DISTINCT versao_pipeline FROM tone_scores ORDER BY 1"))
+            .scalars()
+            .all()
+        )
+    assert versoes == ["call-v1/claude-haiku-4-5", "call-v1/claude-sonnet-5"]
+
+
+@pytest.mark.integration
+def test_job_calls_falha_vira_carta_e_reprocessa(banco: sa.Engine) -> None:
+    """Citação inventada → retry → carta na DLQ (§14); pendentes excluem carta
+    aberta; --reprocessar-falhas com resposta boa resolve a carta."""
+    from extraction.extrair_calls import JOB_EXTRAIR_CALLS, executar_extracao_calls
+
+    _transcript_diarizado(banco)
+    inventada = _resposta_call_real().model_copy(deep=True)
+    inventada.qa[0] = inventada.qa[0].model_copy(
+        update={"trecho": "vamos dobrar o EBITDA até 2027"}
+    )
+    ruim = executar_extracao_calls(
+        banco,
+        modelo="claude-sonnet-5",
+        fabrica_chamador=_fabrica_duble(inventada),
+        transcricao_vigente=VIGENTE_TESTE,
+    )
+    assert (ruim.extraidas, ruim.falhas) == (0, 1)
+    with banco.connect() as conn:
+        carta = conn.execute(
+            sa.text("SELECT referencia, resolvido_em FROM dlq WHERE job = :j"),
+            {"j": JOB_EXTRAIR_CALLS},
+        ).one()
+        assert carta.resolvido_em is None
+
+    de_novo = executar_extracao_calls(
+        banco,
+        modelo="claude-sonnet-5",
+        fabrica_chamador=_fabrica_duble(_resposta_call_real()),
+        transcricao_vigente=VIGENTE_TESTE,
+    )
+    assert de_novo.extraidas == 0  # carta aberta exclui dos pendentes
+
+    reprocesso = executar_extracao_calls(
+        banco,
+        modelo="claude-sonnet-5",
+        fabrica_chamador=_fabrica_duble(_resposta_call_real()),
+        transcricao_vigente=VIGENTE_TESTE,
+        reprocessar_falhas=True,
+    )
+    assert (reprocesso.extraidas, reprocesso.falhas) == (1, 0)
+    with banco.connect() as conn:
+        resolvida = conn.execute(
+            sa.text("SELECT resolvido_em FROM dlq WHERE job = :j"), {"j": JOB_EXTRAIR_CALLS}
+        ).scalar_one()
+    assert resolvida is not None
+
+
+@pytest.mark.integration
+def test_job_calls_divergencia_entre_passadas_marca_incerto(banco: sa.Engine) -> None:
+    """§7.2: passadas com |Δdim| ≥ 2 gravam divergencia=true e incerto=true."""
+    from extraction.extrair_calls import executar_extracao_calls
+
+    _transcript_diarizado(banco)
+    resultado = executar_extracao_calls(
+        banco,
+        modelo="claude-sonnet-5",
+        fabrica_chamador=_fabrica_duble(
+            _resposta_call_real(dim_confianca=3), _resposta_call_real(dim_confianca=5)
+        ),
+        transcricao_vigente=VIGENTE_TESTE,
+    )
+    assert (resultado.extraidas, resultado.divergencias) == (1, 1)
+    with banco.connect() as conn:
+        assert conn.execute(
+            sa.text("SELECT bool_and(divergencia) FROM extractions WHERE schema_type='call'")
+        ).scalar_one()
+        tom = conn.execute(sa.text("SELECT incerto, dim_confianca FROM tone_scores")).one()
+    assert tom.incerto is True
+    assert tom.dim_confianca == 3  # dims vêm da PASSADA 1; incerto marca a instabilidade
 
 
 # ----------------------------------------------------- diff 5b formalizado
