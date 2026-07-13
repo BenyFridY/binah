@@ -281,9 +281,7 @@ class Transcript(Base):
 
     __tablename__ = "transcripts"
     __table_args__ = (
-        CheckConstraint(
-            "(media_asset_id IS NULL) != (document_id IS NULL)", name="uma_origem"
-        ),
+        CheckConstraint("(media_asset_id IS NULL) != (document_id IS NULL)", name="uma_origem"),
         UniqueConstraint("media_asset_id", "versao_pipeline"),
         UniqueConstraint("document_id", "versao_pipeline"),
     )
@@ -319,9 +317,7 @@ class Extraction(Base):
 
     __tablename__ = "extractions"
     __table_args__ = (
-        CheckConstraint(
-            "(document_id IS NULL) != (transcript_id IS NULL)", name="uma_origem"
-        ),
+        CheckConstraint("(document_id IS NULL) != (transcript_id IS NULL)", name="uma_origem"),
         UniqueConstraint(
             "document_id", "schema_type", "schema_versao", "versao_pipeline", "passada"
         ),

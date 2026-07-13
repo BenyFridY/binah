@@ -87,8 +87,11 @@ def main() -> int:
                 hf_token=args.hf_token,
                 idioma=item.get("idioma") or "pt",
             )
-            corpo = {"media_asset_id": item["media_asset_id"], "modelo": modelo,
-                     "resultado": resultado}
+            corpo = {
+                "media_asset_id": item["media_asset_id"],
+                "modelo": modelo,
+                "resultado": resultado,
+            }
             feitos += 1
         except Exception:
             corpo = {"media_asset_id": item["media_asset_id"], "erro": traceback.format_exc()}

@@ -110,9 +110,7 @@ def importar_resultado(
             .returning(Transcript.id)
         ).scalar_one_or_none()
         sessao.execute(
-            sa.update(MediaAsset)
-            .where(MediaAsset.id == media_asset_id)
-            .values(status="transcrito")
+            sa.update(MediaAsset).where(MediaAsset.id == media_asset_id).values(status="transcrito")
         )
         resolver_carta_dlq(sessao, JOB_TRANSCREVER_CALLS, str(media_asset_id))
     return inserido is not None
@@ -290,7 +288,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.exportar_manifesto:
             n = exportar_manifesto(
-                engine, settings.raw_storage_dir, Path(args.exportar_manifesto),
+                engine,
+                settings.raw_storage_dir,
+                Path(args.exportar_manifesto),
                 limite=args.limite,
             )
             print(f"manifesto: {n} áudios pendentes exportados para {args.exportar_manifesto}")

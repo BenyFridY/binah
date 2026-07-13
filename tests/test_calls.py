@@ -363,9 +363,7 @@ def test_download_audio_grava_sha256_duracao_event_date_e_status(
 
 
 @pytest.mark.integration
-def test_download_falha_vira_carta_e_reprocessar_resolve(
-    banco: sa.Engine, tmp_path: Path
-) -> None:
+def test_download_falha_vira_carta_e_reprocessar_resolve(banco: sa.Engine, tmp_path: Path) -> None:
     from ingestion.download_audio import (
         JOB_DOWNLOAD_AUDIO,
         InfoDownload,
@@ -428,9 +426,7 @@ def test_download_ri_recusa_pagina_de_erro_html(tmp_path: Path) -> None:
         classificar_audio(html_real)
     # os três formatos reais vistos na Fase 0: mp3 com ID3 (Iguatemi), wav (clipe), m4a
     assert classificar_audio(b"ID3\x04\x00\x00" + b"\x00" * 64) == "mp3"
-    assert (
-        classificar_audio((FIXTURES / "clipe_call_direcional_2t23.wav").read_bytes()) == "wav"
-    )
+    assert classificar_audio((FIXTURES / "clipe_call_direcional_2t23.wav").read_bytes()) == "wav"
     assert classificar_audio(b"\x00\x00\x00 ftypM4A \x00" + b"\x00" * 64) == "m4a"
 
 
@@ -484,9 +480,7 @@ def test_transcricao_importa_resultado_whisperx_real(banco: sa.Engine) -> None:
     assert linha.diarizado is False
     assert "74 milhões" in linha.texto  # fala real do CFO no clipe
     assert len(linha.segments) == 9
-    assert all(
-        s["inicio"] >= 0 and s["fim"] > s["inicio"] and s["texto"] for s in linha.segments
-    )
+    assert all(s["inicio"] >= 0 and s["fim"] > s["inicio"] and s["texto"] for s in linha.segments)
     assert status == "transcrito"
 
 
@@ -567,9 +561,7 @@ def test_whisperx_real_em_clipe_de_call(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    rodar_worker(
-        entrada, saida, device="cpu", hf_token=None, ffmpeg_dir=Settings().ffmpeg_dir
-    )
+    rodar_worker(entrada, saida, device="cpu", hf_token=None, ffmpeg_dir=Settings().ffmpeg_dir)
 
     with gzip.open(saida / "1.json.gz", "rt", encoding="utf-8") as f:
         dados = json.load(f)

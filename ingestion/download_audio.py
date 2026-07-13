@@ -72,8 +72,10 @@ class ResultadoDownloadAudio:
 
 def classificar_audio(conteudo: bytes) -> FormatoAudio:
     """Magic bytes, nunca content-type (o rad nos ensinou; o RI pode mentir igual)."""
-    if conteudo.startswith(b"ID3") or conteudo.startswith(b"\xff\xfb") or conteudo.startswith(
-        b"\xff\xf3"
+    if (
+        conteudo.startswith(b"ID3")
+        or conteudo.startswith(b"\xff\xfb")
+        or conteudo.startswith(b"\xff\xf3")
     ):
         return "mp3"
     if conteudo[4:8] == b"ftyp":
@@ -105,9 +107,7 @@ def baixar_youtube(url: str, destino_sem_ext: Path) -> InfoDownload:
         info = ydl.extract_info(url, download=True)
     caminho = destino_sem_ext.with_suffix(f".{info['ext']}")
     upload = info.get("upload_date")  # 'AAAAMMDD'
-    event_date = (
-        date(int(upload[:4]), int(upload[4:6]), int(upload[6:8])) if upload else None
-    )
+    event_date = date(int(upload[:4]), int(upload[4:6]), int(upload[6:8])) if upload else None
     duracao = info.get("duration")
     return InfoDownload(
         caminho=caminho,
