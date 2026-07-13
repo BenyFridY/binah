@@ -62,3 +62,7 @@ class Settings(BaseSettings):
     # Áudio de calls (Etapa 7). ffmpeg fora do PATH (instalação winget) — o yt-dlp
     # recebe o diretório quando configurado.
     ffmpeg_dir: Path | None = None
+    # Diarização pyannote (modelos gated no HuggingFace — aceitar os termos de
+    # segmentation-3.0 e speaker-diarization-3.1). Sem token: diarizado=false,
+    # e a passada diarizada posterior convive como versão nova (§7.4).
+    huggingface_token: str | None = None

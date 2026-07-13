@@ -434,6 +434,154 @@ def test_download_ri_recusa_pagina_de_erro_html(tmp_path: Path) -> None:
     assert classificar_audio(b"\x00\x00\x00 ftypM4A \x00" + b"\x00" * 64) == "m4a"
 
 
+def _resultado_whisperx_real() -> dict[str, object]:
+    """Output REAL do WhisperX (CPU, modelo small) no clipe real da call 2T23
+    da Direcional — gravado na Fase 0 (2026-07-12)."""
+    dados: dict[str, object] = json.loads(
+        (FIXTURES / "whisperx_clipe_direcional_2t23.json").read_text(encoding="utf-8")
+    )
+    return dados
+
+
+def _asset_baixado(
+    banco: sa.Engine, url: str = "https://www.youtube.com/watch?v=ra6poXDh0sQ"
+) -> int:
+    asset_id = _catalogar_asset(banco, url)
+    with banco.begin() as conn:
+        conn.execute(
+            sa.text(
+                "UPDATE media_assets SET status='baixado', raw_path=:p, sha256='x' WHERE id=:i"
+            ),
+            {"p": f"calls/2023/{asset_id}.wav", "i": asset_id},
+        )
+    return asset_id
+
+
+@pytest.mark.integration
+def test_transcricao_importa_resultado_whisperx_real(banco: sa.Engine) -> None:
+    from parsing.transcrever_calls import importar_resultado
+
+    asset_id = _asset_baixado(banco)
+    novo = importar_resultado(banco, asset_id, _resultado_whisperx_real(), modelo="small")
+    assert novo
+
+    with banco.connect() as conn:
+        linha = conn.execute(
+            sa.text(
+                "SELECT origem, modelo_transcricao, versao_pipeline, texto, segments,"
+                " diarizado, fonte_degradada FROM transcripts WHERE media_asset_id=:i"
+            ),
+            {"i": asset_id},
+        ).one()
+        status = conn.execute(
+            sa.text("SELECT status FROM media_assets WHERE id=:i"), {"i": asset_id}
+        ).scalar_one()
+    assert linha.origem == "propria"
+    assert linha.modelo_transcricao == "small"
+    assert linha.versao_pipeline == "wx-v1/small"
+    assert linha.fonte_degradada is False
+    # a fixture real não tem speakers (diarização exige token HF — fallback registrado)
+    assert linha.diarizado is False
+    assert "74 milhões" in linha.texto  # fala real do CFO no clipe
+    assert len(linha.segments) == 9
+    assert all(
+        s["inicio"] >= 0 and s["fim"] > s["inicio"] and s["texto"] for s in linha.segments
+    )
+    assert status == "transcrito"
+
+
+@pytest.mark.integration
+def test_transcricao_idempotente_e_nova_versao_convive(banco: sa.Engine) -> None:
+    from parsing.transcrever_calls import importar_resultado
+
+    asset_id = _asset_baixado(banco)
+    resultado = _resultado_whisperx_real()
+    assert importar_resultado(banco, asset_id, resultado, modelo="small")
+    assert not importar_resultado(banco, asset_id, resultado, modelo="small")  # re-import
+    assert importar_resultado(banco, asset_id, resultado, modelo="large-v3")  # régua nova
+
+    with banco.connect() as conn:
+        versoes = [
+            v[0]
+            for v in conn.execute(
+                sa.text(
+                    "SELECT versao_pipeline FROM transcripts WHERE media_asset_id=:i ORDER BY 1"
+                ),
+                {"i": asset_id},
+            )
+        ]
+    assert versoes == ["wx-v1/large-v3", "wx-v1/small"]  # nada é deletado (§7.4)
+
+
+@pytest.mark.integration
+def test_pendentes_de_transcricao_excluem_carta_aberta(banco: sa.Engine) -> None:
+    from parsing.transcrever_calls import (
+        JOB_TRANSCREVER_CALLS,
+        pendentes_transcricao,
+        registrar_falha_transcricao,
+    )
+
+    com_carta = _asset_baixado(banco, "https://www.youtube.com/watch?v=aaaaaaaa111")
+    livre = _asset_baixado(banco, "https://www.youtube.com/watch?v=bbbbbbbb222")
+    registrar_falha_transcricao(banco, com_carta, RuntimeError("OOM no pod"))
+
+    ids = [p.id for p in pendentes_transcricao(banco, "wx-v1/large-v3")]
+    assert livre in ids
+    assert com_carta not in ids  # carta aberta sai da fila até --reprocessar-falhas
+
+    ids_retry = [
+        p.id for p in pendentes_transcricao(banco, "wx-v1/large-v3", reprocessar_falhas=True)
+    ]
+    assert com_carta in ids_retry
+
+    with banco.connect() as conn:
+        carta = conn.execute(
+            sa.text("SELECT referencia FROM dlq WHERE job=:j"), {"j": JOB_TRANSCREVER_CALLS}
+        ).one()
+    assert carta.referencia == str(com_carta)
+
+
+@pytest.mark.skipif(
+    __import__("os").environ.get("TESTES_WHISPERX") != "1",
+    reason="WhisperX é pesado (env isolado + torch + modelos): TESTES_WHISPERX=1",
+)
+def test_whisperx_real_em_clipe_de_call(tmp_path: Path) -> None:
+    """Worker REAL (env isolado, modelo tiny em CPU) no clipe real — prova o
+    contrato manifesto → .json.gz que o --importar consome."""
+    import gzip
+    import shutil
+
+    from core.config import Settings
+    from parsing.transcrever_calls import montar_segments, rodar_worker
+
+    entrada = tmp_path / "entrada"
+    saida = tmp_path / "saida"
+    entrada.mkdir()
+    shutil.copy2(FIXTURES / "clipe_call_direcional_2t23.wav", entrada / "clipe.wav")
+    (entrada / "manifest.json").write_text(
+        json.dumps(
+            {
+                "modelo": "tiny",  # o pinado é large-v3; tiny mantém o teste rápido em CPU
+                "itens": [{"media_asset_id": 1, "arquivo": "clipe.wav", "idioma": "pt"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    rodar_worker(
+        entrada, saida, device="cpu", hf_token=None, ffmpeg_dir=Settings().ffmpeg_dir
+    )
+
+    with gzip.open(saida / "1.json.gz", "rt", encoding="utf-8") as f:
+        dados = json.load(f)
+    assert dados["media_asset_id"] == 1
+    assert dados.get("erro") is None
+    segments = montar_segments(dados["resultado"])
+    assert segments
+    texto = " ".join(s["texto"] for s in segments)
+    assert "lucro" in texto.lower()  # fala real do CFO no clipe
+    assert all(s["fim"] > s["inicio"] for s in segments)
+
+
 @pytest.mark.integration
 def test_transcript_exige_exatamente_uma_origem(banco: sa.Engine) -> None:
     """CHECK exatamente-um-de (media_asset_id, document_id): transcrição órfã ou
