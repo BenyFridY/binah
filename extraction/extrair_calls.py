@@ -272,9 +272,11 @@ def _registrar_falha(engine: sa.Engine, transcript_id: int, excecao: Exception) 
 
 # ------------------------------------------------------------ batch (§6.5)
 
-# O contrato Pydantic vira JSON Schema para o structured output do Batch (o
-# caminho síncrono usa messages.parse, que faz o mesmo por dentro).
-_SCHEMA_RESPOSTA_CALL: dict[str, Any] = RespostaCall.model_json_schema()
+# O wire-schema do Batch é o MESMO que messages.parse envia no síncrono: a API
+# rejeita `minimum`/`maximum` de inteiros (o `Dim` 1-5 os emite no schema cru;
+# fumaça de 2026-07-13 voltou 100% errored) — transform_schema os move para a
+# descrição e a validação dura da faixa segue no Pydantic da coleta + CHECK.
+_SCHEMA_RESPOSTA_CALL: dict[str, Any] = anthropic.transform_schema(RespostaCall)
 
 
 def _batch_sem_coleta(engine: sa.Engine) -> str | None:

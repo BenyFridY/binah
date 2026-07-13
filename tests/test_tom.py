@@ -13,7 +13,7 @@ de 2026-07-13).
 import json
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pydantic
 import pytest
@@ -744,6 +744,33 @@ def test_extracao_real_de_call_no_golden() -> None:
 
 
 # ------------------------------------------------------------ batch (§6.5)
+
+
+def test_batch_calls_schema_transformado_como_no_parse() -> None:
+    """A API de structured outputs REJEITA `minimum`/`maximum` em inteiros —
+    fumaça real de 2026-07-13: as 2 passadas voltaram `errored` ("For 'integer'
+    type, properties maximum, minimum are not supported") porque `Dim` (nota
+    1-5) os emite no `model_json_schema()` cru. O síncrono nunca quebrou:
+    `messages.parse` transforma o schema por dentro. O batch tem de enviar o
+    MESMO wire-schema que o parse — o que o gate do golden validou (§7.1)."""
+    import anthropic
+
+    from extraction.extrair_calls import _solicitacao_batch
+    from extraction.schemas import RespostaCall
+
+    solicitacao = _solicitacao_batch(7, 1, "claude-sonnet-5", "[0:00:00] SPEAKER_00: Olá.")
+    config = cast("dict[str, Any]", solicitacao["params"]["output_config"])
+    schema = config["format"]["schema"]
+
+    def chaves(no: object) -> set[str]:
+        if isinstance(no, dict):
+            return set(no) | {chave for valor in no.values() for chave in chaves(valor)}
+        if isinstance(no, list):
+            return {chave for item in no for chave in chaves(item)}
+        return set()
+
+    assert not {"minimum", "maximum"} & chaves(schema)
+    assert schema == anthropic.transform_schema(RespostaCall)
 
 
 def _resultado_batch_call(custom_id: str, resposta: Any) -> Any:
