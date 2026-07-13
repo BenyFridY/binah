@@ -8,10 +8,32 @@ de call da Direcional). Nada de dado sintético que "parece" YouTube.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 import sqlalchemy as sa
 
 pytestmark = pytest.mark.integration
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _entries(nome: str) -> list[dict[str, object]]:
+    """Entries reais de um flat-playlist gravado na Fase 0."""
+    dados: dict[str, list[dict[str, object]]] = json.loads(
+        (FIXTURES / nome).read_text(encoding="utf-8")
+    )
+    return dados["entries"]
+
+
+def _company_id(banco: sa.Engine, ticker: str = "PETR4") -> int:
+    with banco.connect() as conn:
+        resultado: int = conn.execute(
+            sa.text("SELECT company_id FROM company_aliases WHERE tipo='ticker' AND valor=:t"),
+            {"t": ticker},
+        ).scalar_one()
+        return resultado
 
 
 @pytest.mark.integration
@@ -65,6 +87,216 @@ def test_migracao_cria_media_assets_transcripts_e_transcript_id(banco: sa.Engine
     # dívida declarada da Etapa 6: extração pode apontar para transcript OU documento
     colunas_extraction = {c["name"] for c in inspector.get_columns("extractions")}
     assert "transcript_id" in colunas_extraction
+
+
+@pytest.mark.integration
+def test_carga_curadoria_preenche_colunas_de_ri_idempotente(banco: sa.Engine) -> None:
+    """Só as 3 colunas de curadoria (§12.1) são tocadas; ticker desconhecido é
+    contado, não explode; re-run não muda nada."""
+    from ingestion.carga_curadoria_ri import carregar_curadoria
+
+    curadoria = [
+        {
+            "ticker": "PETR4",
+            "ri_url": "https://www.investidorpetrobras.com.br",
+            "ri_platform": "proprio",
+            "youtube_channel": "https://www.youtube.com/channel/UCzalkV0qhOTKYlBnkcC8Y6Q",
+        },
+        {"ticker": "XXXX9", "ri_url": "https://exemplo.invalido"},
+    ]
+    resultado = carregar_curadoria(banco, curadoria)
+    assert resultado.atualizadas == 1
+    assert resultado.tickers_desconhecidos == 1
+
+    with banco.connect() as conn:
+        linha = conn.execute(
+            sa.text(
+                "SELECT ri_url, ri_platform, youtube_channel FROM companies c "
+                "JOIN company_aliases a ON a.company_id = c.id "
+                "WHERE a.tipo='ticker' AND a.valor='PETR4'"
+            )
+        ).one()
+    assert linha.ri_url == "https://www.investidorpetrobras.com.br"
+    assert linha.ri_platform == "proprio"
+    assert linha.youtube_channel == "https://www.youtube.com/channel/UCzalkV0qhOTKYlBnkcC8Y6Q"
+
+    repeticao = carregar_curadoria(banco, curadoria)
+    assert repeticao.atualizadas == 1  # idempotente: mesmo efeito, nenhum erro
+
+
+def test_selecao_por_duracao_derruba_teasers_reais_da_weg() -> None:
+    """Achado real da Fase 0: os vídeos de 'resultados' do canal oficial da WEG
+    são teasers de 2-4 min — a call completa não está lá. O filtro de duração
+    derruba TODOS; sem ele o pipeline transcreveria resumo institucional."""
+    from ingestion.descobrir_calls import selecionar_calls
+
+    entries = _entries("flat_playlist_weg_videos_recorte.json")
+    assert entries  # o recorte real tem os teasers
+    selecionadas = selecionar_calls(entries, r"(?i)divulgação de resultados")
+    assert selecionadas == []
+
+
+def test_selecao_acha_as_calls_completas_da_direcional() -> None:
+    """A série real 1T21-4T25 está na aba /streams (lives arquivadas) — 27
+    transmissões de 68-93 min; título e duração selecionam todas."""
+    from ingestion.descobrir_calls import DURACAO_MINIMA_CALL_SEGUNDOS, selecionar_calls
+
+    entries = _entries("flat_playlist_direcional_streams.json")
+    selecionadas = selecionar_calls(entries, r"(?i)apresentação de resultados")
+    assert len(selecionadas) >= 20
+    assert all(e["duration"] >= DURACAO_MINIMA_CALL_SEGUNDOS for e in selecionadas)
+
+
+def test_detecta_idioma_pelos_titulos_reais() -> None:
+    """§15.10: PT e EN são vídeos separados; o idioma sai do título. Formatos
+    reais de trimestre: 1T25 / TELECONFERÊNCIA (pt); 1Q26 / Q1 26 / EARNINGS
+    CONFERENCE CALL (en)."""
+    from ingestion.descobrir_calls import detectar_idioma
+
+    for entry in _entries("flat_playlist_itati_recorte.json"):
+        titulo = str(entry["title"])
+        maiusculo = titulo.upper()
+        if "TELECONFER" in maiusculo:
+            assert detectar_idioma(titulo) == "pt", titulo
+        elif "CONFERENCE CALL" in maiusculo or "EARNINGS" in maiusculo:
+            assert detectar_idioma(titulo) == "en", titulo
+    assert detectar_idioma("Apresentação de Resultados ● Direcional 4T25") == "pt"
+    assert detectar_idioma("LOCALIZA - Q1 26 EARNINGS CALL (RENT3)") == "en"
+
+
+@pytest.mark.integration
+def test_descoberta_cataloga_calls_e_e_idempotente(banco: sa.Engine) -> None:
+    from ingestion.descobrir_calls import descobrir_calls
+
+    entries = _entries("flat_playlist_direcional_streams.json")
+    empresa = {
+        "ticker": "PETR4",
+        "fontes_calls": [
+            {
+                "fonte": "youtube",
+                "canal_url": "https://www.youtube.com/channel/UCFseRrWUeqBzpog1sEA8IYg",
+                "abas": ["streams"],
+                "filtro_titulo": r"(?i)apresentação de resultados",
+            }
+        ],
+    }
+    resultado = descobrir_calls(banco, [empresa], listar_aba=lambda url, aba: entries)
+    assert resultado.catalogados >= 20
+    assert resultado.falhas == 0
+
+    with banco.connect() as conn:
+        linhas = conn.execute(
+            sa.text(
+                "SELECT company_id, tipo, fonte, idioma, duracao_seg, status, titulo "
+                "FROM media_assets"
+            )
+        ).fetchall()
+    assert len(linhas) == resultado.catalogados
+    assert {li.tipo for li in linhas} == {"call_video"}
+    assert {li.fonte for li in linhas} == {"youtube"}
+    assert {li.idioma for li in linhas} == {"pt"}
+    assert {li.status for li in linhas} == {"descoberto"}
+    assert {li.company_id for li in linhas} == {_company_id(banco)}
+    assert all(li.duracao_seg and li.duracao_seg >= 1200 for li in linhas)
+
+    repeticao = descobrir_calls(banco, [empresa], listar_aba=lambda url, aba: entries)
+    assert repeticao.catalogados == 0
+    assert repeticao.ja_existiam == resultado.catalogados
+
+
+@pytest.mark.integration
+def test_descoberta_ri_cataloga_audios_curados(banco: sa.Engine) -> None:
+    """URLs diretas de áudio do RI (caso real: Iguatemi/Prisma serve m4a/mp3
+    por trimestre) entram como call_audio sem tocar o YouTube."""
+    from ingestion.descobrir_calls import descobrir_calls
+
+    def listar_aba_proibido(url: str, aba: str) -> list[dict[str, object]]:
+        raise AssertionError("fonte ri não deve tocar o YouTube")
+
+    empresa = {
+        "ticker": "PETR4",
+        "fontes_calls": [
+            {
+                "fonte": "ri",
+                "audios": [
+                    {
+                        "titulo": "Áudio da Teleconferência 3T23 — Iguatemi",
+                        "idioma": "pt",
+                        "url": (
+                            "https://ri.iguatemi.com.br/Download.aspx"
+                            "?Arquivo=rCHS9kSH4huSTiShIeKUDA=="
+                        ),
+                    },
+                    {
+                        "titulo": "Áudio da Teleconferência 1T26 — Iguatemi",
+                        "idioma": "pt",
+                        "url": (
+                            "https://ri.iguatemi.com.br/Download.aspx"
+                            "?Arquivo=zVhvIj1Z7GQXx55zgkxzQQ=="
+                        ),
+                    },
+                ],
+            }
+        ],
+    }
+    resultado = descobrir_calls(banco, [empresa], listar_aba=listar_aba_proibido)
+    assert resultado.catalogados == 2
+    with banco.connect() as conn:
+        linhas = conn.execute(
+            sa.text("SELECT tipo, fonte, idioma, duracao_seg FROM media_assets")
+        ).fetchall()
+    assert {li.tipo for li in linhas} == {"call_audio"}
+    assert {li.fonte for li in linhas} == {"ri"}
+    assert {li.idioma for li in linhas} == {"pt"}
+    assert {li.duracao_seg for li in linhas} == {None}  # medida no download
+
+
+@pytest.mark.integration
+def test_falha_de_canal_vira_carta_e_nao_derruba_a_descoberta(banco: sa.Engine) -> None:
+    from ingestion.descobrir_calls import JOB_DESCOBRIR_CALLS, descobrir_calls
+
+    entries = _entries("flat_playlist_direcional_streams.json")
+
+    def listar_aba(url: str, aba: str) -> list[dict[str, object]]:
+        if "quebrado" in url:
+            raise RuntimeError("canal fora do ar")
+        return entries
+
+    empresas = [
+        {
+            "ticker": "PETR4",
+            "fontes_calls": [
+                {
+                    "fonte": "youtube",
+                    "canal_url": "https://www.youtube.com/channel/quebrado",
+                    "abas": ["streams"],
+                    "filtro_titulo": r"(?i).",
+                }
+            ],
+        },
+        {
+            "ticker": "BBDC3",
+            "fontes_calls": [
+                {
+                    "fonte": "youtube",
+                    "canal_url": "https://www.youtube.com/channel/UCFseRrWUeqBzpog1sEA8IYg",
+                    "abas": ["streams"],
+                    "filtro_titulo": r"(?i)apresentação de resultados",
+                }
+            ],
+        },
+    ]
+    resultado = descobrir_calls(banco, empresas, listar_aba=listar_aba)
+    assert resultado.falhas == 1
+    assert resultado.catalogados >= 20  # a segunda empresa seguiu
+
+    with banco.connect() as conn:
+        carta = conn.execute(
+            sa.text("SELECT referencia, resolvido_em FROM dlq WHERE job = :j"),
+            {"j": JOB_DESCOBRIR_CALLS},
+        ).one()
+    assert "PETR4" in carta.referencia
+    assert carta.resolvido_em is None
 
 
 @pytest.mark.integration
