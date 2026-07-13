@@ -30,6 +30,10 @@ from pathlib import Path
 from typing import Any
 
 MODELO_PADRAO = "large-v3"  # pinado (§7.4) — o mesmo do parsing/transcrever_calls.py
+# Pinado explícito (§7.4), nunca o default silencioso do whisperx: o pyannote 4
+# aposentou o 3.1 e o redireciona p/ community-1 — a régua (+pyannote-community-1)
+# nomeia o modelo realmente usado.
+MODELO_DIARIZACAO = "pyannote/speaker-diarization-community-1"
 
 
 def transcrever(
@@ -50,8 +54,14 @@ def transcrever(
         resultado["segments"], alinhador, metadados, audio, device, return_char_alignments=False
     )
     if hf_token:
-        diarizador = whisperx.diarize.DiarizationPipeline(use_auth_token=hf_token, device=device)
-        resultado = whisperx.assign_word_speakers(diarizador(audio), resultado)
+        # whisperx 3.8.6: o submódulo não é importado no __init__ e o argumento
+        # chama-se `token` (a API antiga `use_auth_token` morreu — visto em 2026-07-13)
+        from whisperx import diarize
+
+        diarizador = diarize.DiarizationPipeline(
+            model_name=MODELO_DIARIZACAO, token=hf_token, device=device
+        )
+        resultado = diarize.assign_word_speakers(diarizador(audio), resultado)
     return resultado
 
 

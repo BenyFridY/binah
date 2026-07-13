@@ -45,7 +45,10 @@ JOB_TRANSCREVER_CALLS = "transcrever_calls"
 
 PREFIXO_VERSAO = "wx-v1"
 MODELO_PINADO = "large-v3"  # §7.4: upgrade é deliberado, nunca automático
-SUFIXO_DIARIZACAO = "+pyannote-3.1"
+# O pyannote 4 (dependência do whisperx pinado) aposentou o pipeline 3.1 e o
+# redireciona para o sucessor community-1 (visto em 2026-07-13, erro real 403).
+# A régua foi renomeada ANTES da primeira linha diarizada existir no banco.
+SUFIXO_DIARIZACAO = "+pyannote-community-1"
 WHISPERX_PINADO = "whisperx==3.8.6"  # env isolado do worker — pinado como o modelo
 
 _RAIZ = Path(__file__).resolve().parent.parent
