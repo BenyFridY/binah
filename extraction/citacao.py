@@ -100,6 +100,21 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
     for offset, char in enumerate(texto):
         if dentro_de_tag[offset] or char in _MARCACAO_MARKDOWN or char.isspace():
             continue
+        if char in ",;:!?…" or (
+            char == "."
+            and not (
+                0 < offset < len(texto) - 1
+                and texto[offset - 1].isdigit()
+                and texto[offset + 1].isdigit()
+            )
+        ):
+            # Pontuação some do espaço de COMPARAÇÃO — caso real do piloto da
+            # Etapa 8 (2026-07-13): o Whisper transcreve "Então, eu acho que"
+            # e o modelo cita "então eu acho que" — a pontuação de ASR é
+            # decoração da transcrição, não conteúdo. Ponto ENTRE DÍGITOS fica
+            # ('42.8', '1.500'): aí é conteúdo numérico. O span devolvido é
+            # sempre o original, pontuação incluída.
+            continue
         if "" <= char <= "":
             # Área privada do Unicode: glifo de fonte (bullet Wingdings do
             # docling, caso real 1467295) — nunca é conteúdo textual.
@@ -125,7 +140,15 @@ def _normalizar_com_mapa(texto: str) -> tuple[str, list[int]]:
                 # ('Data-Limite' vs 'Data Limite', 1418285). Dígitos ficam:
                 # '45,0-47,0', '20-B' e sinais negativos são conteúdo.
                 continue
-        chars.append(_GLIFOS_EQUIVALENTES.get(char, char))
+        equivalente = _GLIFOS_EQUIVALENTES.get(char, char)
+        # Caixa alta some do espaço de COMPARAÇÃO — caso real do piloto da
+        # Etapa 8 (2026-07-13): a fala é "E eu diria que ao longo de 26..."
+        # e o modelo cita "e eu diria..." (rebaixa a maiúscula da fronteira
+        # de frase ao citar do meio). Só quando lower() preserva o tamanho
+        # (İ→i̇ dobraria e quebraria o mapa de offsets); a prova devolvida é
+        # sempre o span original, com a caixa do documento.
+        minusculo = equivalente.lower()
+        chars.append(minusculo if len(minusculo) == 1 else equivalente)
         mapa.append(offset)
     return "".join(chars), mapa
 

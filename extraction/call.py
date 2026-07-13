@@ -15,11 +15,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+import anthropic
 import pydantic
 
 from extraction.citacao import TrechoNaoEncontrado, localizar_span
 from extraction.fato_relevante import TENTATIVAS, ExtracaoInvalida
 from extraction.schemas import (
+    AvaliacaoDimensao,
+    AvaliacaoDimensaoLocalizada,
     ExtracaoCall,
     GuidanceCallLocalizado,
     ParQALocalizado,
@@ -32,6 +35,183 @@ from extraction.schemas import (
 SCHEMA_TYPE_CALL = "call"
 SCHEMA_VERSAO_CALL = 1
 VERSAO_PROMPT_CALL = "call-v1"
+# Resposta de call é grande (participantes + Q&A inteiro + tom + trechos) e o
+# thinking adaptativo consome do MESMO orçamento — 16384 estourou no piloto
+# real (Direcional 4T25, 84min, "max_tokens" em 2026-07-13). O teto alto não
+# custa nada quando não é usado; estourar custa a chamada inteira.
+MAX_TOKENS_RESPOSTA_CALL = 32768
+
+# Prompt call-v1 = rubrica v1.1, VALIDADA pelo Beny em 2026-07-13 após
+# pesquisa de literatura (Loughran-McDonald 2011; Gow/Larcker/Zakolyukina JAR
+# 2021; Larcker/Zakolyukina JAR 2012; EvasionBench 2026; Autorubric 2026).
+# Âncoras 100% reais das nossas 54 calls, em TODOS os níveis (anti-tendência-
+# central), avaliação POR DIMENSÃO com evidência própria (anti-halo). Mudar
+# QUALQUER trecho daqui é mudar a régua: incrementar VERSAO_PROMPT_CALL e
+# re-pontuar o histórico (§7.4).
+PROMPT_CALL_V1 = """\
+Você é um analista buy-side sênior que cobre empresas listadas da B3. Você \
+receberá a transcrição diarizada de uma teleconferência de resultados, uma \
+fala por linha, no formato `[h:mm:ss] SPEAKER_XX: fala`. Extraia os campos \
+pedidos, em português.
+
+REGRA DE CITAÇÃO (vale para TODO campo `trecho`): copie a FALA literal, \
+caractere por caractere — nunca inclua o prefixo `[tempo] SPEAKER_XX:`, não \
+traduza, não parafraseie, não corrija erros de transcrição nem hesitações \
+(elas são sinal, não ruído). O trecho é UMA passagem CONTÍGUA de 1 a 3 \
+frases seguidas da mesma fala — NUNCA emende partes distantes com \
+reticências (...), colchetes ou cortes: se duas partes importam, escolha a \
+mais forte. Não omita nem "arrume" palavra alguma dentro da passagem — \
+conectivos ("mas", "também", "então") e repetições fazem parte da cópia.
+
+participantes: os porta-vozes DA EMPRESA (CEO, CFO, VPs, RI...), mapeados da \
+abertura ("estão presentes o senhor X, diretor-presidente...") e das trocas \
+de palavra ("passo a palavra ao Y", "obrigado, Z"). Operador de call e \
+analistas de bancos NÃO entram. speaker_label = o rótulo SPEAKER_XX da voz \
+correspondente quando você conseguir amarrar; senão null.
+
+guidances: projeções e metas declaradas pela empresa (formais ou informais): \
+metrica, valor COMO DITO ("550 milhões", "crescer dois dígitos"), prazo se \
+houver, trecho.
+
+qa: um item por par pergunta-resposta da sessão de Q&A. pergunta = resumo em \
+uma frase; tema = 1-3 palavras (ex.: "margem", "geração de caixa", \
+"alavancagem"); trecho = a passagem literal da RESPOSTA que melhor revela o \
+tipo. Julgue resposta_tipo contra o NÚCLEO da pergunta: núcleo quantitativo \
+("quanto?") pede número; núcleo causal ("por quê?") pede mecanismo. ATENÇÃO: \
+hedging NÃO rebaixa o tipo — "esperamos ficar em torno de X" é resposta \
+DIRETA, apesar da cautela (confundir cautela com evasão é o erro mais comum).
+- direta: aborda o núcleo com conteúdo próprio (dado, mecanismo ou posição \
+clara). Ex. real: perguntado sobre impacto caixa da compra de terrenos → "a \
+exposição de caixa na compra de terrenos tem sido mínima [...] foram mais ou \
+menos 90 milhões de reais".
+- parcial: responde parte do núcleo; recusa ou contorna o resto (recusa \
+explícita conta como parcial quando vem com conteúdo real no que sobra; \
+núcleo quantitativo respondido só com direção qualitativa também é parcial). \
+Ex. real: perguntado sobre alavancagem+capex+dividendo → "A gente não dá \
+guidance mais de alavancagem nem de dividendo. O CapEx a gente deu guidance, \
+então o CapEx para esse ano é 550 milhões".
+- evasiva: o núcleo não é abordado. As três formas clássicas: RECUSA ("não \
+abrimos esse número"), INCAPACIDADE ("não tenho esse dado aqui agora") e \
+ADIAMENTO ("levamos offline", "divulgaremos em momento oportuno") — qualquer \
+uma sem conteúdo substituto, ou generalidade circular que não usa nada da \
+pergunta. Ex. real: perguntado o que farão com o potencial construtivo \
+comprado → "estudos e briefing daquilo que faria sentido [...] em momento \
+oportuno, a gente vai divulgar".
+
+tom_por_speaker: UM item por porta-voz da empresa que fala substancialmente \
+(operador e analistas nunca). Avalie a call INTEIRA do speaker (frase \
+isolada não define nível), pelas palavras ditas. As escalas são MEDIDAS \
+descritivas, não notas morais. Para CADA dimensão: nota + justificativa \
+(1-2 frases) + trecho que sustenta AQUELA dimensão. Avalie cada dimensão de \
+forma INDEPENDENTE — a nota de uma não pode contaminar a outra (um speaker \
+muito confiante pode ser pouco específico; um muito hedgeado pode responder \
+tudo). Prefira trechos DIFERENTES para dimensões diferentes. Use 1 e 5 sem \
+medo quando as âncoras baterem: a escala não é curva de sino.
+
+confianca — compromisso do speaker com as próprias afirmações. Marcadores \
+de nível alto: "vamos", "com certeza", "sem dúvida", "temos convicção", \
+"está contratado". Indicadores de nível baixo: apelo a conhecimento geral \
+("como todos sabem"), culpa só em fatores externos, emoção positiva \
+exagerada sem número que a sustente, sumiço da primeira pessoa.
+1 = defensivo/acuado: evita qualquer compromisso, respostas curtas e \
+protetivas, atribui resultados só a fatores externos.
+2 = cauteloso-defensivo: reconhece dificuldade repetidamente e se apoia em \
+qualidades genéricas, sem plano concreto. Âncora real: "o cenário tem sido \
+bastante desafiador [...] o ano de 2025 é bastante desafiador [...] mas eu \
+acho que a nossa multicanalidade, a nossa expertise..."
+3 = equilibrado: reconhece a dificuldade E aponta caminho concreto. Âncora: \
+"é um momento delicado, difícil de se incrementar VSO, mas a gente vê \
+especialmente no segmento do Casa Verde Amarela oportunidades bastante \
+interessantes".
+4 = confiante: afirmação positiva justificada por mecanismo, sem superlativo \
+nem juramento. Âncora: "Mais uma vez a gente teve um trimestre sólido, o \
+resultado de uma execução bastante consistente da nossa estratégia de \
+crescimento com eficiência."
+5 = assertivo-comprometido: convicção explícita, nega dúvida, assume \
+compromisso público. Âncora: "não tem a menor dúvida [...] superar 25 não \
+tem absolutamente nenhum pushback aqui do nosso lado".
+
+hedging — densidade de qualificadores. Marcadores: "esperamos", \
+"acreditamos", "pode ser", "talvez", "eventualmente", "aproximadamente", \
+"a depender", "se as condições permitirem", "a gente imagina", \
+"possivelmente", "tende a", "deve" (no sentido de provável). A densidade \
+DESSES marcadores na fala é o núcleo da dimensão.
+1 = categórico, sem qualificadores. Âncora: "A gente repassa quase 80, 85% \
+do que a gente vende na planta. Então o fluxo de caixa é dado. Depois que \
+você vendeu e repassou, basta construir."
+2 = qualificador pontual em tema específico; resto categórico. Âncora: "a \
+gente tem operado com margens bastante saudáveis [...] não tem nenhum \
+impacto, nenhuma perspectiva de continuidade de ajuste na REF para baixo, \
+pelo contrário, deve ficar nesse patamar".
+3 = condicionais técnicos com mecanismo explicado (o "se" tem causa \
+nomeada). Âncora: "existe um possível menor incremento de preço [...] mas \
+por outro lado é provável que [...] deveria vir desde que haja um \
+correspondente aumento de VSO".
+4 = qualificadores frequentes; compromissos sistematicamente amortecidos. \
+Âncora: "o CapEx do ano que vem a gente ainda vai ver, mas depende das \
+obras [...] a gente deve ter um CAPEX ou um pouco menor [...] considerando \
+uma possível queda maior da taxa de juros [...] nós estamos reavaliando a \
+possibilidade de payout".
+5 = quase toda frase condicionada; nada é prometido. Âncora: "está um pouco \
+cedo para a gente comentar [...] muita coisa que pode mudar [...] vai \
+depender muito da dinâmica [...] a gente vai precisar acompanhar".
+
+evasao — o speaker responde o que os analistas perguntam? (padrão no Q&A \
+inteiro; lembre: hedging não é evasão).
+1 = responde diretamente, com dado quando pedido. Âncora: perguntado \
+impacto caixa dos terrenos → "a exposição de caixa na compra de terrenos \
+[...] tem sido mínima [...] foram mais ou menos 90 milhões de reais".
+2 = responde o essencial; contorna só detalhe menor. Âncora: "Eu prefiro \
+não abrir muito regiões que a gente tem priorizado aqui nesse momento, mas \
+o que eu posso dizer é o seguinte, onde a VSO subir mais, nós vamos lançar \
+mais."
+3 = recusa explícita de parte das perguntas, compensada com conteúdo real \
+no resto. Âncora: "A gente não dá guidance mais de alavancagem nem de \
+dividendo. O CapEx a gente deu guidance, então o CapEx para esse ano é 550 \
+milhões."
+4 = responde "ao redor": discurso que tangencia sem abordar o específico. \
+Âncora: perguntado expectativa de geração de caixa → "vai depender muito do \
+cenário do mercado [...] precipitado dizer qualquer questão a respeito de \
+perspectivas [...] a gente pretende continuar trabalhando com as mesmas \
+práticas [...] de forma macro, sem entrar em números".
+5 = desvia sistematicamente: recusa, incapacidade ou adiamento sem \
+substituto. Âncora: perguntado o que farão com o potencial construtivo → \
+"estudos e briefing daquilo que faria sentido [...] em momento oportuno, a \
+gente vai divulgar". Caso extremo (adiamento): "André, se você quiser falar \
+com a gente offline, a gente responde suas perguntas aqui no offline."
+
+especificidade — números vs adjetivos (management confiante dá números; \
+management em apuro dá adjetivos):
+1 = só adjetivos e generalidades; pedido de número respondido sem número. \
+Âncora: "são várias moving parts, até é difícil comentar o principal \
+impacto, acho que é um pouco de tudo que você comentou".
+2 = direção qualitativa clara, sem quantificar. Âncora: "A gente quer \
+manter o nosso pace de olhar oportunidades, a gente sempre está olhando \
+oportunidades com cautela, mas mantendo a nossa capacidade e diligência de \
+manter o nosso endividamento sob controle."
+3 = itens concretos nomeados e direção clara, números esparsos. Âncora: "a \
+parte de compensadores síncronos vem melhorando bastante, entrada de \
+pedidos bastante saudável [...] já construindo uma boa carteira".
+4 = números nos pontos principais, sem amarrar as pontas numa conta. \
+Âncora: "a nossa dívida líquida fechou o trimestre em 533 milhões de reais \
+[...] mais de 2 bi de caixa, na verdade quase 2.200, crescendo 35% [...] \
+uma dívida muito longa, 64 meses de prazo médio".
+5 = números verificáveis encadeados numa conta que o analista consegue \
+refazer. Âncora: "considerando o percentual de avanço médio das nossas \
+obras um pouco acima de 40% [...] um aumento de mais ou menos 1% na VSO \
+trimestral significa praticamente 100 milhões de geração de caixa a mais \
+no ano".
+
+mencoes_alavancagem: trechos literais onde a EMPRESA fala de dívida, \
+alavancagem, refinanciamento ou covenants (lista vazia se não houver).
+
+red_flags_candidatas: só com evidência clara no texto (lista vazia é a \
+norma); tipo restrito ao enum; justificativa objetiva + trecho.
+
+Call em inglês: aplique a MESMA rubrica (as âncoras são em português — \
+avalie o comportamento equivalente em inglês); resumos, temas e \
+justificativas em português; trechos SEMPRE no idioma original da fala.\
+"""
 
 # Call de resultados tem operador + ≥2 executivos + analistas: nas 50 calls
 # limpas do corpus a diarização acha 8-16 vozes. Menos de 6 é faixa de
@@ -66,6 +246,51 @@ def tom_fonte_degradada(segments: list[dict[str, Any]]) -> bool:
     return len(vozes) < MINIMO_VOZES_CALL
 
 
+_ULTIMA_PALAVRA = re.compile(r"(\S+?)[.…]*\s*$")
+_PRIMEIRA_PALAVRA = re.compile(r"^(\S+)(\s*)")
+_RETICENCIAS_FINAIS = re.compile(r"(?:\.{2,}|…)\s*$")
+
+
+def _texto_busca_segments(segments: list[dict[str, Any]]) -> tuple[str, list[int]]:
+    """Espaço de busca tolerante aos artefatos de FRONTEIRA de segment do ASR.
+
+    Dois modos reais do piloto de 2026-07-13 (Direcional 4T25): (a) gagueira —
+    o falante repete a palavra da fronteira ("...do ponto de vista de" | "de
+    capacidade...") e o alinhamento preserva as duas; (b) pausa — o Whisper
+    encerra o segment com reticências decorativas ("proveniente dessa..." |
+    "parceria..."). O modelo cita a fala como se ouve, sem os artefatos; aqui
+    eles não entram no espaço de busca. O mapa devolve o offset ORIGINAL de
+    cada char, então a prova gravada é o texto verbatim do transcript —
+    gagueira e reticências incluídas.
+    """
+    busca: list[str] = []
+    mapa: list[int] = []
+    offset_original = 0
+    anterior: str | None = None
+    for segmento in segments:
+        parte = segmento["texto"]
+        if not parte:
+            continue
+        pular = 0
+        if anterior is not None:
+            ultima = _ULTIMA_PALAVRA.search(anterior)
+            primeira = _PRIMEIRA_PALAVRA.match(parte)
+            if ultima and primeira and ultima.group(1).casefold() == primeira.group(1).casefold():
+                pular = primeira.end()  # a palavra repetida + espaço que a segue
+        reticencias = _RETICENCIAS_FINAIS.search(parte)
+        fim_util = reticencias.start() if reticencias else len(parte)
+        for indice, char in enumerate(parte + "\n"):
+            if indice >= pular and (indice < fim_util or indice >= len(parte)):
+                busca.append(char)
+                mapa.append(offset_original + indice)
+        offset_original += len(parte) + 1
+        anterior = parte
+    if busca and busca[-1] == "\n":  # o join original não tem "\n" final
+        busca.pop()
+        mapa.pop()
+    return "".join(busca), mapa
+
+
 def localizar_trecho_call(texto: str, segments: list[dict[str, Any]], citacao: str) -> TrechoCall:
     """Citação literal → span no texto do transcript → timestamp do segment.
 
@@ -73,8 +298,16 @@ def localizar_trecho_call(texto: str, segments: list[dict[str, Any]], citacao: s
     parsing.transcrever_calls.importar_resultado); o timestamp vem do segment
     onde o span COMEÇA, por offsets acumulados. Citação que atravessa a
     fronteira de segments ancora no primeiro — é onde a fala começa no áudio.
+    Fallback: citação sem os artefatos de fronteira do ASR (gagueira
+    duplicada, reticências de pausa) casa no espaço de busca colapsado
+    (_texto_busca_segments).
     """
-    inicio, fim = localizar_span(texto, citacao)
+    try:
+        inicio, fim = localizar_span(texto, citacao)
+    except TrechoNaoEncontrado:
+        texto_busca, mapa = _texto_busca_segments(segments)
+        inicio_busca, fim_busca = localizar_span(texto_busca, citacao)
+        inicio, fim = mapa[inicio_busca], mapa[fim_busca - 1] + 1
     acumulado = 0
     for segmento in segments:
         parte = segmento["texto"]
@@ -86,6 +319,16 @@ def localizar_trecho_call(texto: str, segments: list[dict[str, Any]], citacao: s
             )
         acumulado += len(parte) + 1  # +1 do "\n" separador
     raise AssertionError("span localizado fora dos segments — texto e segments divergem")
+
+
+def _localizar_dimensao(
+    avaliacao: AvaliacaoDimensao, achar: Callable[[str], TrechoCall]
+) -> AvaliacaoDimensaoLocalizada:
+    return AvaliacaoDimensaoLocalizada(
+        nota=avaliacao.nota,
+        justificativa=avaliacao.justificativa,
+        trecho=achar(avaliacao.trecho),
+    )
 
 
 def montar_extracao_call(
@@ -120,12 +363,10 @@ def montar_extracao_call(
         tom_por_speaker=[
             TomSpeakerLocalizado(
                 speaker_label=t.speaker_label,
-                dim_confianca=t.dim_confianca,
-                dim_hedging=t.dim_hedging,
-                dim_evasao=t.dim_evasao,
-                dim_especificidade=t.dim_especificidade,
-                justificativa=t.justificativa,
-                trecho=achar(t.trecho),
+                confianca=_localizar_dimensao(t.confianca, achar),
+                hedging=_localizar_dimensao(t.hedging, achar),
+                evasao=_localizar_dimensao(t.evasao, achar),
+                especificidade=_localizar_dimensao(t.especificidade, achar),
             )
             for t in resposta.tom_por_speaker
         ],
@@ -158,10 +399,10 @@ def divergem_call(a: RespostaCall, b: RespostaCall) -> DivergenciaTom:
     for speaker in dims_a.keys() & dims_b.keys():
         tom_a, tom_b = dims_a[speaker], dims_b[speaker]
         deltas = (
-            abs(tom_a.dim_confianca - tom_b.dim_confianca),
-            abs(tom_a.dim_hedging - tom_b.dim_hedging),
-            abs(tom_a.dim_evasao - tom_b.dim_evasao),
-            abs(tom_a.dim_especificidade - tom_b.dim_especificidade),
+            abs(tom_a.confianca.nota - tom_b.confianca.nota),
+            abs(tom_a.hedging.nota - tom_b.hedging.nota),
+            abs(tom_a.evasao.nota - tom_b.evasao.nota),
+            abs(tom_a.especificidade.nota - tom_b.especificidade.nota),
         )
         if max(deltas) >= DELTA_DIM_INCERTO:
             incertos.add(speaker)
@@ -227,18 +468,26 @@ class ResultadoExtracaoCall:
 
 
 def extrair_call(
-    chamar: Callable[[], RespostaCallComUso],
+    chamar: Callable[[str | None], RespostaCallComUso],
     texto: str,
     segments: list[dict[str, Any]],
 ) -> ResultadoExtracaoCall:
-    """Uma passada com retry 1x (§14); os testes injetam `chamar`, o job usa a API."""
+    """Uma passada com retry 1x (§14) — retry COM FEEDBACK, não cego.
+
+    Piloto real de 2026-07-13: uma resposta de call tem ~25 citações; sem
+    saber qual foi rejeitada, a 2ª tentativa repete o erro (e custa ~US$ 0,50
+    cada). `chamar(correcao)` recebe o motivo da falha anterior (None na 1ª).
+    Os testes injetam `chamar`; o job usa a API real.
+    """
     entrada = saida = 0
     ultima_falha: Exception | None = None
+    correcao: str | None = None
     for _ in range(TENTATIVAS):
         try:
-            resposta = chamar()
+            resposta = chamar(correcao)
         except pydantic.ValidationError as excecao:
             ultima_falha = excecao
+            correcao = f"a resposta anterior violou o schema: {excecao}"
             continue
         entrada += resposta.tokens_entrada
         saida += resposta.tokens_saida
@@ -246,11 +495,56 @@ def extrair_call(
             extracao = montar_extracao_call(resposta.resposta, texto, segments)
         except TrechoNaoEncontrado as excecao:
             ultima_falha = excecao
+            correcao = str(excecao)
             continue
         return ResultadoExtracaoCall(resposta.resposta, extracao, entrada, saida)
     raise ExtracaoInvalida(
         str(ultima_falha), tokens_entrada=entrada, tokens_saida=saida
     ) from ultima_falha
+
+
+def chamador_api_call(
+    cliente: anthropic.Anthropic, modelo: str, transcript_formatado: str
+) -> Callable[[str | None], RespostaCallComUso]:
+    """Fábrica da chamada real: structured outputs validam `RespostaCall` na borda.
+
+    `correcao` (retry com feedback) entra como segunda mensagem de usuário —
+    o modelo corrige a citação rejeitada em vez de repetir o erro às cegas.
+    """
+
+    def chamar(correcao: str | None = None) -> RespostaCallComUso:
+        mensagens: list[Any] = [{"role": "user", "content": transcript_formatado}]
+        if correcao:
+            mensagens.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "ATENÇÃO — sua resposta anterior foi rejeitada pela validação: "
+                        f"{correcao}\nRefaça a extração completa. Todo `trecho` deve ser "
+                        "cópia caractere a caractere de UMA passagem contígua da "
+                        "transcrição acima, sem omitir nem acrescentar palavras."
+                    ),
+                }
+            )
+        resposta = cliente.messages.parse(
+            model=modelo,
+            max_tokens=MAX_TOKENS_RESPOSTA_CALL,
+            system=PROMPT_CALL_V1,
+            messages=mensagens,
+            output_format=RespostaCall,
+            # teto de 32k excede a guarda de 10min do SDK p/ não-streaming;
+            # o timeout explícito assume o risco (e derruba chamada travada)
+            timeout=1200.0,
+        )
+        if resposta.parsed_output is None:
+            raise ExtracaoInvalida(f"resposta sem payload estruturado ({resposta.stop_reason})")
+        return RespostaCallComUso(
+            resposta=resposta.parsed_output,
+            tokens_entrada=resposta.usage.input_tokens,
+            tokens_saida=resposta.usage.output_tokens,
+        )
+
+    return chamar
 
 
 @dataclass(frozen=True)
@@ -284,10 +578,10 @@ def derivar_tone_scores(
             ToneScoreDerivado(
                 speaker=nomes.get(tom.speaker_label) or tom.speaker_label,
                 speaker_label=tom.speaker_label,
-                dim_confianca=tom.dim_confianca,
-                dim_hedging=tom.dim_hedging,
-                dim_evasao=tom.dim_evasao,
-                dim_especificidade=tom.dim_especificidade,
+                dim_confianca=tom.confianca.nota,
+                dim_hedging=tom.hedging.nota,
+                dim_evasao=tom.evasao.nota,
+                dim_especificidade=tom.especificidade.nota,
                 incerto=tom.speaker_label in divergencia.speakers_incertos
                 or divergencia.qa_divergente,
             )

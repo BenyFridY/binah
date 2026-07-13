@@ -1,0 +1,196 @@
+{
+ "participantes": [
+  {
+   "nome": "Ricardo",
+   "cargo": "Diretor-presidente (CEO)",
+   "speaker_label": "SPEAKER_06"
+  },
+  {
+   "nome": "Paulo Souza",
+   "cargo": "Diretor Financeiro (CFO)",
+   "speaker_label": "SPEAKER_10"
+  },
+  {
+   "nome": "André",
+   "cargo": "Relações com Investidores (moderador)",
+   "speaker_label": "SPEAKER_13"
+  }
+ ],
+ "guidances": [],
+ "qa": [
+  {
+   "pergunta": "Qual a estratégia para aceleração da VSO diante das mudanças no MCMV (faixas 3 e 4)?",
+   "tema": "VSO/vendas",
+   "resposta_tipo": "direta",
+   "trecho": "Fazendo uma conta bem simples, bem rápida, considerando o percentual de avanço médio das nossas obras um pouco acima de 40%, próximo a 50%, e considerando que a gente tem aproximadamente 5,5 bilhões, um pouquinho mais, de produtos disponíveis para comercialização, um aumento de mais ou menos 1% na VSO trimestral significa praticamente 100 milhões de geração de caixa a mais no ano."
+  },
+  {
+   "pergunta": "Qual o outlook para geração de caixa em 2026?",
+   "tema": "geração de caixa",
+   "resposta_tipo": "direta",
+   "trecho": "A gente repassa quase 80, 85% do que a gente vende na planta. Então o fluxo de caixa é dado. Depois que você vendeu e repassou, basta construir."
+  },
+  {
+   "pergunta": "Existe um patamar interno de VSO que a empresa consideraria ideal?",
+   "tema": "VSO",
+   "resposta_tipo": "direta",
+   "trecho": "Mas nesse momento, superar 25 não tem absolutamente nenhum pushback aqui do nosso lado, porque em geral a gente opera com VCOs mais baixas quando há uma certa preocupação em relação a um potencial aumento de custo, porque o hedge que a gente tem contra o aumento de custo é o estoque não vendido, o reajuste de preço desse estoque."
+  },
+  {
+   "pergunta": "Qual a margem dos novos terrenos adquiridos e o land bank suporta crescimento adicional?",
+   "tema": "margem/land bank",
+   "resposta_tipo": "direta",
+   "trecho": "Lançamentos do quarto tri, apesar da nossa margem bruta reportada ter vindo 42,8%, vieram com margem em torno de 40%. Lembrando aqui que quando a gente lança, a margem é menor do que aquela que efetivamente se materializa ao longo do tempo, porque a gente vai incrementando esse preço à medida que a gente compara com a realidade de mercado no nosso entorno."
+  },
+  {
+   "pergunta": "Há impacto de caixa relevante da grande safra de compra de terrenos no trimestre?",
+   "tema": "caixa/terrenos",
+   "resposta_tipo": "direta",
+   "trecho": "Agora, a exposição de caixa se dá principalmente no processo de aprovação, de execução dos projetos, aprovação dos projetos e do licenciamento ambiental. Então, se pegar ao longo do ano passado, foram mais ou menos 90 milhões de reais que a gente teve de desembolso em projetos e licenciamento ambiental, o que, de certa forma, tem um impacto que, como proporção do volume de vendas é relativamente pequeno, mas que, sem dúvida nenhuma, exige algum desembolso de caixa, não para aquisição do terreno, mas para aprovação e desenvolvimento dos projetos e do licenciamento junto ao meio ambiente desses empreendimentos."
+  },
+  {
+   "pergunta": "Como está a capacidade de engenharia para suportar novo ciclo de crescimento?",
+   "tema": "engenharia/execução",
+   "resposta_tipo": "direta",
+   "trecho": "Eu acho sim que o fato da gente ter uma maior diversificação geográfica do que determinadas empresas nos dá um conforto maior do ponto de vista de de capacidade de execução, porque a gente não depende de um número muito reduzido de mercados, determinadas praças têm maior disponibilidade de mão de obra do que outras, então eu acho que isso é um ponto, sim, que você levantou, que faz bastante sentido, e outro é o processo construtivo que a gente utiliza, que ele é menos intensivo em mão de obra."
+  },
+  {
+   "pergunta": "Como estão as vendas em janeiro e fevereiro deste ano?",
+   "tema": "vendas/sazonalidade",
+   "resposta_tipo": "direta",
+   "trecho": "Então assim como a gente tem em dezembro um mês em geral mais curto por causa das festas de fim de ano, janeiro tem um pouco mais de férias, fevereiro tem o impacto do carnaval, ele é um mês mais curto, mas quando a gente compara o volume nosso de vendas desse início de ano com o início do ano passado, a gente está vendo um crescimento importante, Camba."
+  },
+  {
+   "pergunta": "Quais iniciativas internas podem elevar a VSO, incluindo a operação no Nordeste?",
+   "tema": "VSO/Nordeste",
+   "resposta_tipo": "direta",
+   "trecho": "Mas a gente tem percebido a melhor performance no Nordeste. Então, o maior crescimento de vendas, quando a gente compara 2026 com 2025, tem se dado nas três capitais que a gente atua do Nordeste, em todas elas."
+  },
+  {
+   "pergunta": "Como a empresa pondera lançamentos vs geração de caixa, dado o foco em não aumentar alavancagem?",
+   "tema": "lançamentos/caixa",
+   "resposta_tipo": "direta",
+   "trecho": "Então, não gostaria definitivamente de dizer aqui que a nossa prioridade é o crescimento de lançamentos, nossa prioridade é o crescimento de vendas."
+  },
+  {
+   "pergunta": "Qual o impacto estimado do fim da escala 6x1 nos custos da empresa?",
+   "tema": "custos/mão de obra",
+   "resposta_tipo": "direta",
+   "trecho": "Eu diria que no caso da direcional, o impacto é menor do que o que seria a média do setor, e como as entidades representam o setor, ela sempre adota a média do que seria o impacto da mudança, do fim da escala 6x1, com a redução do número de horas trabalhadas semanalmente."
+  },
+  {
+   "pergunta": "Qual o impacto da revisão do plano diretor de BH para a Direcional?",
+   "tema": "plano diretor BH",
+   "resposta_tipo": "direta",
+   "trecho": "mas sempre é relevante aqui dizer também que Belo Horizonte significa, a região metropolitana de Belo Horizonte significa um pouco mais de 20% do que a gente faz do nosso negócio."
+  },
+  {
+   "pergunta": "É possível anualizar a linha de minoritários (Riva) para 2026?",
+   "tema": "minoritários",
+   "resposta_tipo": "direta",
+   "trecho": "mas você está certo, esse trimestre a participação de, a direcional apropriou exatamente a participação que vai apropriar durante o ano de 2026 em Riva, e Riva é a maior, o maior impacto de minoritário agora é Riva, então não é muito distante do que foi o quarto trimestre, então é um pouquinho para lá, um pouquinho para cá, mas não deveria mudar muito."
+  },
+  {
+   "pergunta": "Qual a expectativa de margem bruta para 2026?",
+   "tema": "margem bruta",
+   "resposta_tipo": "parcial",
+   "trecho": "A gente também consegue enxergar aqui que o nosso estoque está com uma margem boa. A gente consegue, inclusive, calcular isso com base nas nossas demonstrações financeiras. A gente tem uma margem muito boa do estoque também."
+  },
+  {
+   "pergunta": "Houve economia de obra explicando a margem bruta recorde do 4T?",
+   "tema": "margem/economia de obra",
+   "resposta_tipo": "direta",
+   "trecho": "Não. O efeito líquido entre determinados insumos, onde há ajuste de preço, não foi uma redução de orçamentos que justificasse um incremento de margem. Então, essa margem do 4TRI não tem nada one-off, a margem bruta de 42,8 não tem absolutamente nada one-off."
+  },
+  {
+   "pergunta": "O que muda especificamente no potencial construtivo da zona central de BH?",
+   "tema": "plano diretor BH",
+   "resposta_tipo": "direta",
+   "trecho": "Quando a gente pega especificamente o centro da cidade, não vou pegar o centro, as regiões que estão sendo impactadas pela mudança do plano de diretor, elas estão tendo um incremento do potencial construtivo em 70%. Então, se você pega a região central da cidade, onde o coeficiente anteriormente era 5%, ele está indo para 8,5%, por exemplo."
+  },
+  {
+   "pergunta": "Como fica o breakdown de exposição por faixa do MCMV após as mudanças propostas?",
+   "tema": "MCMV faixas",
+   "resposta_tipo": "direta",
+   "trecho": "Então, na nossa visão, o espaço para incremento da atuação nas faixas 3 e 4, é possivelmente maior do que nas faixas 1 e 2, onde você tem um limitador ali da disponibilidade de subsídio, que acaba sendo, na minha visão, o principal cobertor curto ali nessa faixa, não é o funding oneroso, é o subsídio."
+  },
+  {
+   "pergunta": "Quanto VGV incremental pode vir da parceria com a Moura Dubeux?",
+   "tema": "parceria Moura Dubeux",
+   "resposta_tipo": "parcial",
+   "trecho": "Mas o fato dos dois juntos terem o dobro do tamanho, eu acho que traz pontos muito relevantes aqui do ponto de vista de acesso ao cliente, atratividade da força de vendas, ter mais produtos disponíveis para comercialização para o nosso time e tal, que eu acho que pode ser bastante positivo."
+  },
+  {
+   "pergunta": "Como a isenção de IR de até R$5 mil pode impactar a demanda e o crédito para renda informal?",
+   "tema": "IR/renda informal",
+   "resposta_tipo": "parcial",
+   "trecho": "Então, eu acredito que pessoas ou famílias que, quando a isenção de imposto de renda era muito inferior aos R$ 5 mil, eles tinham uma capacidade de compra muito inferior à que eles terão agora."
+  },
+  {
+   "pergunta": "Deve continuar a diluição de despesas comerciais e G&A (DNA)?",
+   "tema": "despesas/diluição",
+   "resposta_tipo": "direta",
+   "trecho": "Quando a gente fala de DNA, a gente também teve uma redução bastante expressiva ao longo dos últimos anos, a gente veio para um patamar abaixo de 6% da receita, Olhando para frente, eu acho que o ritmo de crescimento de receita vai se dar numa proporção inferior à que a gente teve nos últimos anos."
+  }
+ ],
+ "tom_por_speaker": [
+  {
+   "speaker_label": "SPEAKER_06",
+   "confianca": {
+    "nota": 5,
+    "justificativa": "Ricardo afirma resultados com convicção explícita, negando dúvida sobre a força do indicador de retorno.",
+    "trecho": "Esse ROI é recorde para a direcional e, sem dúvida nenhuma, um dos mais expressivos do nosso setor e, provavelmente, de todas as empresas que atuam em setores intensivos em capital como o nosso."
+   },
+   "hedging": {
+    "nota": 3,
+    "justificativa": "Ele condiciona a queda de margem futura a um mecanismo específico (aumento de VSO), mostrando qualificador técnico com causa nomeada.",
+    "trecho": "Então, eu acho que uma eventual convergência de margens para um patamar menor, ele deveria vir desde que haja um correspondente aumento de VSO, onde o efeito líquido disso é o aumento do retorno sobre capital que a gente investe no nível do projeto, é isso que a gente está buscando."
+   },
+   "evasao": {
+    "nota": 3,
+    "justificativa": "Recusa explicitamente detalhar o VGV incremental da parceria com a Moura Dubeux, mas compensa com um exemplo numérico ilustrativo.",
+    "trecho": "Então, independentemente do crescimento marginal proveniente dessa... parceria, que aí eu prefiro até não entrar nos detalhes aqui, a gente não dá guidance nem nada, mas vamos dizer que o volume de lançamentos dobre e que cada empresa tenha 50% de participação, então não mudou nada para a Moura nem para a Direcional."
+   },
+   "especificidade": {
+    "nota": 5,
+    "justificativa": "Encadeia números verificáveis (percentual de obra, VGV disponível, sensibilidade de VSO) numa conta que o analista consegue refazer.",
+    "trecho": "Fazendo uma conta bem simples, bem rápida, considerando o percentual de avanço médio das nossas obras um pouco acima de 40%, próximo a 50%, e considerando que a gente tem aproximadamente 5,5 bilhões, um pouquinho mais, de produtos disponíveis para comercialização, um aumento de mais ou menos 1% na VSO trimestral significa praticamente 100 milhões de geração de caixa a mais no ano."
+   }
+  },
+  {
+   "speaker_label": "SPEAKER_10",
+   "confianca": {
+    "nota": 4,
+    "justificativa": "Paulo demonstra convicção no foco operacional da empresa, com afirmação positiva justificada por mecanismo, sem juramento absoluto.",
+    "trecho": "Então é o nosso foco principal aqui, eu passo o dia inteiro falando aqui dentro da empresa, VSO é geração de caixa, VSO é geração de caixa, porque o nosso negócio tem que ser gerador de caixa e a gente tem uma confiança muito grande que a nossa operação está na direção correta."
+   },
+   "hedging": {
+    "nota": 3,
+    "justificativa": "Usa condicionais técnicos amarrados a um mecanismo explicado (catch up de obra e manutenção de VSO) para explicar o outlook de caixa.",
+    "trecho": "Então, o outlook normal do nosso negócio é Já estamos desacelerando um pouco, apesar do grande crescimento de lançamento do ano que vem, mas à medida em que a nossa operação faz o catch up que eu comentei, obra alcança vendas e com uma manutenção de VCO saudável, caixa volta."
+   },
+   "evasao": {
+    "nota": 2,
+    "justificativa": "Reconhece a dificuldade de prever a linha de minoritários e a ausência de guidance, mas na sequência fornece uma estimativa qualitativa concreta.",
+    "trecho": "Tainan, a primeira pergunta sobre a minoritários, como você disse, a gente não dá guide, se é complexo até prever essa linha, ela tem vários fatores, por acaso, como você mencionou, a gente vendeu uma participação de Riva, se o estado de direcional em Riva andar em direções ou intensidade diferente, isso muda um pouco?"
+   },
+   "especificidade": {
+    "nota": 4,
+    "justificativa": "Apresenta números concretos nos principais pontos de estrutura de capital (dívida líquida, caixa, prazo médio), sem necessariamente amarrar tudo numa única conta.",
+    "trecho": "a nossa dívida líquida fechou o trimestre em 533 milhões de reais, lembrando que fizemos o pagamento de dividendos no final do ano, com o objetivo de otimizar o retorno do nosso acionista. Fechamos o ano também com o nosso recorde de caixa, então mais de 2 bi de caixa, na verdade quase 2.200, crescendo 35% a posição de caixa e uma dívida muito longa, 64 meses de prazo médio,"
+   }
+  }
+ ],
+ "mencoes_alavancagem": [
+  "a nossa dívida líquida fechou o trimestre em 533 milhões de reais, lembrando que fizemos o pagamento de dividendos no final do ano, com o objetivo de otimizar o retorno do nosso acionista.",
+  "Fechamos o ano também com o nosso recorde de caixa, então mais de 2 bi de caixa, na verdade quase 2.200, crescendo 35% a posição de caixa e uma dívida muito longa, 64 meses de prazo médio, um cronograma, o gráfico da direita, as barrinhas cinzas, um cronograma muito dilatado, quando a gente olha esse caixa gigantesco comparado com",
+  "Esse cronograma de amortização nos dá uma tranquilidade muito grande aqui de operar e de trabalhar nossa operação sem que a alavancagem seja algo que tome muita energia ou que esse aqui é um assunto que a gente toca todos os dias, mas com uma tranquilidade grande e que também nos dá tempo de focar na operação."
+ ],
+ "red_flags_candidatas": [
+  {
+   "tipo": "partes_relacionadas",
+   "justificativa": "Empresa menciona efeito não recorrente de 6 milhões numa SPE compartilhada com sócio, envolvendo apropriação retroativa de resultado por parte relacionada.",
+   "trecho": "Mas, especificamente sobre o quarto TRI, a gente teve até um efeito não recorrente, não relevante, mas que aumentou essa linha em 6 milhões de uma SPA específica que a gente tem com o sócio. E houve uma apropriação de resultado de trimestre anterior pelo sócio."
+  }
+ ]
+}

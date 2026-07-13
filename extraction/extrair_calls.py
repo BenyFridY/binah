@@ -14,13 +14,15 @@ de validação (retry 1x dentro da passada, §14) ou erro de API vira carta na
 DLQ (referência = transcript_id); o item sai dos pendentes até
 `--reprocessar-falhas`. `pipeline_runs.custo_llm` registra o gasto real.
 
-O CLI e a fábrica de produção (prompt `call-v1` com a rubrica ancorada)
-entram quando o Beny aprovar a rubrica — este módulo carrega só o motor,
-testável com chamador injetado (mesmo padrão da Etapa 6).
+Uso (rubrica v1 aprovada pelo Beny em 2026-07-13):
+
+    uv run python -m extraction.extrair_calls --limite 2
+    uv run python -m extraction.extrair_calls --reprocessar-falhas
 """
 
 from __future__ import annotations
 
+import argparse
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -38,6 +40,7 @@ from extraction.call import (
     SCHEMA_VERSAO_CALL,
     RespostaCallComUso,
     ResultadoExtracaoCall,
+    chamador_api_call,
     derivar_event_type,
     derivar_tone_scores,
     divergem_call,
@@ -48,6 +51,7 @@ from extraction.call import (
 )
 from extraction.extrair_fatos_relevantes import PRECOS_USD_POR_MTOKEN
 from extraction.fato_relevante import ExtracaoInvalida
+from extraction.observabilidade import Observabilidade
 from ingestion.pipeline import registrar_carta_dlq, registrar_execucao, resolver_carta_dlq
 from parsing.transcrever_calls import MODELO_PINADO, versao_pipeline
 
@@ -59,7 +63,7 @@ PASSADAS = 2  # dupla passada (§6.5): estabilidade da leitura vira sinal, não 
 # (wx-v2) muda esta régua deliberadamente, nunca por acidente.
 TRANSCRICAO_VIGENTE = versao_pipeline(MODELO_PINADO, diarizado=True)
 
-FabricaChamadorCall = Callable[[int, str], Callable[[], RespostaCallComUso]]
+FabricaChamadorCall = Callable[[int, str], Callable[[str | None], RespostaCallComUso]]
 
 
 @dataclass(frozen=True)
@@ -252,3 +256,72 @@ def _custo_usd(modelo: str, tokens_entrada: int, tokens_saida: int) -> Decimal:
     if precos is None:
         return Decimal("0")
     return (tokens_entrada * precos[0] + tokens_saida * precos[1]) / Decimal(1_000_000)
+
+
+def _fabrica_producao(
+    cliente: anthropic.Anthropic, modelo: str, observabilidade: Observabilidade
+) -> FabricaChamadorCall:
+    def fabrica(
+        transcript_id: int, texto_formatado: str
+    ) -> Callable[[str | None], RespostaCallComUso]:
+        base = chamador_api_call(cliente, modelo, texto_formatado)
+
+        def chamar(correcao: str | None = None) -> RespostaCallComUso:
+            with observabilidade.geracao(
+                f"call/{transcript_id}", modelo, texto_formatado
+            ) as geracao:
+                resposta = base(correcao)
+                geracao.update(
+                    output=resposta.resposta.model_dump(mode="json"),
+                    usage_details={
+                        "input": resposta.tokens_entrada,
+                        "output": resposta.tokens_saida,
+                    },
+                )
+                return resposta
+
+        return chamar
+
+    return fabrica
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    from core.config import Settings
+
+    parser = argparse.ArgumentParser(description="Extração de calls + tone_scores (Etapa 8)")
+    parser.add_argument("--limite", type=int, default=None, help="máximo de calls nesta execução")
+    parser.add_argument(
+        "--reprocessar-falhas",
+        action="store_true",
+        help="inclui transcripts com carta aberta na dlq",
+    )
+    args = parser.parse_args(argv)
+
+    settings = Settings()
+    if not settings.anthropic_api_key:
+        parser.error("defina ANTHROPIC_API_KEY no .env (chave em console.anthropic.com)")
+    modelo = settings.extraction_modelo
+    cliente = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    observabilidade = Observabilidade(settings)
+    engine = sa.create_engine(settings.database_url)
+    try:
+        resultado = executar_extracao_calls(
+            engine,
+            modelo=modelo,
+            fabrica_chamador=_fabrica_producao(cliente, modelo, observabilidade),
+            limite=args.limite,
+            reprocessar_falhas=args.reprocessar_falhas,
+        )
+    finally:
+        engine.dispose()
+        observabilidade.encerrar()
+    print(
+        f"calls: {resultado.extraidas} extraídas ({resultado.divergencias} divergentes), "
+        f"{resultado.tone_scores_gravados} tone_scores, {resultado.falhas} falhas (dlq), "
+        f"custo US$ {resultado.custo_usd:.4f}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

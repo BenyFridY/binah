@@ -134,16 +134,28 @@ class ParQA(_Contrato):
     trecho: str
 
 
+class AvaliacaoDimensao(_Contrato):
+    """UMA dimensão da rubrica, avaliada de forma independente (anti-halo,
+    rubrica v1.1): nota na régua 1-5 + justificativa + citação PRÓPRIAS."""
+
+    nota: Dim
+    justificativa: str
+    trecho: str  # a citação que sustenta ESTA dimensão — validada contra o transcript
+
+
 class TomSpeaker(_Contrato):
-    """4 dimensões da rubrica §7.2 para UM porta-voz da empresa, na call inteira."""
+    """4 dimensões da rubrica §7.2 para UM porta-voz da empresa, na call inteira.
+
+    Cada dimensão carrega evidência própria (rubrica v1.1, validada pelo Beny
+    em 2026-07-13): o efeito halo — nota de uma dimensão contaminando a outra —
+    é o maior viés documentado em avaliação multi-critério com LLM.
+    """
 
     speaker_label: str
-    dim_confianca: Dim
-    dim_hedging: Dim
-    dim_evasao: Dim
-    dim_especificidade: Dim
-    justificativa: str
-    trecho: str  # a citação que sustenta a leitura — validada contra o transcript
+    confianca: AvaliacaoDimensao
+    hedging: AvaliacaoDimensao
+    evasao: AvaliacaoDimensao
+    especificidade: AvaliacaoDimensao
 
 
 class RedFlagCandidata(_Contrato):
@@ -184,14 +196,18 @@ class ParQALocalizado(_Contrato):
     trecho: TrechoCall
 
 
-class TomSpeakerLocalizado(_Contrato):
-    speaker_label: str
-    dim_confianca: Dim
-    dim_hedging: Dim
-    dim_evasao: Dim
-    dim_especificidade: Dim
+class AvaliacaoDimensaoLocalizada(_Contrato):
+    nota: Dim
     justificativa: str
     trecho: TrechoCall
+
+
+class TomSpeakerLocalizado(_Contrato):
+    speaker_label: str
+    confianca: AvaliacaoDimensaoLocalizada
+    hedging: AvaliacaoDimensaoLocalizada
+    evasao: AvaliacaoDimensaoLocalizada
+    especificidade: AvaliacaoDimensaoLocalizada
 
 
 class RedFlagCandidataLocalizada(_Contrato):

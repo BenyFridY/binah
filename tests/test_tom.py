@@ -182,14 +182,106 @@ def test_trecho_de_call_localizado_e_timestamp_derivado() -> None:
     assert trecho.timestamp_inicio_seg == alvo["inicio"]
 
     # divergência de teclado do modelo (espaçamento) não derruba a citação —
-    # o matcher da Etapa 6 vale inteiro aqui
+    # o matcher da Etapa 6 vale inteiro aqui (pontuação da BORDA pode sair do
+    # span no caminho normalizado: a prova só encurta, nunca muda)
     com_espacos = alvo["texto"].replace(" ", "  ", 3)
-    assert localizar_trecho_call(texto, segments, com_espacos).texto == alvo["texto"]
+    achado = localizar_trecho_call(texto, segments, com_espacos).texto
+    assert achado.rstrip(".") == alvo["texto"].rstrip(".")
+
+    # caso real do piloto de 2026-07-13: a fala é "E eu diria que ao longo de
+    # 26..." e o modelo cita "e eu diria..." — maiúscula de fronteira de frase
+    # rebaixada ao citar do meio; o fallback casa sem caixa, a prova sai literal
+    caixa_trocada = alvo["texto"][0].swapcase() + alvo["texto"][1:]
+    assert caixa_trocada != alvo["texto"]
+    achado = localizar_trecho_call(texto, segments, caixa_trocada).texto
+    assert achado.rstrip(".") == alvo["texto"].rstrip(".")
+
+    # caso real do piloto de 2026-07-13: a fala é "Então, eu acho que" e o
+    # modelo cita "então eu acho que" — a pontuação do ASR é decoração da
+    # transcrição, não conteúdo; as vírgulas INTERNAS do original permanecem
+    # na prova devolvida
+    com_virgula = next(s for s in segments if "," in s["texto"])
+    sem_virgulas = com_virgula["texto"].replace(",", "")
+    achado = localizar_trecho_call(texto, segments, sem_virgulas).texto
+    assert achado.rstrip(".") == com_virgula["texto"].rstrip(".")
+    assert "," in achado
 
     # citação atravessando a fronteira de dois segments ancora no PRIMEIRO
     indice = segments.index(alvo)
     atravessa = segments[indice]["texto"] + " " + segments[indice + 1]["texto"]
     assert localizar_trecho_call(texto, segments, atravessa).timestamp_inicio_seg == alvo["inicio"]
+
+
+def test_trecho_com_gagueira_de_fronteira_de_segment() -> None:
+    """Caso real do piloto de 2026-07-13 (Direcional 4T25, 46:18): o falante
+    gagueja na fronteira de segments ("...do ponto de vista de" | "de
+    capacidade...") e o modelo cita a frase como se ouve (1 "de"). A busca
+    tolera a palavra duplicada DE FRONTEIRA; a prova devolvida é o texto
+    original do transcript, gagueira incluída."""
+    from extraction.call import localizar_trecho_call
+
+    segments = [
+        {
+            "inicio": 2778.0,
+            "fim": 2788.0,
+            "texto": (
+                "Eu acho sim que o fato da gente ter uma maior diversificação geográfica "
+                "do que determinadas empresas nos dá um conforto maior do ponto de vista de"
+            ),
+        },
+        {
+            "inicio": 2788.0,
+            "fim": 2808.0,
+            "texto": (
+                "de capacidade de execução, porque a gente não depende de um número "
+                "muito reduzido de mercados."
+            ),
+        },
+    ]
+    texto = _texto_do_transcript(segments)
+    citacao = (
+        "nos dá um conforto maior do ponto de vista de capacidade de execução, "
+        "porque a gente não depende de um número muito reduzido de mercados."
+    )
+    trecho = localizar_trecho_call(texto, segments, citacao)
+    assert trecho.timestamp_inicio_seg == 2778.0
+    assert "de\nde capacidade" in trecho.texto  # a prova preserva a gagueira original
+
+    # e a citação FIEL (com a gagueira) continua funcionando pelo caminho direto
+    fiel = "do ponto de vista de\nde capacidade de execução"
+    assert localizar_trecho_call(texto, segments, fiel).timestamp_inicio_seg == 2778.0
+
+
+def test_trecho_com_reticencias_de_pausa_do_asr() -> None:
+    """Caso real do piloto de 2026-07-13 (Direcional 4T25, 1:16:08): o Whisper
+    grava a pausa como '...' no FIM do segment ("proveniente dessa..." |
+    "parceria, que aí...") e o modelo cita a fala sem a decoração. A busca
+    ignora reticências de fim de segment; a prova devolvida preserva o original."""
+    from extraction.call import localizar_trecho_call
+
+    segments = [
+        {
+            "inicio": 4568.0,
+            "fim": 4574.0,
+            "texto": "Então, independentemente do crescimento marginal proveniente dessa...",
+        },
+        {
+            "inicio": 4575.0,
+            "fim": 4586.0,
+            "texto": (
+                "parceria, que aí eu prefiro até não entrar nos detalhes aqui, "
+                "a gente não dá guidance nem nada."
+            ),
+        },
+    ]
+    texto = _texto_do_transcript(segments)
+    citacao = (
+        "independentemente do crescimento marginal proveniente dessa parceria, "
+        "que aí eu prefiro até não entrar nos detalhes aqui"
+    )
+    trecho = localizar_trecho_call(texto, segments, citacao)
+    assert trecho.timestamp_inicio_seg == 4568.0
+    assert "dessa...\nparceria" in trecho.texto  # prova literal, reticências incluídas
 
 
 def test_trecho_inventado_em_call_falha_validacao() -> None:
@@ -229,7 +321,7 @@ def test_matcher_generalizado_preserva_comportamento_fr() -> None:
 def test_schema_call_rejeita_fora_do_contrato() -> None:
     """§14: enums fechados e faixas estritas — LLM não inventa categoria nem
     score fora de 1-5."""
-    from extraction.schemas import ParQA, TomSpeaker
+    from extraction.schemas import AvaliacaoDimensao, ParQA
 
     with pytest.raises(pydantic.ValidationError):
         ParQA(
@@ -239,22 +331,19 @@ def test_schema_call_rejeita_fora_do_contrato() -> None:
             trecho="A gente não dá guidance mais de alavancagem nem de dividendo.",
         )
     with pytest.raises(pydantic.ValidationError):
-        TomSpeaker(
-            speaker_label="SPEAKER_06",
-            dim_confianca=6,
-            dim_hedging=2,
-            dim_evasao=1,
-            dim_especificidade=5,
-            justificativa="fora da régua",
-            trecho="Boa tarde a todos.",
-        )
+        AvaliacaoDimensao(nota=6, justificativa="fora da régua", trecho="Boa tarde a todos.")
 
 
 def test_divergencia_de_tom_entre_passadas_marca_incerto() -> None:
     """§7.2 self-consistency por CÓDIGO: |Δdim| ≥ 2 em qualquer dimensão do
     speaker OU resposta_tipo diferente em ≥1/3 dos pares → incerto."""
     from extraction.call import divergem_call
-    from extraction.schemas import ParQA, RespostaCall, TomSpeaker
+    from extraction.schemas import AvaliacaoDimensao, ParQA, RespostaCall, TomSpeaker
+
+    def dimensao(nota: int) -> AvaliacaoDimensao:
+        return AvaliacaoDimensao(
+            nota=nota, justificativa="padrão da call", trecho="não tem a menor dúvida"
+        )
 
     def resposta(dim_confianca: int, tipos: list[str]) -> RespostaCall:
         return RespostaCall(
@@ -267,12 +356,10 @@ def test_divergencia_de_tom_entre_passadas_marca_incerto() -> None:
             tom_por_speaker=[
                 TomSpeaker(
                     speaker_label="SPEAKER_06",
-                    dim_confianca=dim_confianca,
-                    dim_hedging=2,
-                    dim_evasao=1,
-                    dim_especificidade=5,
-                    justificativa="assertivo com números",
-                    trecho="não tem a menor dúvida",
+                    confianca=dimensao(dim_confianca),
+                    hedging=dimensao(2),
+                    evasao=dimensao(1),
+                    especificidade=dimensao(5),
                 )
             ],
             mencoes_alavancagem=[],
@@ -293,6 +380,42 @@ def test_divergencia_de_tom_entre_passadas_marca_incerto() -> None:
 
     sumiu = divergem_call(resposta(4, tipos), resposta(4, tipos[:2]))
     assert sumiu.divergente is True  # par que some entre passadas também é instabilidade
+
+
+def test_retry_recebe_o_motivo_da_falha() -> None:
+    """Piloto real de 2026-07-13: com ~25 citações por resposta, retry CEGO
+    repete o erro (a IA não sabe o que rejeitamos). A 2ª tentativa recebe a
+    citação rejeitada para corrigir — e o custo das DUAS tentativas conta."""
+    from extraction.call import RespostaCallComUso, extrair_call
+
+    segments = _segments_reais()
+    texto = _texto_do_transcript(segments)
+    boa = segments[2]["texto"]
+    correcoes_recebidas: list[str | None] = []
+
+    def resposta(trecho_qa: str) -> Any:
+        from extraction.schemas import ParQA, RespostaCall
+
+        return RespostaCall(
+            participantes=[],
+            guidances=[],
+            qa=[ParQA(pergunta="P", tema="margem", resposta_tipo="direta", trecho=trecho_qa)],
+            tom_por_speaker=[],
+            mencoes_alavancagem=[],
+            red_flags_candidatas=[],
+        )
+
+    def chamar(correcao: str | None = None) -> RespostaCallComUso:
+        correcoes_recebidas.append(correcao)
+        trecho = "citação que não existe no áudio" if correcao is None else boa
+        return RespostaCallComUso(resposta=resposta(trecho), tokens_entrada=10, tokens_saida=5)
+
+    resultado = extrair_call(chamar, texto, segments)
+    assert correcoes_recebidas[0] is None  # 1ª tentativa: sem feedback
+    assert correcoes_recebidas[1] is not None  # 2ª: recebe o motivo
+    assert "citação que não existe no áudio" in correcoes_recebidas[1]
+    assert resultado.extracao.qa[0].trecho.texto == boa
+    assert resultado.tokens_entrada == 20  # custo real: as DUAS tentativas
 
 
 # ------------------------------------------------------------ job (§18)
@@ -333,10 +456,24 @@ VIGENTE_TESTE = "wx-v1/small+pyannote-community-1"  # a versão que o import aci
 
 def _resposta_call_real(dim_confianca: int = 4, tipo: str = "direta") -> Any:
     """RespostaCall citando trechos VERBATIM do transcript real diarizado."""
-    from extraction.schemas import ParQA, Participante, RespostaCall, TomSpeaker
+    from extraction.schemas import (
+        AvaliacaoDimensao,
+        ParQA,
+        Participante,
+        RespostaCall,
+        TomSpeaker,
+    )
     from parsing.transcrever_calls import montar_segments
 
     segments = montar_segments(_resultado_diarizado_real())
+
+    def dimensao(nota: int, indice_trecho: int) -> AvaliacaoDimensao:
+        return AvaliacaoDimensao(
+            nota=nota,
+            justificativa="números concretos, sem hedge",
+            trecho=segments[indice_trecho]["texto"],
+        )
+
     return RespostaCall(
         participantes=[
             Participante(nome="Ricardo Ribeiro", cargo="Diretor", speaker_label="SPEAKER_00")
@@ -353,12 +490,10 @@ def _resposta_call_real(dim_confianca: int = 4, tipo: str = "direta") -> Any:
         tom_por_speaker=[
             TomSpeaker(
                 speaker_label="SPEAKER_00",
-                dim_confianca=dim_confianca,
-                dim_hedging=2,
-                dim_evasao=1,
-                dim_especificidade=5,
-                justificativa="números concretos, sem hedge",
-                trecho=segments[0]["texto"],
+                confianca=dimensao(dim_confianca, 0),
+                hedging=dimensao(2, 1),
+                evasao=dimensao(1, 3),
+                especificidade=dimensao(5, 4),
             )
         ],
         mencoes_alavancagem=[],
@@ -375,7 +510,7 @@ def _fabrica_duble(*respostas: Any) -> Any:
     def fabrica(transcript_id: int, texto_formatado: str) -> Any:
         assert "SPEAKER_00" in texto_formatado  # o LLM vê o transcript COM speakers
 
-        def chamar() -> RespostaCallComUso:
+        def chamar(correcao: str | None = None) -> RespostaCallComUso:
             resposta = fila.pop(0) if len(fila) > 1 else fila[0]
             return RespostaCallComUso(resposta=resposta, tokens_entrada=1000, tokens_saida=200)
 
