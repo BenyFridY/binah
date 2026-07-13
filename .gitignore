@@ -20,3 +20,4 @@ Thumbs.db
 
 # Claude Code (estado local)
 .claude/settings.local.json
+evals/golden/calls/saidas/

@@ -161,18 +161,33 @@ def avaliar_caso(
 
 
 def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Eval do golden de calls (§7.1)")
+    parser.add_argument(
+        "--apenas",
+        type=int,
+        default=None,
+        help="roda um único transcript_id (re-medição sem re-pagar o resto)",
+    )
+    argumentos = parser.parse_args()
+
     settings = Settings()
     if not settings.anthropic_api_key:
         print("defina ANTHROPIC_API_KEY no .env")
         return 2
     modelo = settings.extraction_modelo
     cliente = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    saidas = GOLDEN / "saidas"  # respostas brutas p/ diagnóstico offline (gitignored)
+    saidas.mkdir(exist_ok=True)
 
     casos: list[ResultadoCasoCall] = []
     tokens_entrada = tokens_saida = 0
     falhas_citacao = 0
     for arquivo in sorted(GOLDEN.glob("*.call.json")):
         doc = json.loads(arquivo.read_text(encoding="utf-8"))
+        if argumentos.apenas is not None and doc["transcript_id"] != argumentos.apenas:
+            continue
         esperado = json.loads(
             (GOLDEN / f"t{doc['transcript_id']}.esperado.json").read_text(encoding="utf-8")
         )
@@ -187,6 +202,11 @@ def main() -> int:
             falhas_citacao += 1
             print(f"t{doc['transcript_id']} {doc['empresa']}: EXTRAÇÃO INVÁLIDA — {excecao}")
             continue
+        for numero, passada in enumerate(passadas, start=1):
+            (saidas / f"t{doc['transcript_id']}.p{numero}.json").write_text(
+                json.dumps(passada.resposta.model_dump(mode="json"), ensure_ascii=False, indent=1),
+                encoding="utf-8",
+            )
         tokens_entrada += sum(p.tokens_entrada for p in passadas)
         tokens_saida += sum(p.tokens_saida for p in passadas)
         divergiu = divergem_call(passadas[0].resposta, passadas[1].resposta).divergente

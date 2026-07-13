@@ -37,9 +37,10 @@ SCHEMA_VERSAO_CALL = 1
 VERSAO_PROMPT_CALL = "call-v1"
 # Resposta de call é grande (participantes + Q&A inteiro + tom + trechos) e o
 # thinking adaptativo consome do MESMO orçamento — 16384 estourou no piloto
-# real (Direcional 4T25, 84min, "max_tokens" em 2026-07-13). O teto alto não
-# custa nada quando não é usado; estourar custa a chamada inteira.
-MAX_TOKENS_RESPOSTA_CALL = 32768
+# real (Direcional 4T25, 84min) e 32768 estourou no eval do golden (JSON
+# truncado, 2026-07-13). O teto alto não custa nada quando não é usado;
+# estourar custa a chamada inteira.
+MAX_TOKENS_RESPOSTA_CALL = 65536
 
 # Prompt call-v1 = rubrica v1.1, VALIDADA pelo Beny em 2026-07-13 após
 # pesquisa de literatura (Loughran-McDonald 2011; Gow/Larcker/Zakolyukina JAR
@@ -532,9 +533,9 @@ def chamador_api_call(
             system=PROMPT_CALL_V1,
             messages=mensagens,
             output_format=RespostaCall,
-            # teto de 32k excede a guarda de 10min do SDK p/ não-streaming;
+            # teto de 64k excede a guarda de 10min do SDK p/ não-streaming;
             # o timeout explícito assume o risco (e derruba chamada travada)
-            timeout=1200.0,
+            timeout=2400.0,
         )
         if resposta.parsed_output is None:
             raise ExtracaoInvalida(f"resposta sem payload estruturado ({resposta.stop_reason})")
