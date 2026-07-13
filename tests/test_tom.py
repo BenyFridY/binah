@@ -743,6 +743,141 @@ def test_extracao_real_de_call_no_golden() -> None:
     assert resultado.tokens_entrada > 10_000
 
 
+# ------------------------------------------------------------ batch (§6.5)
+
+
+def _resultado_batch_call(custom_id: str, resposta: Any) -> Any:
+    """Dublê no formato do MessageBatchIndividualResponse (payload real-shaped)."""
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        custom_id=custom_id,
+        result=SimpleNamespace(
+            type="succeeded",
+            message=SimpleNamespace(
+                content=[SimpleNamespace(type="text", text=resposta.model_dump_json())],
+                usage=SimpleNamespace(input_tokens=1000, output_tokens=200),
+            ),
+        ),
+    )
+
+
+@pytest.mark.integration
+def test_batch_calls_enviar_monta_solicitacoes_e_guarda(banco: sa.Engine) -> None:
+    """§6.5: 2 solicitações por call (uma por passada), transcript formatado
+    com speakers no corpo; batch enviado sem coleta bloqueia reenvio (pagar
+    os mesmos pendentes em dobro é operação consciente, --forcar-envio)."""
+    from extraction.extrair_calls import enviar_batch_calls
+    from extraction.extrair_fatos_relevantes import BatchNaoColetado
+
+    tid = _transcript_diarizado(banco)
+    capturadas: list[Any] = []
+
+    def submeter(solicitacoes: list[Any]) -> str:
+        capturadas.extend(solicitacoes)
+        return "msgbatch_calls_1"
+
+    envio = enviar_batch_calls(
+        banco, modelo="claude-sonnet-5", submeter=submeter, transcricao_vigente=VIGENTE_TESTE
+    )
+    assert envio.batch_id == "msgbatch_calls_1"
+    assert (envio.documentos, envio.solicitacoes) == (1, 2)
+    assert sorted(s["custom_id"] for s in capturadas) == [f"{tid}-p1", f"{tid}-p2"]
+    corpo = capturadas[0]["params"]
+    assert "SPEAKER_00" in corpo["messages"][0]["content"]  # o LLM vê os speakers
+    assert corpo["output_config"]["format"]["type"] == "json_schema"
+
+    with pytest.raises(BatchNaoColetado):
+        enviar_batch_calls(
+            banco, modelo="claude-sonnet-5", submeter=submeter, transcricao_vigente=VIGENTE_TESTE
+        )
+
+
+@pytest.mark.integration
+def test_batch_calls_coletar_grava_com_a_mesma_semantica(banco: sa.Engine) -> None:
+    """A coleta valida citações, grava extractions + tone_scores derivados,
+    cobra a metade (§6.5: -50%) e é idempotente — recoletar não duplica."""
+    from decimal import Decimal
+
+    from extraction.extrair_calls import coletar_batch_calls, enviar_batch_calls
+
+    tid = _transcript_diarizado(banco)
+    enviar_batch_calls(
+        banco,
+        modelo="claude-sonnet-5",
+        submeter=lambda _: "msgbatch_calls_2",
+        transcricao_vigente=VIGENTE_TESTE,
+    )
+    resultados = [
+        _resultado_batch_call(f"{tid}-p1", _resposta_call_real()),
+        _resultado_batch_call(f"{tid}-p2", _resposta_call_real()),
+    ][::-1]  # batch não garante ordem
+    resultado = coletar_batch_calls(
+        banco, modelo="claude-sonnet-5", batch_id="msgbatch_calls_2", resultados=resultados
+    )
+    assert (resultado.extraidas, resultado.falhas) == (1, 0)
+    assert resultado.tone_scores_gravados == 1
+    # 2000 in / 400 out no sonnet-5 = US$ 0,012 síncrono → metade no batch
+    assert resultado.custo_usd == Decimal("0.006")
+
+    with banco.connect() as conn:
+        assert conn.execute(sa.text("SELECT count(*) FROM extractions")).scalar_one() == 2
+        assert (
+            conn.execute(sa.text("SELECT speaker FROM tone_scores")).scalar_one()
+            == "Ricardo Ribeiro"
+        )
+
+    de_novo = coletar_batch_calls(
+        banco, modelo="claude-sonnet-5", batch_id="msgbatch_calls_2", resultados=resultados
+    )
+    assert de_novo.extraidas == 0  # idempotente: já extraída na vigência
+    with banco.connect() as conn:
+        assert conn.execute(sa.text("SELECT count(*) FROM extractions")).scalar_one() == 2
+
+    # a coleta liberou a guarda E não há mais pendentes → novo envio não submete
+    envio = enviar_batch_calls(
+        banco,
+        modelo="claude-sonnet-5",
+        submeter=lambda _: "msgbatch_calls_3",
+        transcricao_vigente=VIGENTE_TESTE,
+    )
+    assert envio.batch_id is None
+
+
+@pytest.mark.integration
+def test_batch_calls_citacao_invalida_vira_carta(banco: sa.Engine) -> None:
+    """Batch é UMA tentativa por passada (sem retry-com-feedback aqui): citação
+    inventada vira carta e o rabo se limpa depois no síncrono (§14)."""
+    from extraction.extrair_calls import JOB_EXTRAIR_CALLS, coletar_batch_calls, enviar_batch_calls
+
+    tid = _transcript_diarizado(banco)
+    enviar_batch_calls(
+        banco,
+        modelo="claude-sonnet-5",
+        submeter=lambda _: "msgbatch_calls_4",
+        transcricao_vigente=VIGENTE_TESTE,
+    )
+    inventada = _resposta_call_real().model_copy(deep=True)
+    inventada.qa[0] = inventada.qa[0].model_copy(
+        update={"trecho": "vamos dobrar o EBITDA até 2027"}
+    )
+    resultados = [
+        _resultado_batch_call(f"{tid}-p1", _resposta_call_real()),
+        _resultado_batch_call(f"{tid}-p2", inventada),
+    ]
+    resultado = coletar_batch_calls(
+        banco, modelo="claude-sonnet-5", batch_id="msgbatch_calls_4", resultados=resultados
+    )
+    assert (resultado.extraidas, resultado.falhas) == (0, 1)
+    with banco.connect() as conn:
+        carta = conn.execute(
+            sa.text("SELECT referencia, resolvido_em FROM dlq WHERE job = :j"),
+            {"j": JOB_EXTRAIR_CALLS},
+        ).one()
+    assert carta.referencia == str(tid)
+    assert carta.resolvido_em is None
+
+
 # ----------------------------------------------------- diff 5b formalizado
 
 

@@ -14,28 +14,39 @@ de validação (retry 1x dentro da passada, §14) ou erro de API vira carta na
 DLQ (referência = transcript_id); o item sai dos pendentes até
 `--reprocessar-falhas`. `pipeline_runs.custo_llm` registra o gasto real.
 
-Uso (rubrica v1 aprovada pelo Beny em 2026-07-13):
+Uso (rubrica v1.1 validada pelo Beny em 2026-07-13):
 
     uv run python -m extraction.extrair_calls --limite 2
+    uv run python -m extraction.extrair_calls --reprocessar-falhas
+
+E2E das 54 calls via Batch API (§6.5, -50%), em duas fases + limpeza do rabo:
+
+    uv run python -m extraction.extrair_calls --batch-enviar
+    uv run python -m extraction.extrair_calls --batch-coletar msgbatch_...
     uv run python -m extraction.extrair_calls --reprocessar-falhas
 """
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
 import anthropic
+import pydantic
 import sqlalchemy as sa
+from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
+from anthropic.types.messages.batch_create_params import Request
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from core.models import DeadLetter, Extraction, MediaAsset, ToneScore, Transcript
 from extraction.call import (
+    MAX_TOKENS_RESPOSTA_CALL,
+    PROMPT_CALL_V1,
     SCHEMA_TYPE_CALL,
     SCHEMA_VERSAO_CALL,
     RespostaCallComUso,
@@ -46,12 +57,20 @@ from extraction.call import (
     divergem_call,
     extrair_call,
     formatar_transcript_prompt,
+    montar_extracao_call,
     tom_fonte_degradada,
     versao_pipeline_call,
 )
-from extraction.extrair_fatos_relevantes import PRECOS_USD_POR_MTOKEN
+from extraction.citacao import TrechoNaoEncontrado
+from extraction.extrair_fatos_relevantes import (
+    FATOR_BATCH,
+    PRECOS_USD_POR_MTOKEN,
+    BatchNaoColetado,
+    ResultadoEnvioBatch,
+)
 from extraction.fato_relevante import ExtracaoInvalida
 from extraction.observabilidade import Observabilidade
+from extraction.schemas import RespostaCall
 from ingestion.pipeline import registrar_carta_dlq, registrar_execucao, resolver_carta_dlq
 from parsing.transcrever_calls import MODELO_PINADO, versao_pipeline
 
@@ -251,6 +270,204 @@ def _registrar_falha(engine: sa.Engine, transcript_id: int, excecao: Exception) 
         registrar_carta_dlq(sessao, JOB_EXTRAIR_CALLS, str(transcript_id), str(excecao))
 
 
+# ------------------------------------------------------------ batch (§6.5)
+
+# O contrato Pydantic vira JSON Schema para o structured output do Batch (o
+# caminho síncrono usa messages.parse, que faz o mesmo por dentro).
+_SCHEMA_RESPOSTA_CALL: dict[str, Any] = RespostaCall.model_json_schema()
+
+
+def _batch_sem_coleta(engine: sa.Engine) -> str | None:
+    """Último batch de calls enviado (run 'sucesso') sem run de coleta."""
+    consulta = sa.text(
+        "SELECT enviado.erros->>'batch_enviado' "
+        "FROM pipeline_runs enviado "
+        "WHERE enviado.job = :job AND enviado.status = 'sucesso' "
+        "  AND enviado.erros->>'batch_enviado' IS NOT NULL "
+        "  AND NOT EXISTS ("
+        "    SELECT 1 FROM pipeline_runs coletado "
+        "    WHERE coletado.job = :job AND coletado.status = 'sucesso' "
+        "      AND coletado.erros->>'batch_coletado' = enviado.erros->>'batch_enviado') "
+        "ORDER BY enviado.id DESC LIMIT 1"
+    )
+    with engine.connect() as conn:
+        aberto = conn.execute(consulta, {"job": JOB_EXTRAIR_CALLS}).scalar()
+    return str(aberto) if aberto else None
+
+
+def _solicitacao_batch(transcript_id: int, passada: int, modelo: str, formatado: str) -> Request:
+    return Request(
+        custom_id=f"{transcript_id}-p{passada}",
+        params=MessageCreateParamsNonStreaming(
+            model=modelo,
+            max_tokens=MAX_TOKENS_RESPOSTA_CALL,
+            system=PROMPT_CALL_V1,
+            messages=[{"role": "user", "content": formatado}],
+            output_config={"format": {"type": "json_schema", "schema": _SCHEMA_RESPOSTA_CALL}},
+        ),
+    )
+
+
+def enviar_batch_calls(
+    engine: sa.Engine,
+    *,
+    modelo: str,
+    submeter: Callable[[list[Request]], str],
+    limite: int | None = None,
+    reprocessar_falhas: bool = False,
+    forcar: bool = False,
+    transcricao_vigente: str = TRANSCRICAO_VIGENTE,
+) -> ResultadoEnvioBatch:
+    """Submete os pendentes como Message Batch (2 passadas por call, -50%).
+
+    Nada é gravado aqui: a coleta valida citações e grava com a semântica do
+    job. Batch anterior sem coleta bloqueia reenvio (BatchNaoColetado) — os
+    mesmos pendentes seriam pagos em dobro; `forcar` é operação consciente.
+    """
+    aberto = _batch_sem_coleta(engine)
+    if aberto is not None and not forcar:
+        raise BatchNaoColetado(aberto)
+    vigencia = versao_pipeline_call(modelo)
+    with registrar_execucao(engine, JOB_EXTRAIR_CALLS) as execucao:
+        pendentes = _pendentes(engine, vigencia, transcricao_vigente, limite, reprocessar_falhas)
+        solicitacoes: list[Request] = []
+        for linha in pendentes:
+            formatado = formatar_transcript_prompt(linha.segments)
+            for passada in range(1, PASSADAS + 1):
+                solicitacoes.append(_solicitacao_batch(linha.id, passada, modelo, formatado))
+        if not solicitacoes:
+            return ResultadoEnvioBatch(batch_id=None, documentos=0, solicitacoes=0)
+        batch_id = submeter(solicitacoes)
+        execucao.docs_processados = 0  # processar é papel da coleta
+        execucao.erros = {
+            "batch_enviado": batch_id,
+            "batch_documentos": len(solicitacoes) // PASSADAS,
+            "batch_solicitacoes": len(solicitacoes),
+        }
+        return ResultadoEnvioBatch(batch_id, len(solicitacoes) // PASSADAS, len(solicitacoes))
+
+
+def _passada_do_resultado_call(
+    resultado: Any, texto: str, segments: list[dict[str, Any]]
+) -> tuple[ResultadoExtracaoCall | None, int, int, str | None]:
+    """(passada validada, tokens_entrada, tokens_saida, motivo_da_falha)."""
+    if getattr(resultado.result, "type", None) != "succeeded":
+        return None, 0, 0, f"resultado do batch: {getattr(resultado.result, 'type', '?')}"
+    mensagem = resultado.result.message
+    entrada = int(mensagem.usage.input_tokens)
+    saida = int(mensagem.usage.output_tokens)
+    bloco = next((b for b in mensagem.content if getattr(b, "type", None) == "text"), None)
+    if bloco is None:
+        return None, entrada, saida, "resposta sem bloco de texto"
+    try:
+        resposta = RespostaCall.model_validate_json(bloco.text)
+        extracao = montar_extracao_call(resposta, texto, segments)
+    except (pydantic.ValidationError, TrechoNaoEncontrado) as excecao:
+        return None, entrada, saida, str(excecao)
+    return ResultadoExtracaoCall(resposta, extracao, entrada, saida), entrada, saida, None
+
+
+def coletar_batch_calls(
+    engine: sa.Engine,
+    *,
+    modelo: str,
+    batch_id: str,
+    resultados: Iterable[Any],
+) -> ResultadoJobCalls:
+    """Grava os resultados do batch com a MESMA semântica do síncrono.
+
+    Batch é UMA tentativa por passada (o retry-com-feedback é do síncrono):
+    falha de validação/citação vira carta e o rabo se limpa depois com
+    `--reprocessar-falhas`. Idempotente: call já extraída na vigência é
+    pulada; recoletar não duplica nem re-paga. Tokens de metades boas de
+    calls que falharam CONTAM no custo.
+    """
+    vigencia = versao_pipeline_call(modelo)
+    with registrar_execucao(engine, JOB_EXTRAIR_CALLS) as execucao:
+        por_transcript: dict[int, dict[int, Any]] = {}
+        ignorados = 0
+        for resultado in resultados:
+            id_txt, _, passada_txt = str(resultado.custom_id).partition("-p")
+            if not id_txt.isdigit() or not passada_txt.isdigit():
+                ignorados += 1
+                continue
+            por_transcript.setdefault(int(id_txt), {})[int(passada_txt)] = resultado
+
+        extraidas = divergencias = falhas = scores = ja_extraidas = 0
+        tokens_entrada = tokens_saida = 0
+        for transcript_id, grupo in sorted(por_transcript.items()):
+            with engine.connect() as conn:
+                linha = conn.execute(
+                    sa.select(
+                        Transcript.id,
+                        Transcript.texto,
+                        Transcript.segments,
+                        Transcript.fonte_degradada,
+                        Transcript.criado_em,
+                        MediaAsset.company_id,
+                        MediaAsset.titulo,
+                        MediaAsset.event_date,
+                    )
+                    .join(MediaAsset, MediaAsset.id == Transcript.media_asset_id)
+                    .where(Transcript.id == transcript_id)
+                ).one_or_none()
+                if linha is None:
+                    ignorados += 1
+                    continue
+                if conn.execute(
+                    sa.select(
+                        sa.exists().where(
+                            Extraction.transcript_id == transcript_id,
+                            Extraction.schema_type == SCHEMA_TYPE_CALL,
+                            Extraction.schema_versao == SCHEMA_VERSAO_CALL,
+                            Extraction.versao_pipeline == vigencia,
+                        )
+                    )
+                ).scalar_one():
+                    ja_extraidas += 1
+                    continue
+
+            passadas: list[ResultadoExtracaoCall] = []
+            motivo_falha: str | None = None
+            for numero in range(1, PASSADAS + 1):
+                resultado = grupo.get(numero)
+                if resultado is None:
+                    motivo_falha = f"passada {numero} ausente no batch"
+                    break
+                passada, entrada, saida, motivo = _passada_do_resultado_call(
+                    resultado, linha.texto, linha.segments
+                )
+                tokens_entrada += entrada
+                tokens_saida += saida
+                if passada is None:
+                    motivo_falha = motivo
+                    break
+                passadas.append(passada)
+            if motivo_falha is not None:
+                falhas += 1
+                _registrar_falha(engine, transcript_id, ExtracaoInvalida(motivo_falha))
+                continue
+            scores_da_call, divergente = _gravar_call(engine, linha, passadas, vigencia)
+            scores += scores_da_call
+            divergencias += int(divergente)
+            extraidas += 1
+
+        custo = _custo_usd(modelo, tokens_entrada, tokens_saida) * FATOR_BATCH
+        execucao.docs_processados = extraidas
+        execucao.custo_llm = custo
+        anomalias: dict[str, Any] = {
+            "falhas_extracao": falhas,
+            "divergencias": divergencias,
+            "tone_scores": scores,
+            "ja_extraidas": ja_extraidas,
+            "resultados_ignorados": ignorados,
+        }
+        anotacoes = {chave: valor for chave, valor in anomalias.items() if valor}
+        anotacoes["batch_coletado"] = batch_id  # libera a guarda do envio
+        execucao.erros = anotacoes
+        return ResultadoJobCalls(extraidas, divergencias, falhas, scores, custo)
+
+
 def _custo_usd(modelo: str, tokens_entrada: int, tokens_saida: int) -> Decimal:
     precos = PRECOS_USD_POR_MTOKEN.get(modelo)
     if precos is None:
@@ -295,7 +512,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="inclui transcripts com carta aberta na dlq",
     )
+    parser.add_argument(
+        "--batch-enviar",
+        action="store_true",
+        help="submete a leva como Message Batch (-50%%; colete depois com --batch-coletar)",
+    )
+    parser.add_argument(
+        "--batch-coletar",
+        metavar="BATCH_ID",
+        default=None,
+        help="coleta um batch terminado e grava extrações + tone_scores",
+    )
+    parser.add_argument(
+        "--forcar-envio",
+        action="store_true",
+        help="envia mesmo com batch anterior não coletado (paga em dobro — consciente)",
+    )
     args = parser.parse_args(argv)
+    if args.batch_enviar and args.batch_coletar:
+        parser.error("--batch-enviar e --batch-coletar são passos separados")
 
     settings = Settings()
     if not settings.anthropic_api_key:
@@ -305,13 +540,52 @@ def main(argv: Sequence[str] | None = None) -> int:
     observabilidade = Observabilidade(settings)
     engine = sa.create_engine(settings.database_url)
     try:
-        resultado = executar_extracao_calls(
-            engine,
-            modelo=modelo,
-            fabrica_chamador=_fabrica_producao(cliente, modelo, observabilidade),
-            limite=args.limite,
-            reprocessar_falhas=args.reprocessar_falhas,
-        )
+        if args.batch_enviar:
+            try:
+                envio = enviar_batch_calls(
+                    engine,
+                    modelo=modelo,
+                    submeter=lambda reqs: cliente.messages.batches.create(requests=reqs).id,
+                    limite=args.limite,
+                    reprocessar_falhas=args.reprocessar_falhas,
+                    forcar=args.forcar_envio,
+                )
+            except BatchNaoColetado as excecao:
+                print(f"RECUSADO: {excecao} — colete antes ou use --forcar-envio")
+                return 2
+            if envio.batch_id is None:
+                print("batch: nada pendente, nada submetido")
+            else:
+                print(
+                    f"batch enviado: {envio.batch_id} ({envio.documentos} calls, "
+                    f"{envio.solicitacoes} solicitações) — colete com "
+                    f"--batch-coletar {envio.batch_id}"
+                )
+            return 0
+        if args.batch_coletar:
+            lote = cliente.messages.batches.retrieve(args.batch_coletar)
+            if lote.processing_status != "ended":
+                contagens = lote.request_counts
+                print(
+                    f"batch {args.batch_coletar} ainda {lote.processing_status} "
+                    f"(processando: {contagens.processing}, ok: {contagens.succeeded}, "
+                    f"erro: {contagens.errored}) — tente de novo depois"
+                )
+                return 3
+            resultado = coletar_batch_calls(
+                engine,
+                modelo=modelo,
+                batch_id=args.batch_coletar,
+                resultados=cliente.messages.batches.results(args.batch_coletar),
+            )
+        else:
+            resultado = executar_extracao_calls(
+                engine,
+                modelo=modelo,
+                fabrica_chamador=_fabrica_producao(cliente, modelo, observabilidade),
+                limite=args.limite,
+                reprocessar_falhas=args.reprocessar_falhas,
+            )
     finally:
         engine.dispose()
         observabilidade.encerrar()
