@@ -1,0 +1,147 @@
+{
+  "_comentario": [
+    "Curadoria de fontes de calls — medida com dado real na Fase 0 da Etapa 7 (2026-07-12).",
+    "As colunas ri_url/ri_platform/youtube_channel alimentam companies (curadoria §12.1;",
+    "a carga do universo nunca as toca). fontes_calls só existe nas 5 empresas-teste.",
+    "idioma_original: idioma em que o management fala na call (§15.10 — transcrever a",
+    "tradução simultânea destrói o sinal de tom); Vale faz call original em INGLÊS.",
+    "Canal agregador ITÁTÍ (UCB2HMrTpeCYJ15r0Z8ti6gw): calls completas PT+EN separadas",
+    "de dezenas de empresas da B3, retroativo ~4T24; canais oficiais raramente publicam",
+    "a call inteira (WEG: teasers de 2-4 min; Direcional: série completa 1T21-4T25 na",
+    "aba /streams; Iguatemi: áudio m4a/mp3 baixável direto no RI, 1T22-1T26, sem 1T24)."
+  ],
+  "versao": 1,
+  "empresas": [
+    {
+      "ticker": "VALE3",
+      "ri_url": "https://vale.com/pt/investidores",
+      "ri_platform": "proprio",
+      "youtube_channel": "https://www.youtube.com/channel/UCMDd2zfFdlupOwg_KyqpQWQ",
+      "idioma_original": "en",
+      "fontes_calls": [
+        {
+          "fonte": "youtube",
+          "canal_url": "https://www.youtube.com/channel/UCB2HMrTpeCYJ15r0Z8ti6gw",
+          "abas": ["videos"],
+          "filtro_titulo": "(?i)^vale\\s*[-–]"
+        }
+      ]
+    },
+    {
+      "ticker": "WEGE3",
+      "ri_url": "https://ri.weg.net",
+      "ri_platform": "mziq",
+      "youtube_channel": "https://www.youtube.com/channel/UCs1vPZqsU9WmcSmNkUO6T7w",
+      "idioma_original": "pt",
+      "fontes_calls": [
+        {
+          "fonte": "youtube",
+          "canal_url": "https://www.youtube.com/channel/UCB2HMrTpeCYJ15r0Z8ti6gw",
+          "abas": ["videos"],
+          "filtro_titulo": "(?i)^weg\\s*[-–]"
+        }
+      ]
+    },
+    {
+      "ticker": "GMAT3",
+      "ri_url": "https://ri.grupomateus.com.br",
+      "ri_platform": "mziq",
+      "youtube_channel": "https://www.youtube.com/channel/UCr-pD-EqbYNZ0EbwkGDlaRg",
+      "idioma_original": "pt",
+      "fontes_calls": [
+        {
+          "fonte": "youtube",
+          "canal_url": "https://www.youtube.com/channel/UCB2HMrTpeCYJ15r0Z8ti6gw",
+          "abas": ["videos"],
+          "filtro_titulo": "(?i)^grupo mateus\\s*[-–]"
+        }
+      ]
+    },
+    {
+      "ticker": "DIRR3",
+      "ri_url": "https://ri.direcional.com.br",
+      "ri_platform": "mziq",
+      "youtube_channel": "https://www.youtube.com/channel/UCFseRrWUeqBzpog1sEA8IYg",
+      "idioma_original": "pt",
+      "fontes_calls": [
+        {
+          "fonte": "youtube",
+          "canal_url": "https://www.youtube.com/channel/UCFseRrWUeqBzpog1sEA8IYg",
+          "abas": ["streams"],
+          "filtro_titulo": "(?i)apresentação de resultados"
+        }
+      ]
+    },
+    {
+      "ticker": "IGTI11",
+      "ri_url": "https://ri.iguatemi.com.br",
+      "ri_platform": "prisma",
+      "youtube_channel": "https://www.youtube.com/channel/UC0G1j-Y_5iH44Ji69ZHmWeQ",
+      "idioma_original": "pt",
+      "fontes_calls": [
+        {
+          "fonte": "youtube",
+          "canal_url": "https://www.youtube.com/channel/UCB2HMrTpeCYJ15r0Z8ti6gw",
+          "abas": ["videos"],
+          "filtro_titulo": "(?i)^iguatemi\\s*[-–]"
+        },
+        {
+          "fonte": "ri",
+          "audios": [
+            {"titulo": "Áudio da Teleconferência 1T26 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=zVhvIj1Z7GQXx55zgkxzQQ=="},
+            {"titulo": "Áudio da Teleconferência 4T25 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=LohA/jjKl2d7JYMpNm9qWA=="},
+            {"titulo": "Áudio da Teleconferência 3T25 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=AIIADq1x1PCKbtkHdAtWkA=="},
+            {"titulo": "Áudio da Teleconferência 2T25 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=+L9lMdepfaSMJ4QR1Xbc9Q=="},
+            {"titulo": "Áudio da Teleconferência 1T25 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=Gkb9dOd46afZNUJdzIoBhw=="},
+            {"titulo": "Áudio da Teleconferência 4T24 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=pU3OoNsRNJIhJlVgrtdzjA=="},
+            {"titulo": "Áudio da Teleconferência 3T24 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=0ac3xX+ThAwXXaSKc7JcZg=="},
+            {"titulo": "Áudio da Teleconferência 2T24 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=1z+B/Ud2xk01+N/qoNDGLg=="},
+            {"titulo": "Áudio da Teleconferência 4T23 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=ur8FBSAuJCWhWKubuh+9bA=="},
+            {"titulo": "Áudio da Teleconferência 3T23 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=rCHS9kSH4huSTiShIeKUDA=="},
+            {"titulo": "Áudio da Teleconferência 2T23 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=BHGqTGTCyXdylnFPcn+5Ig=="},
+            {"titulo": "Áudio da Teleconferência 1T23 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=rEqZC9CB6DjlTDWlkAQWHw=="},
+            {"titulo": "Áudio da Teleconferência 4T22 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=IKv23QyAsT1lHS9CaCs5Ig=="},
+            {"titulo": "Áudio da Teleconferência 3T22 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=hW5PAEFbEEwfkR1S8dg40Q=="},
+            {"titulo": "Áudio da Teleconferência 2T22 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=Fjd2ZsrjklU3n2Qlyhkh7w=="},
+            {"titulo": "Áudio da Teleconferência 1T22 — Iguatemi", "idioma": "pt", "url": "https://ri.iguatemi.com.br/Download.aspx?Arquivo=LZppZ/L8faH2uR8drSBbmw=="}
+          ]
+        }
+      ]
+    },
+    {
+      "ticker": "RENT3",
+      "ri_url": "https://ri.localiza.com",
+      "ri_platform": "mziq",
+      "youtube_channel": "https://www.youtube.com/channel/UCih5OCQysXeJwyTtvjWYHBA",
+      "idioma_original": "pt"
+    },
+    {
+      "ticker": "HYPE3",
+      "ri_url": "https://ri.hypera.com.br",
+      "ri_platform": "mziq",
+      "youtube_channel": "https://www.youtube.com/c/HyperaPharma",
+      "idioma_original": "pt"
+    },
+    {
+      "ticker": "SBSP3",
+      "ri_url": "https://ri.sabesp.com.br",
+      "ri_platform": "mziq",
+      "youtube_channel": "https://www.youtube.com/@SabespCia",
+      "idioma_original": "pt"
+    },
+    {
+      "ticker": "EMBJ3",
+      "ri_url": "https://ri.embraer.com.br",
+      "ri_platform": "mziq",
+      "youtube_channel": "https://www.youtube.com/channel/UCLU1RTNz0CTZIljxOK6uyaw",
+      "idioma_original": "en"
+    },
+    {
+      "ticker": "PSSA3",
+      "ri_url": "https://ri.portoseguro.com.br",
+      "ri_platform": "mziq",
+      "youtube_channel": "https://www.youtube.com/channel/UCCq-5aAoOS86AZ0W7NyqchQ",
+      "idioma_original": "pt"
+    }
+  ]
+}
