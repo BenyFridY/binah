@@ -59,3 +59,6 @@ class Settings(BaseSettings):
     langfuse_public_key: str | None = None
     langfuse_secret_key: str | None = None
     langfuse_host: str = "https://cloud.langfuse.com"
+    # Áudio de calls (Etapa 7). ffmpeg fora do PATH (instalação winget) — o yt-dlp
+    # recebe o diretório quando configurado.
+    ffmpeg_dir: Path | None = None

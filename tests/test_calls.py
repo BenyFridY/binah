@@ -299,6 +299,141 @@ def test_falha_de_canal_vira_carta_e_nao_derruba_a_descoberta(banco: sa.Engine) 
     assert carta.resolvido_em is None
 
 
+def _catalogar_asset(
+    banco: sa.Engine,
+    url: str,
+    fonte: str = "youtube",
+    tipo: str = "call_video",
+    idioma: str | None = "pt",
+    titulo: str = "Apresentação de Resultados ● DIRECIONAL 2T23",
+) -> int:
+    with banco.begin() as conn:
+        linha: int = conn.execute(
+            sa.text(
+                "INSERT INTO media_assets (company_id, tipo, fonte, url_origem, titulo,"
+                " idioma, status, criado_em)"
+                " VALUES (:c, :t, :f, :u, :ti, :i, 'descoberto', now()) RETURNING id"
+            ),
+            {"c": _company_id(banco), "t": tipo, "f": fonte, "u": url, "ti": titulo, "i": idioma},
+        ).scalar_one()
+    return linha
+
+
+@pytest.mark.integration
+def test_download_audio_grava_sha256_duracao_event_date_e_status(
+    banco: sa.Engine, tmp_path: Path
+) -> None:
+    """Dublê de download devolve o CLIPE REAL da call da Direcional; o job grava
+    chave calls/{ano}/{id}.{ext}, sha256 do arquivo, event_date e status."""
+    import hashlib
+    from datetime import date
+
+    from ingestion.download_audio import InfoDownload, executar_download_audio
+
+    asset_id = _catalogar_asset(banco, "https://www.youtube.com/watch?v=ra6poXDh0sQ")
+    clipe = (FIXTURES / "clipe_call_direcional_2t23.wav").read_bytes()
+
+    def baixar(url: str, destino_sem_ext: Path) -> InfoDownload:
+        caminho = destino_sem_ext.with_suffix(".wav")
+        caminho.write_bytes(clipe)
+        # metadados reais do vídeo ra6poXDh0sQ (upload_date=20230808, duration=5295)
+        return InfoDownload(caminho=caminho, duracao_seg=5295, event_date=date(2023, 8, 8))
+
+    resultado = executar_download_audio(banco, tmp_path, baixadores={"youtube": baixar})
+    assert resultado.baixados == 1
+    assert resultado.falhas == 0
+
+    with banco.connect() as conn:
+        linha = conn.execute(
+            sa.text(
+                "SELECT raw_path, sha256, duracao_seg, event_date, status "
+                "FROM media_assets WHERE id = :i"
+            ),
+            {"i": asset_id},
+        ).one()
+    assert linha.status == "baixado"
+    assert linha.raw_path == f"calls/2023/{asset_id}.wav"
+    assert linha.duracao_seg == 5295
+    assert str(linha.event_date) == "2023-08-08"
+    assert (tmp_path / linha.raw_path).exists()
+    assert linha.sha256 == hashlib.sha256(clipe).hexdigest()
+
+    repeticao = executar_download_audio(banco, tmp_path, baixadores={"youtube": baixar})
+    assert repeticao.baixados == 0  # idempotente: 'baixado' não é pendente
+
+
+@pytest.mark.integration
+def test_download_falha_vira_carta_e_reprocessar_resolve(
+    banco: sa.Engine, tmp_path: Path
+) -> None:
+    from ingestion.download_audio import (
+        JOB_DOWNLOAD_AUDIO,
+        InfoDownload,
+        executar_download_audio,
+    )
+
+    quebrado = _catalogar_asset(banco, "https://www.youtube.com/watch?v=quebrado111")
+    saudavel = _catalogar_asset(banco, "https://www.youtube.com/watch?v=ra6poXDh0sQ")
+    clipe = (FIXTURES / "clipe_call_direcional_2t23.wav").read_bytes()
+
+    def baixar(url: str, destino_sem_ext: Path) -> InfoDownload:
+        if "quebrado" in url:
+            raise RuntimeError("vídeo indisponível")
+        caminho = destino_sem_ext.with_suffix(".wav")
+        caminho.write_bytes(clipe)
+        return InfoDownload(caminho=caminho, duracao_seg=5295, event_date=None)
+
+    resultado = executar_download_audio(banco, tmp_path, baixadores={"youtube": baixar})
+    assert resultado.baixados == 1  # a falha não derrubou o lote
+    assert resultado.falhas == 1
+
+    with banco.connect() as conn:
+        status: dict[int, str] = {
+            linha.id: linha.status
+            for linha in conn.execute(sa.text("SELECT id, status FROM media_assets"))
+        }
+        carta = conn.execute(
+            sa.text("SELECT referencia, resolvido_em FROM dlq WHERE job = :j"),
+            {"j": JOB_DOWNLOAD_AUDIO},
+        ).one()
+    assert status[quebrado] == "falha"
+    assert status[saudavel] == "baixado"
+    assert carta.referencia == str(quebrado)
+    assert carta.resolvido_em is None
+
+    def baixar_agora_funciona(url: str, destino_sem_ext: Path) -> InfoDownload:
+        caminho = destino_sem_ext.with_suffix(".wav")
+        caminho.write_bytes(clipe)
+        return InfoDownload(caminho=caminho, duracao_seg=5295, event_date=None)
+
+    retentativa = executar_download_audio(
+        banco, tmp_path, baixadores={"youtube": baixar_agora_funciona}, reprocessar_falhas=True
+    )
+    assert retentativa.baixados == 1
+    with banco.connect() as conn:
+        carta = conn.execute(
+            sa.text("SELECT resolvido_em FROM dlq WHERE job = :j"),
+            {"j": JOB_DOWNLOAD_AUDIO},
+        ).one()
+    assert carta.resolvido_em is not None
+
+
+def test_download_ri_recusa_pagina_de_erro_html(tmp_path: Path) -> None:
+    """O RI pode devolver 200 com HTML de erro (o rad faz isso — fixture real);
+    gravar HTML como 'áudio' seria corrupção silenciosa do corpus."""
+    from ingestion.download_audio import ConteudoNaoAudio, classificar_audio
+
+    html_real = (FIXTURES / "rad_erro_protocolo_inexistente.html").read_bytes()
+    with pytest.raises(ConteudoNaoAudio):
+        classificar_audio(html_real)
+    # os três formatos reais vistos na Fase 0: mp3 com ID3 (Iguatemi), wav (clipe), m4a
+    assert classificar_audio(b"ID3\x04\x00\x00" + b"\x00" * 64) == "mp3"
+    assert (
+        classificar_audio((FIXTURES / "clipe_call_direcional_2t23.wav").read_bytes()) == "wav"
+    )
+    assert classificar_audio(b"\x00\x00\x00 ftypM4A \x00" + b"\x00" * 64) == "m4a"
+
+
 @pytest.mark.integration
 def test_transcript_exige_exatamente_uma_origem(banco: sa.Engine) -> None:
     """CHECK exatamente-um-de (media_asset_id, document_id): transcrição órfã ou
