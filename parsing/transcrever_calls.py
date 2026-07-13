@@ -206,6 +206,7 @@ def rodar_worker(
 ) -> None:
     """Dispara o worker no env isolado (uv resolve o torch ~2.8 que o whisperx pina)."""
     import os
+    import sys
 
     comando = [
         "uv",
@@ -213,6 +214,23 @@ def rodar_worker(
         "--no-project",
         "--with",
         WHISPERX_PINADO,
+    ]
+    if device == "cuda" and sys.platform == "win32":
+        # wheels do PyPI no Windows são CPU-only; a RTX 5080 (validada 2026-07-13)
+        # exige as builds cu128 do index da PyTorch
+        comando += [
+            "--with",
+            "torch==2.8.0+cu128",
+            "--with",
+            "torchaudio==2.8.0+cu128",
+            "--with",
+            "torchvision==0.23.0+cu128",
+            "--index",
+            "https://download.pytorch.org/whl/cu128",
+            "--index-strategy",
+            "unsafe-best-match",
+        ]
+    comando += [
         "python",
         str(WORKER),
         "--entrada",
