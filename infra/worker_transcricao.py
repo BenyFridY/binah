@@ -14,9 +14,12 @@ motor com o seu env:
     uv run --no-project --with whisperx==3.8.6 python infra/worker_transcricao.py \
         --entrada DIR --saida DIR [--device cuda] [--hf-token TOK] [--limite N]
 
+Os modelos são carregados UMA vez e reusados (itens agrupados por idioma):
+carregar large-v3 + alinhador + pyannote a cada item fragmentava a VRAM e
+estourou OOM na 4ª call com diarização em GPU de 16 GB (visto em 2026-07-13).
 Retomável: itens com saída já gravada são pulados (re-rodar não repete GPU).
-Diarização (pyannote 3.1) só com --hf-token; sem ele diarizado=false e a
-passada diarizada futura convive como versao_pipeline nova (§7.4).
+Diarização (pyannote community-1) só com --hf-token; sem ele diarizado=false e
+a passada diarizada futura convive como versao_pipeline nova (§7.4).
 """
 
 from __future__ import annotations
@@ -36,33 +39,70 @@ MODELO_PADRAO = "large-v3"  # pinado (§7.4) — o mesmo do parsing/transcrever_
 MODELO_DIARIZACAO = "pyannote/speaker-diarization-community-1"
 
 
-def transcrever(
-    caminho: Path,
-    modelo: str,
-    device: str,
-    compute_type: str,
-    hf_token: str | None,
-    idioma: str,
-) -> dict[str, Any]:
-    import whisperx  # type: ignore[import-not-found]  # só existe no env do worker
+class Motores:
+    """Modelos carregados uma vez por (device, idioma) e reusados item a item."""
 
-    audio = whisperx.load_audio(str(caminho))
-    asr = whisperx.load_model(modelo, device, compute_type=compute_type, language=idioma)
-    resultado: dict[str, Any] = asr.transcribe(audio, batch_size=8)
-    alinhador, metadados = whisperx.load_align_model(language_code=idioma, device=device)
-    resultado = whisperx.align(
-        resultado["segments"], alinhador, metadados, audio, device, return_char_alignments=False
-    )
-    if hf_token:
-        # whisperx 3.8.6: o submódulo não é importado no __init__ e o argumento
-        # chama-se `token` (a API antiga `use_auth_token` morreu — visto em 2026-07-13)
-        from whisperx import diarize
+    def __init__(self, modelo: str, device: str, compute_type: str, hf_token: str | None):
+        import whisperx  # type: ignore[import-not-found]  # só existe no env do worker
 
-        diarizador = diarize.DiarizationPipeline(
-            model_name=MODELO_DIARIZACAO, token=hf_token, device=device
+        self._wx = whisperx
+        self._modelo = modelo
+        self._device = device
+        self._compute_type = compute_type
+        self._idioma: str | None = None
+        self._asr: Any = None
+        self._alinhador: Any = None
+        self._metadados: Any = None
+        self._diarizador: Any = None
+        if hf_token:
+            # whisperx 3.8.6: submódulo fora do __init__ e argumento `token`
+            # (a API antiga use_auth_token morreu — visto em 2026-07-13)
+            from whisperx import diarize
+
+            self._assign = diarize.assign_word_speakers
+            self._diarizador = diarize.DiarizationPipeline(
+                model_name=MODELO_DIARIZACAO, token=hf_token, device=device
+            )
+
+    def preparar_idioma(self, idioma: str) -> None:
+        """Troca de idioma recarrega ASR+alinhador (itens vêm agrupados p/ isso ser raro)."""
+        if idioma == self._idioma:
+            return
+        self._asr = self._alinhador = self._metadados = None
+        self._liberar_vram()
+        self._asr = self._wx.load_model(
+            self._modelo, self._device, compute_type=self._compute_type, language=idioma
         )
-        resultado = diarize.assign_word_speakers(diarizador(audio), resultado)
-    return resultado
+        self._alinhador, self._metadados = self._wx.load_align_model(
+            language_code=idioma, device=self._device
+        )
+        self._idioma = idioma
+
+    def transcrever(self, caminho: Path, batch_size: int) -> dict[str, Any]:
+        audio = self._wx.load_audio(str(caminho))
+        resultado: dict[str, Any] = self._asr.transcribe(audio, batch_size=batch_size)
+        resultado = self._wx.align(
+            resultado["segments"],
+            self._alinhador,
+            self._metadados,
+            audio,
+            self._device,
+            return_char_alignments=False,
+        )
+        if self._diarizador is not None:
+            resultado = self._assign(self._diarizador(audio), resultado)
+        del audio
+        self._liberar_vram()
+        return resultado
+
+    def _liberar_vram(self) -> None:
+        import gc
+
+        import torch
+
+        gc.collect()
+        if self._device == "cuda":
+            torch.cuda.empty_cache()
 
 
 def main() -> int:
@@ -73,6 +113,7 @@ def main() -> int:
     parser.add_argument("--compute-type", default=None, help="padrão: float16 em cuda, int8 em cpu")
     parser.add_argument("--hf-token", default=None)
     parser.add_argument("--limite", type=int, default=None)
+    parser.add_argument("--batch-size", type=int, default=8)
     args = parser.parse_args()
 
     compute_type = args.compute_type or ("float16" if args.device == "cuda" else "int8")
@@ -80,7 +121,10 @@ def main() -> int:
     modelo = manifesto.get("modelo", MODELO_PADRAO)
     args.saida.mkdir(parents=True, exist_ok=True)
 
-    itens = manifesto["itens"][: args.limite]
+    # agrupados por idioma: trocar ASR/alinhador é caro (recarga de modelo na VRAM)
+    itens = sorted(manifesto["itens"], key=lambda i: i.get("idioma") or "pt")
+    itens = itens[: args.limite]
+    motores = Motores(modelo, args.device, compute_type, args.hf_token)
     feitos = pulados = falhas = 0
     for item in itens:
         destino = args.saida / f"{item['media_asset_id']}.json.gz"
@@ -89,14 +133,8 @@ def main() -> int:
             continue
         inicio = time.time()
         try:
-            resultado = transcrever(
-                args.entrada / item["arquivo"],
-                modelo=modelo,
-                device=args.device,
-                compute_type=compute_type,
-                hf_token=args.hf_token,
-                idioma=item.get("idioma") or "pt",
-            )
+            motores.preparar_idioma(item.get("idioma") or "pt")
+            resultado = motores.transcrever(args.entrada / item["arquivo"], args.batch_size)
             corpo = {
                 "media_asset_id": item["media_asset_id"],
                 "modelo": modelo,
