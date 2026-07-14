@@ -86,7 +86,9 @@ def upgrade() -> None:
             ["fre_doc_id"], ["fre_docs.id"], name=op.f("fk_fre_fatores_fre_doc_id_fre_docs")
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_fre_fatores")),
-        sa.UniqueConstraint("fre_doc_id", "secao", "ordem", name=op.f("uq_fre_fatores_fre_doc_id")),
+        sa.UniqueConstraint(
+            "fre_doc_id", "secao", "parser_versao", "ordem", name=op.f("uq_fre_fatores_fre_doc_id")
+        ),
     )
     op.create_index("ix_fre_fatores_fre_doc_id", "fre_fatores", ["fre_doc_id"], unique=False)
     op.create_table(

@@ -754,7 +754,7 @@ class FreFator(Base):
 
     __tablename__ = "fre_fatores"
     __table_args__ = (
-        UniqueConstraint("fre_doc_id", "secao", "ordem"),
+        UniqueConstraint("fre_doc_id", "secao", "parser_versao", "ordem"),
         Index("ix_fre_fatores_fre_doc_id", "fre_doc_id"),
     )
 

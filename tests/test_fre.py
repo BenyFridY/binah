@@ -121,7 +121,7 @@ def test_migracao_cria_tabelas_fre(banco: sa.Engine) -> None:
         for t in ("fre_docs", "fre_fatores", "fre_par_diff")
     }
     assert ("id_doc",) in uniques["fre_docs"]
-    assert ("fre_doc_id", "secao", "ordem") in uniques["fre_fatores"]
+    assert ("fre_doc_id", "secao", "parser_versao", "ordem") in uniques["fre_fatores"]
     assert ("company_id", "ano_a", "ano_b", "versao_pipeline") in uniques["fre_par_diff"]
 
 
@@ -358,3 +358,169 @@ def test_download_fre_por_magic_bytes_e_dlq(banco: sa.Engine, tmp_path: Path) ->
         )
     assert resultado.baixados == 0
     assert resultado.falhas == 0
+
+
+# ------------------------------------------ extração, limpeza e segmentação
+
+
+def _pacote_novo_em_memoria() -> bytes:
+    """Empacota o recorte REAL do XML novo num ZIP (conteúdo real, zip nosso)."""
+    import io
+    import zipfile
+
+    xml = (FIXTURES / "fre_xml_novo_recorte_real_021350_2025v3.xml").read_bytes()
+    pacote = io.BytesIO()
+    with zipfile.ZipFile(pacote, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("021350FRE31-12-2025v3.xml", xml)
+    return pacote.getvalue()
+
+
+def test_extrai_pdf_da_secao_41_dos_dois_conteineres() -> None:
+    """Era NOVA (2023+: XML plano, tag DescricaoFatoresRisco) e era ANTIGA
+    (2021-22: .fre aninhado, quadro 805): as duas devolvem o PDF da 4.1, com
+    o invariante de conteúdo ancorado (^4.1 — '14.1' não passa)."""
+    from parsing.parse_fre import SecaoNaoEncontrada, extrair_pdf_secao_41
+
+    pdf_novo = extrair_pdf_secao_41(_pacote_novo_em_memoria())
+    assert pdf_novo[:5] == b"%PDF-"
+    assert pdf_novo == (FIXTURES / "fre_41_direcional_2025v3.pdf").read_bytes()
+
+    pdf_antigo = extrair_pdf_secao_41(
+        (FIXTURES / "fre_pacote_antigo_recorte_real_021350_2021.zip").read_bytes()
+    )
+    assert pdf_antigo[:5] == b"%PDF-"
+    assert pdf_antigo == (FIXTURES / "fre_41_direcional_2021.pdf").read_bytes()
+
+    # pacote sem a seção -> falha explícita, nunca silêncio
+    import io
+    import zipfile
+
+    vazio = io.BytesIO()
+    with zipfile.ZipFile(vazio, "w") as z:
+        z.writestr("021350FRE31-12-2025v9.xml", b"<XmlFormularioReferencia/>")
+    with pytest.raises(SecaoNaoEncontrada):
+        extrair_pdf_secao_41(vazio.getvalue())
+
+
+def test_segmenta_fatores_do_pdf_real() -> None:
+    """O 4.1 real da Direcional 2025: preâmbulo em bucket próprio, categorias
+    do Anexo 24, dezenas de fatores com título-frase e corpo; offsets apontam
+    para o markdown limpo; duas passadas = mesmo resultado (determinístico)."""
+    from parsing.parse_fre import parsear_secao_41
+
+    pdf = (FIXTURES / "fre_41_direcional_2025v3.pdf").read_bytes()
+    resultado = parsear_secao_41(pdf)
+    fatores = [f for f in resultado.fatores if f.bucket == "fator"]
+    preambulo = [f for f in resultado.fatores if f.bucket == "preambulo"]
+
+    assert len(preambulo) >= 1
+    assert 40 <= len(fatores) <= 90
+    categorias = {f.categoria for f in fatores}
+    assert all(c and c[0].isalpha() and c[1] == ")" for c in categorias)
+    assert any(c is not None and c.startswith("a)") for c in categorias)
+    assert all(f.titulo and len(f.titulo) >= 25 for f in fatores)
+    assert all(len(f.corpo) >= 40 for f in fatores)
+    # offsets apontam p/ o markdown limpo
+    f0 = fatores[0]
+    assert resultado.markdown[f0.offset_inicio : f0.offset_fim] == f0.corpo
+    # determinismo
+    de_novo = parsear_secao_41(pdf)
+    assert [f.hash for f in de_novo.fatores] == [f.hash for f in resultado.fatores]
+
+    # PDF que NÃO é uma seção 4.1 (FR real da Petrobras) -> quarentena explícita
+    from parsing.parse_fre import SegmentacaoForaDosInvariantes
+
+    fr = (FIXTURES / "fr_petrobras_1470713.pdf").read_bytes()
+    with pytest.raises(SegmentacaoForaDosInvariantes):
+        parsear_secao_41(fr)
+
+
+def test_limpeza_remove_lixo_de_pagina_hash_estavel_entre_anos() -> None:
+    """Teste de aceitação da revisão adversarial, com a régua do dado real:
+    entre 2024→2025 a paginação/rodapés mudam inteiros — sem a limpeza o hash
+    de TODO fator mudaria; com ela, a maioria dos fatores não-alterados casa
+    por hash EXATO (medido: 48/64). Bônus registrado: 2023 v1 x v10 (mesmo ano)
+    tem REESCRITA REAL da 4.1 — reapresentação intra-ano é sinal futuro."""
+    from parsing.parse_fre import parsear_secao_41
+
+    a = parsear_secao_41((FIXTURES / "fre_41_direcional_2024.pdf").read_bytes())
+    b = parsear_secao_41((FIXTURES / "fre_41_direcional_2025v3.pdf").read_bytes())
+    fatores_a = {f.hash for f in a.fatores if f.bucket == "fator"}
+    fatores_b = [f for f in b.fatores if f.bucket == "fator"]
+    iguais = sum(1 for f in fatores_b if f.hash in fatores_a)
+    assert iguais / len(fatores_b) >= 0.6, (
+        f"só {iguais}/{len(fatores_b)} fatores com hash igual entre 2024 e 2025 - "
+        "a limpeza de lixo de página está incompleta"
+    )
+
+    # formas de RODAPÉ (a prosa legítima cita "neste Formulário de Referência")
+    lixo = ("PÁGINA:", "Versão : ", "Formulário de Referência - 20")
+    for resultado in (a, b):
+        for f in resultado.fatores:
+            assert not any(padrao in f.corpo for padrao in lixo), f.corpo[:200]
+
+    # mesmo ano, v1 x v10: títulos casam em massa, mas o CONTEÚDO foi revisto
+    # de verdade (frases novas) — fato real registrado, não defeito de limpeza
+    v1 = parsear_secao_41((FIXTURES / "fre_41_direcional_2023v1.pdf").read_bytes())
+    v10 = parsear_secao_41((FIXTURES / "fre_41_direcional_2023.pdf").read_bytes())
+
+    def chave(f: object) -> str:
+        return " ".join((getattr(f, "titulo", None) or "").casefold().split())
+
+    titulos_v1 = {chave(f) for f in v1.fatores if f.bucket == "fator"}
+    casados = sum(1 for f in v10.fatores if f.bucket == "fator" and chave(f) in titulos_v1)
+    assert casados >= 40
+
+
+@pytest.mark.integration
+def test_job_parse_fre_idempotente_e_quarentena(banco: sa.Engine, tmp_path: Path) -> None:
+    """Job: fre_doc baixado -> fatores gravados + status parseado; re-run não
+    duplica; pacote sem seção 4.1 vira carta na DLQ (quarentena explícita)."""
+    import shutil
+
+    from core.models import Company, DeadLetter, FreDoc, FreFator
+    from parsing.parse_fre import JOB_PARSE_FRE, executar_parse_fre
+
+    (tmp_path / "fre/2021").mkdir(parents=True)
+    shutil.copy(
+        FIXTURES / "fre_pacote_antigo_recorte_real_021350_2021.zip",
+        tmp_path / "fre/2021/114519.zip",
+    )
+    (tmp_path / "fre/2025").mkdir(parents=True)
+    (tmp_path / "fre/2025/159999.zip").write_bytes(b"PKlixo")
+
+    with Session(banco) as sessao, sessao.begin():
+        direcional = Company(
+            codigo_cvm=21350, cnpj="0" * 14, nome_pregao="DIRECIONAL", situacao="ATIVO"
+        )
+        sessao.add(direcional)
+        sessao.flush()
+        bom = _fre_doc(sessao, id_doc=114519, ano=2021, versao=6, company_id=direcional.id)
+        ruim = _fre_doc(sessao, id_doc=159999, ano=2025, versao=1, company_id=direcional.id)
+        sessao.execute(
+            sa.update(FreDoc)
+            .where(FreDoc.id == bom)
+            .values(status="baixado", raw_path="fre/2021/114519.zip")
+        )
+        sessao.execute(
+            sa.update(FreDoc)
+            .where(FreDoc.id == ruim)
+            .values(status="baixado", raw_path="fre/2025/159999.zip")
+        )
+
+    resultado = executar_parse_fre(banco, raiz=tmp_path)
+    assert resultado.parseados == 1
+    assert resultado.falhas == 1
+
+    with Session(banco) as sessao:
+        assert sessao.query(FreDoc).filter_by(id_doc=114519).one().status == "parseado"
+        n_fatores = sessao.query(FreFator).count()
+        assert n_fatores >= 40
+        carta = sessao.query(DeadLetter).filter_by(job=JOB_PARSE_FRE, referencia="159999").one()
+        assert carta.resolvido_em is None
+
+    # idempotente: re-run não re-parseia nem duplica (o falho tem carta aberta)
+    resultado = executar_parse_fre(banco, raiz=tmp_path)
+    assert resultado.parseados == 0
+    with Session(banco) as sessao:
+        assert sessao.query(FreFator).count() == n_fatores
