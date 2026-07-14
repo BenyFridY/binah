@@ -1,8 +1,9 @@
-# metricas_alias seed v1 — curado em 2026-07-14 (Fase 0 da Etapa 9) a partir das
+# metricas_alias seed v2 — curado em 2026-07-14 (Fase 0 da Etapa 9) a partir das
 # 247 guidances reais extraídas das 54 calls. Agrupamento CONSERVADOR: só sinônimos
 # inequívocos; ambíguo fica sem mapa (singleton nunca vira "promessa abandonada").
 # O código só normaliza casefold/trim/espaços; TODO agrupamento semântico vive aqui.
 # Editar este arquivo exige bump de versão do pipeline de sinais (§7.4).
+# v2 (2026-07-14): sem mudança de conteúdo — acompanha o bump do seed de speakers.
 # Separador ';' porque métricas contêm vírgulas. Encoding UTF-8.
 codigo_cvm;empresa;alias;canonico
 21350;DIRECIONAL;VSO (velocidade de vendas);VSO

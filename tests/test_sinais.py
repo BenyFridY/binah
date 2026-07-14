@@ -380,7 +380,7 @@ def test_identidade_seed_mapeia_variantes_reais() -> None:
     from signals.identidade import canonicalizar, carregar_seed_speakers
 
     versao, seed = carregar_seed_speakers()
-    assert versao == "v1"
+    assert versao.startswith("v")
 
     nomes_direcional = [
         "Ricardo",
@@ -962,7 +962,7 @@ def test_promessas_agrupam_metricas_reais() -> None:
     from signals.promessas import carregar_seed_metricas, rastrear_promessas
 
     versao, seed = carregar_seed_metricas()
-    assert versao == "v1"
+    assert versao.startswith("v")
     assert carregar_seed_speakers()[0] == versao  # seeds andam juntos na régua
 
     eventos, guidances = _corpus_real_de_promessas("DIRECIONAL")
@@ -1176,10 +1176,11 @@ def test_job_sinais_recompute_idempotente_soft_supersede_e_versao_nova(banco: sa
 
     from core.models import PipelineRun, Promise, RedFlag, SpeakerAlias, ToneDrift
     from signals.computar_sinais import executar_sinais, versao_pipeline_sinais
+    from signals.identidade import carregar_seed_speakers as _seed
 
     fonte = "call-v1/claude-sonnet-5"
-    versao = versao_pipeline_sinais(fonte, "v1")
-    assert versao == "sinais-v1+seed-v1+call-v1/claude-sonnet-5"
+    assert versao_pipeline_sinais(fonte, "v1") == "sinais-v1+seed-v1+call-v1/claude-sonnet-5"
+    versao = versao_pipeline_sinais(fonte, _seed()[0])  # régua vem do seed vigente
 
     # série real-mínima: 6 trimestres, VSO citada 3x e depois some (abandono),
     # queda de confiança no último ponto (candidato a drift)

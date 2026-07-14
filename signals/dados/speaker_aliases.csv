@@ -1,6 +1,10 @@
-# speaker_aliases seed v1 — curado em 2026-07-14 (Fase 0 da Etapa 9) a partir das
+# speaker_aliases seed v2 — curado em 2026-07-14 (Fase 0 da Etapa 9) a partir das
 # apresentações reais das 54 calls (participantes extraídos + tone_scores observados).
 # Editar este arquivo exige bump de versão do pipeline de sinais (§7.4).
+# v2 (2026-07-14): + 'Charles Marr' -> Shaun Usmar. Evidência: a abertura das 4
+#   calls da Vale lista a MESMA equipe; a vaga 'CEO da Vale Base Metals' sai como
+#   Sean Usmar (t143/t144), Sean Usman (t146) e 'Charles Marr' na faixa do
+#   intérprete EN (t141) — mesmo humano, nome mutilado pela tradução simultânea.
 # Separador ';' porque cargo contém vírgulas. Encoding UTF-8.
 codigo_cvm;empresa;alias;canonico;cargo
 21350;DIRECIONAL;Ricardo Ribeiro Valadares Gontijo;Ricardo Ribeiro Valadares Gontijo;CEO
@@ -33,6 +37,7 @@ codigo_cvm;empresa;alias;canonico;cargo
 4170;VALE;Shaun Usmar;Shaun Usmar;CEO Vale Base Metals
 4170;VALE;Sean Usmar;Shaun Usmar;CEO Vale Base Metals
 4170;VALE;Sean Usman;Shaun Usmar;CEO Vale Base Metals
+4170;VALE;Charles Marr;Shaun Usmar;CEO Vale Base Metals
 4170;VALE;Rogério Nogueira;Rogério Nogueira;VP Executivo Comercial e Desenvolvimento
 4170;VALE;Carlos Medeiros;Carlos Medeiros;VP Executivo de Operações
 5410;WEG;André Luiz Rodrigues;André Luiz Rodrigues;Diretor Superintendente Administrativo Financeiro
