@@ -387,6 +387,268 @@ class ToneScore(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class SpeakerAlias(Base):
+    """Identidade canônica de porta-voz por empresa — Etapa 9 (desvio registrado).
+
+    O ASR gera variantes do MESMO executivo entre calls ("Ricardo" / "Ricardo
+    Gontijo" / "Ricardo Ribeiro Valadares"; typos como "Gontígio") e matching
+    por string provou-se insuficiente (revisão adversarial da Etapa 9). O seed
+    é CURADO (signals/dados/speaker_aliases.csv, dado versionado no repo) e
+    materializado aqui para os consumidores (tone_drifts, corporate_events,
+    dossiê §16.1). Sem identidade persistida, `versao_pipeline` em linha
+    derivada apontaria para um canônico que só existe em memória (§7.4).
+    Append-only por `versao_seed`; editar o seed exige bump de versão.
+    """
+
+    __tablename__ = "speaker_aliases"
+    __table_args__ = (UniqueConstraint("company_id", "alias", "versao_seed"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    alias: Mapped[str]
+    canonico: Mapped[str]
+    cargo: Mapped[str | None]
+    versao_seed: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class CorporateEvent(Base):
+    """Evento societário/de série — dado de primeira classe (§12.1, §12.2).
+
+    Adiada desde a Etapa 1 (dependia de documents); nasce na Etapa 9 para os
+    eventos DERIVADOS da série de calls: troca de porta-voz (§7.3 — reinicia a
+    régua e é marcador do dossiê §16.1) e retirada geral de guidance (agregador
+    das flags individuais; a taxonomia §13.1 é fechada e não ganha tipo novo).
+    Desvios registrados: `fonte_transcript_id` além do `fonte_document_id` do
+    §12.2 (evento detectado em call); `referencia` + `versao_pipeline` = chave
+    de recompute idempotente; saída de porta-voz no fim da série nasce
+    `provisorio` e reaparição gera evento `revertido` que a supersede —
+    soft-supersede via `vigente`/`superseded_em` (nada é deletado).
+    """
+
+    __tablename__ = "corporate_events"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_id", "tipo", "referencia", "versao_pipeline",
+            postgresql_nulls_not_distinct=True,
+        ),
+        CheckConstraint(
+            "(fonte_document_id IS NULL) OR (fonte_transcript_id IS NULL)",
+            name="fonte_unica",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    tipo: Mapped[str]
+    data: Mapped[date | None] = mapped_column(Date)
+    periodo: Mapped[str | None]
+    descricao: Mapped[str] = mapped_column(Text)
+    referencia: Mapped[str]
+    fonte_document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    fonte_transcript_id: Mapped[int | None] = mapped_column(ForeignKey("transcripts.id"))
+    detalhe: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(
+        Enum("detectado", "provisorio", "revertido", name="corporate_event_status",
+             native_enum=False, create_constraint=True, validate_strings=True)
+    )
+    vigente: Mapped[bool]
+    superseded_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    versao_pipeline: Mapped[str | None]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class RedFlag(Base):
+    """Red flag da taxonomia FECHADA §13.1 (§12.2) — Etapa 9.
+
+    v0 emite `promessa_abandonada` (rastreador); a tabela já nasce pronta para
+    os demais detectores (reapresentacao, evasao_qa_recorrente, ...). Desvios
+    registrados: origem exatamente-um-de (documento, transcript) como em
+    extractions; evidência de áudio usa `timestamp_inicio_seg` no lugar de
+    `pagina`; `periodo_abertura/_resolucao` porque a série de calls ordena por
+    período do título (21/120 scores sem data — achado da Fase 0). `ativa` é o
+    estado no MUNDO (reaparição resolve); `vigente` é o soft-supersede do
+    recompute — linha não regenerada é inativada, nunca apagada.
+    """
+
+    __tablename__ = "red_flags"
+    __table_args__ = (
+        CheckConstraint(
+            "(doc_origem_id IS NULL) != (transcript_origem_id IS NULL)", name="uma_origem"
+        ),
+        UniqueConstraint("company_id", "tipo", "referencia", "versao_pipeline"),
+        Index("ix_red_flags_company_id_ativa", "company_id", "ativa"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    tipo: Mapped[str] = mapped_column(
+        Enum(
+            "troca_auditor", "ressalva_auditor", "saida_executivo", "atraso_balanco",
+            "reapresentacao", "guidance_retirado", "promessa_abandonada",
+            "evasao_qa_recorrente", "linguagem_alavancagem", "mudanca_fator_risco",
+            "partes_relacionadas", "mudanca_politica_contabil",
+            name="red_flag_tipo", native_enum=False, create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    severidade: Mapped[str] = mapped_column(
+        Enum("alta", "media", "baixa", name="red_flag_severidade", native_enum=False,
+             create_constraint=True, validate_strings=True)
+    )
+    doc_origem_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    transcript_origem_id: Mapped[int | None] = mapped_column(ForeignKey("transcripts.id"))
+    trecho: Mapped[str | None] = mapped_column(Text)
+    pagina: Mapped[int | None]
+    timestamp_inicio_seg: Mapped[float | None]
+    referencia: Mapped[str]
+    ativa: Mapped[bool]
+    periodo_abertura: Mapped[str]
+    periodo_resolucao: Mapped[str | None]
+    data_abertura: Mapped[date | None] = mapped_column(Date)
+    data_resolucao: Mapped[date | None] = mapped_column(Date)
+    vigente: Mapped[bool]
+    superseded_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    versao_pipeline: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Promise(Base):
+    """Promessa/meta declarada pelo management (§12.2) — Etapa 9.
+
+    v0: uma promessa por (empresa, métrica CANÔNICA) — a métrica vem do
+    agrupamento determinístico das guidances extraídas das calls com o seed
+    curado signals/dados/metricas_alias.csv (§14: LLM extrai, código agrupa).
+    `texto_original`/`trecho` = 1ª citação observada, com timestamp de áudio.
+    Desvios registrados: origem document|transcript (call não é documento);
+    `periodo_origem` pelo título. FRs de guidance (296 no corpus) ficam para
+    fr-v2 — ExtracaoFatoRelevante não tem métrica estruturada.
+    """
+
+    __tablename__ = "promises"
+    __table_args__ = (
+        CheckConstraint(
+            "(doc_origem_id IS NULL) != (transcript_origem_id IS NULL)", name="uma_origem"
+        ),
+        UniqueConstraint("company_id", "metrica", "versao_pipeline"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    metrica: Mapped[str]
+    texto_original: Mapped[str] = mapped_column(Text)
+    prazo_declarado: Mapped[str | None]
+    doc_origem_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    transcript_origem_id: Mapped[int | None] = mapped_column(ForeignKey("transcripts.id"))
+    trecho: Mapped[str] = mapped_column(Text)
+    pagina: Mapped[int | None]
+    timestamp_inicio_seg: Mapped[float | None]
+    periodo_origem: Mapped[str]
+    vigente: Mapped[bool]
+    superseded_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    versao_pipeline: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PromiseStatus(Base):
+    """Status da promessa por período (§12.2, taxonomia §13.3) — Etapa 9.
+
+    Derivado por CÓDIGO sobre a série de citações: citada → `pendente`;
+    valor numérico parseável mudou → `revisada` (proxy determinístico do
+    "alterou a meta explicitamente"); citada ≥3 períodos e ausente ≥2 períodos
+    válidos consecutivos → `abandonada_silenciosamente` (red flag §13.1).
+    Ausência SÓ conta em call existente, não-degradada e do mesmo event_type
+    em que a métrica era citada (revisão adversarial). `cumprida` fica fora do
+    v0 (exigiria casar com financials §15.6) — Etapa 10 pode setar via revisão
+    humana. `detalhe` guarda os contadores da decisão (auditoria).
+    """
+
+    __tablename__ = "promise_status"
+    __table_args__ = (
+        UniqueConstraint("promise_id", "periodo"),
+        CheckConstraint(
+            "(evidencia_doc_id IS NULL) OR (evidencia_transcript_id IS NULL)",
+            name="evidencia_unica",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    promise_id: Mapped[int] = mapped_column(ForeignKey("promises.id"))
+    periodo: Mapped[str]
+    status: Mapped[str] = mapped_column(
+        Enum(
+            "cumprida", "pendente", "abandonada_silenciosamente", "revisada",
+            name="promise_status_status", native_enum=False, create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    evidencia_doc_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
+    evidencia_transcript_id: Mapped[int | None] = mapped_column(ForeignKey("transcripts.id"))
+    valor: Mapped[str | None]
+    trecho: Mapped[str | None] = mapped_column(Text)
+    timestamp_inicio_seg: Mapped[float | None]
+    detalhe: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    vigente: Mapped[bool]
+    superseded_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    versao_pipeline: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ToneDrift(Base):
+    """Drift de tom por (evento, speaker canônico, dimensão) — Etapa 9 (desvio registrado).
+
+    O §12.2 não define onde o drift materializa; o motor §13.2 e o dossiê
+    §16.1 precisam ler de algum lugar (precedente: financials_derived).
+    Estatística do §7.3 com as correções da revisão adversarial: baseline em
+    janela móvel K=8 preferindo mesmo event_type (n mínimo 4, senão
+    `em_formacao`), sigma com piso 0,5 + componente pooled p/ n<8, `z` assinado
+    na direção de piora, candidato >=1,5 sigma (2,0 se incerto/degradado) e
+    confirmação do episódio contra o baseline CONGELADO do candidato
+    (`prev_transcript_id` = evento confirmador anterior; gap ≤ 2 trimestres).
+    Colunas de auditoria explicam cada veredito sem recomputar.
+    """
+
+    __tablename__ = "tone_drifts"
+    __table_args__ = (
+        UniqueConstraint("transcript_id", "speaker", "dimensao", "versao_pipeline"),
+        Index("ix_tone_drifts_company_id_speaker", "company_id", "speaker"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    transcript_id: Mapped[int] = mapped_column(ForeignKey("transcripts.id"))
+    speaker: Mapped[str]
+    cargo: Mapped[str | None]
+    dimensao: Mapped[str] = mapped_column(
+        Enum("confianca", "hedging", "evasao", "especificidade",
+             name="tone_drift_dimensao", native_enum=False, create_constraint=True,
+             validate_strings=True)
+    )
+    periodo: Mapped[str | None]
+    event_type: Mapped[str]
+    nota: Mapped[int]
+    media_baseline: Mapped[float | None]
+    sigma: Mapped[float | None]
+    n_baseline: Mapped[int]
+    tier_baseline: Mapped[str] = mapped_column(
+        Enum("mesmo_tipo", "todos", "em_formacao", name="tone_drift_tier",
+             native_enum=False, create_constraint=True, validate_strings=True)
+    )
+    baseline_transcript_ids: Mapped[list[int] | None] = mapped_column(JSONB)
+    z: Mapped[float | None]
+    threshold: Mapped[float | None]
+    drift: Mapped[bool]
+    confirmado: Mapped[bool]
+    prev_transcript_id: Mapped[int | None] = mapped_column(ForeignKey("transcripts.id"))
+    ponto_incerto: Mapped[bool]
+    ponto_degradado: Mapped[bool]
+    dedup_speakers: Mapped[bool]
+    vigente: Mapped[bool]
+    superseded_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    versao_pipeline: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class DeadLetter(Base):
     """Fila de mortos genérica (§18: todo job tem DLQ) — uma carta por (job, referencia).
 
