@@ -35,15 +35,16 @@ from core.config import Settings
 from core.models import Company, FreDoc, FreFator, FreFatorCasamento, FreParDiff, RedFlag
 from extraction.extrair_fatos_relevantes import PRECOS_USD_POR_MTOKEN
 from extraction.schemas import ClassificacaoMudancaFator
-from ingestion.pipeline import registrar_execucao
+from ingestion.pipeline import registrar_carta_dlq, registrar_execucao
 from parsing.parse_fre import SECAO_41, VERSAO_SEGMENTADOR
 from parsing.pdf import versao_parser
 from signals.diff_fre import MATCHER_VERSAO, Casamento, FatorEntrada, casar_fatores
 
 JOB_DIFF_FRE = "diff_fre"
+TENTATIVAS_CLASSIFICACAO = 2  # §14: retry 1x -> carta
 VERSAO_DIFF = "fre-diff-v1"
 VERSAO_PROMPT_CLASSIFICACAO = "fre-class-v1"
-MAX_TOKENS_CLASSIFICACAO = 1024
+MAX_TOKENS_CLASSIFICACAO = 8192
 SEVERIDADE_MUDANCA_FATOR = "media"
 DESBALANCEIO_MAXIMO = 0.4
 
@@ -285,208 +286,230 @@ def executar_diff_fre(
 
         erros: dict[str, Any] = {}
         for par in pendentes[:limite]:
-            with Session(engine) as sessao, sessao.begin():
-                lado_a = _fatores_do_doc(sessao, par.doc_a.id, parser_prefixo)
-                lado_b = _fatores_do_doc(sessao, par.doc_b.id, parser_prefixo)
+            try:
+                with Session(engine) as sessao, sessao.begin():
+                    lado_a = _fatores_do_doc(sessao, par.doc_a.id, parser_prefixo)
+                    lado_b = _fatores_do_doc(sessao, par.doc_b.id, parser_prefixo)
 
-                motivo = None
-                if not lado_a or not lado_b:
-                    motivo = f"lado sem fatores (a={len(lado_a)}, b={len(lado_b)})"
-                elif (
-                    abs(len(lado_a) - len(lado_b)) / max(len(lado_a), len(lado_b))
-                    > DESBALANCEIO_MAXIMO
-                ):
-                    # sub-segmentação de um lado geraria dezenas de 'removidos'
-                    # falsos (caso real: GMAT 2025 rendeu 31 fatores vs 65 em
-                    # 2024 por negrito parcial no PDF) — melhor calar
-                    motivo = (
-                        f"desbalanceio suspeito de segmentação: a={len(lado_a)}, b={len(lado_b)}"
-                    )
-                quarentena = motivo is not None
-                status_par = "quarentena" if quarentena else "ok"
-                casamentos = [] if quarentena else casar_fatores(lado_a, lado_b)
-
-                valores_par = {
-                    "fre_doc_a_id": par.doc_a.id,
-                    "fre_doc_b_id": par.doc_b.id,
-                    "versao_a": par.doc_a.versao,
-                    "versao_b": par.doc_b.versao,
-                    "parser_versao": f"{parser_prefixo}+{VERSAO_SEGMENTADOR}",
-                    "matcher_versao": MATCHER_VERSAO,
-                    "status": status_par,
-                    "motivo_quarentena": motivo,
-                    "contadores": None,
-                    "vigente": True,
-                    "superseded_em": None,
-                }
-                linha_par = sessao.execute(
-                    insert(FreParDiff)
-                    .values(
-                        company_id=par.company.id,
-                        ano_a=par.ano_a,
-                        ano_b=par.ano_b,
-                        versao_pipeline=versao,
-                        criado_em=agora,
-                        **valores_par,
-                    )
-                    .on_conflict_do_update(
-                        index_elements=["company_id", "ano_a", "ano_b", "versao_pipeline"],
-                        set_=valores_par,
-                    )
-                    .returning(FreParDiff.id)
-                )
-                par_id = linha_par.scalar_one()
-                totais["pares"] += 1
-                if quarentena:
-                    totais["quarentenas"] += 1
-                    erros.setdefault("quarentenas", []).append(
-                        {
-                            "empresa": par.company.nome_pregao,
-                            "par": f"{par.ano_a}->{par.ano_b}",
-                            "motivo": motivo,
-                        }
-                    )
-
-                contadores: dict[str, int] = {}
-                vivos_casamento: set[tuple[int, int | None, int | None]] = set()
-                flags_escritas: set[str] = set()
-                for casamento in casamentos:
-                    contadores[casamento.status] = contadores.get(casamento.status, 0) + 1
-                    classificacao: str | None = None
-                    justificativa: str | None = None
-                    prompt_usado: str | None = None
-                    if casamento.status == "alterado" and casamento.hunks is not None:
-                        assert casamento.fator_a is not None
-                        assert casamento.fator_b is not None
-                        cache = _classificacao_em_cache(
-                            sessao, casamento.fator_a.hash, casamento.fator_b.hash
+                    motivo = None
+                    if not lado_a or not lado_b:
+                        motivo = f"lado sem fatores (a={len(lado_a)}, b={len(lado_b)})"
+                    elif (
+                        abs(len(lado_a) - len(lado_b)) / max(len(lado_a), len(lado_b))
+                        > DESBALANCEIO_MAXIMO
+                    ):
+                        # sub-segmentação de um lado geraria dezenas de 'removidos'
+                        # falsos (caso real: GMAT 2025 rendeu 31 fatores vs 65 em
+                        # 2024 por negrito parcial no PDF) — melhor calar
+                        motivo = (
+                            f"desbalanceio suspeito de segmentação:"
+                            f" a={len(lado_a)}, b={len(lado_b)}"
                         )
-                        if cache is not None:
-                            classificacao, justificativa = cache
-                        else:
-                            prompt = montar_prompt_classificacao(
-                                casamento.fator_a.titulo,
-                                casamento.fator_b.titulo,
-                                casamento.hunks,
-                            )
-                            chave = f"{par.company.codigo_cvm}:{par.ano_a}->{par.ano_b}"
-                            resposta = fabrica_chamador(chave, prompt)()
-                            classificacao = resposta.resposta.classificacao.value
-                            justificativa = resposta.resposta.justificativa
-                            custo += _custo_usd(
-                                modelo, resposta.tokens_entrada, resposta.tokens_saida
-                            )
-                            totais["llm"] += 1
-                        prompt_usado = VERSAO_PROMPT_CLASSIFICACAO
+                    quarentena = motivo is not None
+                    status_par = "quarentena" if quarentena else "ok"
+                    casamentos = [] if quarentena else casar_fatores(lado_a, lado_b)
 
-                    chave_casamento = (
-                        par_id,
-                        casamento.fator_a.id if casamento.fator_a else None,
-                        casamento.fator_b.id if casamento.fator_b else None,
-                    )
-                    vivos_casamento.add(chave_casamento)
-                    valores_casamento = {
-                        "status": casamento.status,
-                        "metodo": casamento.metodo,
-                        "score": casamento.score,
-                        "delta_ordem": casamento.delta_ordem,
-                        "mudanca_categoria": casamento.mudanca_categoria,
-                        "classificacao": classificacao,
-                        "justificativa": justificativa,
-                        "hunks": casamento.hunks,
-                        "llm_prompt_versao": prompt_usado,
+                    valores_par = {
+                        "fre_doc_a_id": par.doc_a.id,
+                        "fre_doc_b_id": par.doc_b.id,
+                        "versao_a": par.doc_a.versao,
+                        "versao_b": par.doc_b.versao,
+                        "parser_versao": f"{parser_prefixo}+{VERSAO_SEGMENTADOR}",
+                        "matcher_versao": MATCHER_VERSAO,
+                        "status": status_par,
+                        "motivo_quarentena": motivo,
+                        "contadores": None,
                         "vigente": True,
                         "superseded_em": None,
                     }
-                    sessao.execute(
-                        insert(FreFatorCasamento)
+                    linha_par = sessao.execute(
+                        insert(FreParDiff)
                         .values(
-                            par_id=par_id,
-                            fator_a_id=chave_casamento[1],
-                            fator_b_id=chave_casamento[2],
+                            company_id=par.company.id,
+                            ano_a=par.ano_a,
+                            ano_b=par.ano_b,
+                            versao_pipeline=versao,
                             criado_em=agora,
-                            **valores_casamento,
+                            **valores_par,
                         )
                         .on_conflict_do_update(
-                            index_elements=["par_id", "fator_a_id", "fator_b_id"],
-                            set_=valores_casamento,
+                            index_elements=["company_id", "ano_a", "ano_b", "versao_pipeline"],
+                            set_=valores_par,
                         )
+                        .returning(FreParDiff.id)
                     )
-                    totais["casamentos"] += 1
+                    par_id = linha_par.scalar_one()
+                    totais["pares"] += 1
+                    if quarentena:
+                        totais["quarentenas"] += 1
+                        erros.setdefault("quarentenas", []).append(
+                            {
+                                "empresa": par.company.nome_pregao,
+                                "par": f"{par.ano_a}->{par.ano_b}",
+                                "motivo": motivo,
+                            }
+                        )
 
-                    # red flag POR REGRA (novo/removido) e por materialidade
-                    abre_flag = casamento.status in ("novo", "removido") or (
-                        casamento.status == "alterado" and classificacao == "material"
-                    )
-                    if abre_flag:
-                        lado = casamento.fator_b or casamento.fator_a
-                        assert lado is not None
-                        referencia = f"{par.ano_a}->{par.ano_b}:{lado.hash_mascarado[:16]}"
-                        origem = par.doc_b.id if casamento.fator_b is not None else par.doc_a.id
-                        valores_flag = {
-                            "severidade": SEVERIDADE_MUDANCA_FATOR,
-                            "fre_doc_origem_id": origem,
-                            "trecho": _trecho_da_flag(casamento),
-                            "ativa": True,
-                            "periodo_abertura": str(par.ano_b),
+                    contadores: dict[str, int] = {}
+                    vivos_casamento: set[tuple[int, int | None, int | None]] = set()
+                    flags_escritas: set[str] = set()
+                    for casamento in casamentos:
+                        contadores[casamento.status] = contadores.get(casamento.status, 0) + 1
+                        classificacao: str | None = None
+                        justificativa: str | None = None
+                        prompt_usado: str | None = None
+                        if casamento.status == "alterado" and casamento.hunks is not None:
+                            assert casamento.fator_a is not None
+                            assert casamento.fator_b is not None
+                            cache = _classificacao_em_cache(
+                                sessao, casamento.fator_a.hash, casamento.fator_b.hash
+                            )
+                            if cache is not None:
+                                classificacao, justificativa = cache
+                            else:
+                                prompt = montar_prompt_classificacao(
+                                    casamento.fator_a.titulo,
+                                    casamento.fator_b.titulo,
+                                    casamento.hunks,
+                                )
+                                chave = f"{par.company.codigo_cvm}:{par.ano_a}->{par.ano_b}"
+                                ultima_falha: Exception | None = None
+                                for _tentativa in range(TENTATIVAS_CLASSIFICACAO):
+                                    try:
+                                        resposta = fabrica_chamador(chave, prompt)()
+                                        break
+                                    except Exception as exc:  # truncamento/JSON inválido reais
+                                        ultima_falha = exc
+                                else:
+                                    raise ultima_falha  # type: ignore[misc]
+                                classificacao = resposta.resposta.classificacao.value
+                                justificativa = resposta.resposta.justificativa
+                                custo += _custo_usd(
+                                    modelo, resposta.tokens_entrada, resposta.tokens_saida
+                                )
+                                totais["llm"] += 1
+                            prompt_usado = VERSAO_PROMPT_CLASSIFICACAO
+
+                        chave_casamento = (
+                            par_id,
+                            casamento.fator_a.id if casamento.fator_a else None,
+                            casamento.fator_b.id if casamento.fator_b else None,
+                        )
+                        vivos_casamento.add(chave_casamento)
+                        valores_casamento = {
+                            "status": casamento.status,
+                            "metodo": casamento.metodo,
+                            "score": casamento.score,
+                            "delta_ordem": casamento.delta_ordem,
+                            "mudanca_categoria": casamento.mudanca_categoria,
+                            "classificacao": classificacao,
+                            "justificativa": justificativa,
+                            "hunks": casamento.hunks,
+                            "llm_prompt_versao": prompt_usado,
                             "vigente": True,
                             "superseded_em": None,
                         }
                         sessao.execute(
-                            insert(RedFlag)
+                            insert(FreFatorCasamento)
                             .values(
-                                company_id=par.company.id,
-                                tipo="mudanca_fator_risco",
-                                referencia=referencia,
-                                versao_pipeline=versao,
+                                par_id=par_id,
+                                fator_a_id=chave_casamento[1],
+                                fator_b_id=chave_casamento[2],
                                 criado_em=agora,
-                                **valores_flag,
+                                **valores_casamento,
                             )
                             .on_conflict_do_update(
-                                index_elements=[
-                                    "company_id",
-                                    "tipo",
-                                    "referencia",
-                                    "versao_pipeline",
-                                ],
-                                set_=valores_flag,
+                                index_elements=["par_id", "fator_a_id", "fator_b_id"],
+                                set_=valores_casamento,
                             )
                         )
-                        flags_escritas.add(referencia)
-                        totais["flags"] += 1
+                        totais["casamentos"] += 1
 
-                # soft-supersede DENTRO do par recomputado
-                prefixo = f"{par.ano_a}->{par.ano_b}:"
-                for linha in sessao.execute(
-                    sa.select(FreFatorCasamento).where(
-                        FreFatorCasamento.par_id == par_id,
-                        FreFatorCasamento.vigente.is_(True),
+                        # red flag POR REGRA (novo/removido) e por materialidade
+                        abre_flag = casamento.status in ("novo", "removido") or (
+                            casamento.status == "alterado" and classificacao == "material"
+                        )
+                        if abre_flag:
+                            lado = casamento.fator_b or casamento.fator_a
+                            assert lado is not None
+                            referencia = f"{par.ano_a}->{par.ano_b}:{lado.hash_mascarado[:16]}"
+                            origem = par.doc_b.id if casamento.fator_b is not None else par.doc_a.id
+                            valores_flag = {
+                                "severidade": SEVERIDADE_MUDANCA_FATOR,
+                                "fre_doc_origem_id": origem,
+                                "trecho": _trecho_da_flag(casamento),
+                                "ativa": True,
+                                "periodo_abertura": str(par.ano_b),
+                                "vigente": True,
+                                "superseded_em": None,
+                            }
+                            sessao.execute(
+                                insert(RedFlag)
+                                .values(
+                                    company_id=par.company.id,
+                                    tipo="mudanca_fator_risco",
+                                    referencia=referencia,
+                                    versao_pipeline=versao,
+                                    criado_em=agora,
+                                    **valores_flag,
+                                )
+                                .on_conflict_do_update(
+                                    index_elements=[
+                                        "company_id",
+                                        "tipo",
+                                        "referencia",
+                                        "versao_pipeline",
+                                    ],
+                                    set_=valores_flag,
+                                )
+                            )
+                            flags_escritas.add(referencia)
+                            totais["flags"] += 1
+
+                    # soft-supersede DENTRO do par recomputado
+                    prefixo = f"{par.ano_a}->{par.ano_b}:"
+                    for linha in sessao.execute(
+                        sa.select(FreFatorCasamento).where(
+                            FreFatorCasamento.par_id == par_id,
+                            FreFatorCasamento.vigente.is_(True),
+                        )
+                    ).scalars():
+                        if (
+                            linha.par_id,
+                            linha.fator_a_id,
+                            linha.fator_b_id,
+                        ) not in vivos_casamento:
+                            linha.vigente = False
+                            linha.superseded_em = agora
+                            totais["superseded"] += 1
+                    for flag in sessao.execute(
+                        sa.select(RedFlag).where(
+                            RedFlag.company_id == par.company.id,
+                            RedFlag.tipo == "mudanca_fator_risco",
+                            RedFlag.versao_pipeline == versao,
+                            RedFlag.vigente.is_(True),
+                            RedFlag.referencia.like(f"{prefixo}%"),
+                        )
+                    ).scalars():
+                        if flag.referencia not in flags_escritas:
+                            flag.vigente = False
+                            flag.superseded_em = agora
+                            totais["superseded"] += 1
+
+                    sessao.execute(
+                        sa.update(FreParDiff)
+                        .where(FreParDiff.id == par_id)
+                        .values(contadores=contadores or None)
                     )
-                ).scalars():
-                    if (linha.par_id, linha.fator_a_id, linha.fator_b_id) not in vivos_casamento:
-                        linha.vigente = False
-                        linha.superseded_em = agora
-                        totais["superseded"] += 1
-                for flag in sessao.execute(
-                    sa.select(RedFlag).where(
-                        RedFlag.company_id == par.company.id,
-                        RedFlag.tipo == "mudanca_fator_risco",
-                        RedFlag.versao_pipeline == versao,
-                        RedFlag.vigente.is_(True),
-                        RedFlag.referencia.like(f"{prefixo}%"),
-                    )
-                ).scalars():
-                    if flag.referencia not in flags_escritas:
-                        flag.vigente = False
-                        flag.superseded_em = agora
-                        totais["superseded"] += 1
 
-                sessao.execute(
-                    sa.update(FreParDiff)
-                    .where(FreParDiff.id == par_id)
-                    .values(contadores=contadores or None)
-                )
+            except Exception as exc:  # falha isolada vira carta; o lote segue (§18)
+                totais["falhas_par"] = totais.get("falhas_par", 0) + 1
+                referencia = f"{par.company.codigo_cvm}:{par.ano_a}->{par.ano_b}"
+                with Session(engine) as sessao_dlq, sessao_dlq.begin():
+                    registrar_carta_dlq(sessao_dlq, JOB_DIFF_FRE, referencia, repr(exc))
 
+        if totais.get("falhas_par"):
+            erros["pares_com_falha"] = totais["falhas_par"]
         execucao.docs_processados = totais["pares"]
         execucao.custo_llm = custo
         execucao.erros = erros or None
