@@ -45,6 +45,7 @@ VERSAO_DIFF = "fre-diff-v1"
 VERSAO_PROMPT_CLASSIFICACAO = "fre-class-v1"
 MAX_TOKENS_CLASSIFICACAO = 1024
 SEVERIDADE_MUDANCA_FATOR = "media"
+DESBALANCEIO_MAXIMO = 0.4
 
 PROMPT_CLASSIFICACAO_V1 = (
     "Você é analista de risco de um buy-side que monitora empresas da B3. Um "
@@ -288,11 +289,21 @@ def executar_diff_fre(
                 lado_a = _fatores_do_doc(sessao, par.doc_a.id, parser_prefixo)
                 lado_b = _fatores_do_doc(sessao, par.doc_b.id, parser_prefixo)
 
-                quarentena = not lado_a or not lado_b
+                motivo = None
+                if not lado_a or not lado_b:
+                    motivo = f"lado sem fatores (a={len(lado_a)}, b={len(lado_b)})"
+                elif (
+                    abs(len(lado_a) - len(lado_b)) / max(len(lado_a), len(lado_b))
+                    > DESBALANCEIO_MAXIMO
+                ):
+                    # sub-segmentação de um lado geraria dezenas de 'removidos'
+                    # falsos (caso real: GMAT 2025 rendeu 31 fatores vs 65 em
+                    # 2024 por negrito parcial no PDF) — melhor calar
+                    motivo = (
+                        f"desbalanceio suspeito de segmentação: a={len(lado_a)}, b={len(lado_b)}"
+                    )
+                quarentena = motivo is not None
                 status_par = "quarentena" if quarentena else "ok"
-                motivo = (
-                    f"lado sem fatores (a={len(lado_a)}, b={len(lado_b)})" if quarentena else None
-                )
                 casamentos = [] if quarentena else casar_fatores(lado_a, lado_b)
 
                 valores_par = {
