@@ -11,6 +11,8 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from signals.periodo import Periodo
+from signals.promessas import EventoCall, GuidanceObservada
 from signals.tom import PontoTom
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -865,3 +867,240 @@ def test_troca_porta_voz_acha_os_2_casos_reais_sem_falso_positivo() -> None:
     trocas_igti = detectar_trocas_porta_voz(preparar_pontos(_pontos_reais("IGUATEMI S.A")))
     cargos = {t.speaker: t.cargo for t in trocas_igti}
     assert cargos == {"Cristina Betts": "CEO", "Ciro Neto": "CEO"}
+
+
+# ------------------------------------------------------------- promessas
+
+
+def _evento(transcript_id: int, periodo: tuple[int, int], **kwargs: object) -> EventoCall:
+    return EventoCall(
+        transcript_id=transcript_id,
+        periodo=Periodo(*periodo),
+        event_type=str(kwargs.get("event_type", "tri")),
+        degradado=bool(kwargs.get("degradado", False)),
+    )
+
+
+def _guidance(
+    transcript_id: int,
+    periodo: tuple[int, int],
+    metrica: str,
+    valor: str | None = None,
+    **kwargs: object,
+) -> GuidanceObservada:
+    return GuidanceObservada(
+        transcript_id=transcript_id,
+        periodo=Periodo(*periodo),
+        event_type=str(kwargs.get("event_type", "tri")),
+        metrica_bruta=metrica,
+        valor=valor,
+        prazo=prazo if isinstance(prazo := kwargs.get("prazo"), str) else None,
+        trecho=str(kwargs.get("trecho", f"guidance de {metrica}")),
+        timestamp_inicio_seg=123.4,
+    )
+
+
+def _corpus_real_de_promessas(
+    empresa: str,
+) -> tuple[list[EventoCall], list[GuidanceObservada]]:
+    """Cola real: eventos (do fixture de tom) + guidances (do fixture de payloads)."""
+    import json
+
+    from signals.periodo import periodo_da_call
+
+    info_por_transcript: dict[int, tuple[Periodo, str, bool]] = {}
+    for t in _tone_scores_reais():
+        if t["empresa"] != empresa:
+            continue
+        p = periodo_da_call(str(t["titulo"]))
+        assert p is not None
+        tid = int(str(t["transcript_id"]))
+        degradado = bool(t["fonte_degradada"]) or info_por_transcript.get(tid, (0, "", False))[2]
+        info_por_transcript[tid] = (p, str(t["event_type"]), degradado)
+
+    eventos = [
+        EventoCall(transcript_id=tid, periodo=p, event_type=et, degradado=deg)
+        for tid, (p, et, deg) in info_por_transcript.items()
+    ]
+
+    payloads = json.loads((FIXTURES / "sinais_guidances.json").read_text(encoding="utf-8"))
+    guidances: list[GuidanceObservada] = []
+    for call in payloads:
+        if call["empresa"] != empresa or int(call["transcript_id"]) not in info_por_transcript:
+            continue
+        p, et, _deg = info_por_transcript[int(call["transcript_id"])]
+        for g in call["guidances"]:
+            guidances.append(
+                GuidanceObservada(
+                    transcript_id=int(call["transcript_id"]),
+                    periodo=p,
+                    event_type=et,
+                    metrica_bruta=str(g["metrica"]),
+                    valor=g.get("valor"),
+                    prazo=g.get("prazo"),
+                    trecho=str(g["trecho"]["texto"]),
+                    timestamp_inicio_seg=float(g["trecho"]["timestamp_inicio_seg"]),
+                )
+            )
+    return eventos, guidances
+
+
+def test_promessas_agrupam_metricas_reais() -> None:
+    """As 247 guidances reais agrupadas com o seed curado: as 9 variantes de
+    'margem bruta' da Direcional viram UMA promessa longitudinal; casefold
+    junta 'Taxa de ocupação'/'taxa de ocupação' sem seed; agrupamento é
+    CONSERVADOR — o que não está no seed não é mesclado."""
+    from signals.identidade import carregar_seed_speakers
+    from signals.promessas import carregar_seed_metricas, rastrear_promessas
+
+    versao, seed = carregar_seed_metricas()
+    assert versao == "v1"
+    assert carregar_seed_speakers()[0] == versao  # seeds andam juntos na régua
+
+    eventos, guidances = _corpus_real_de_promessas("DIRECIONAL")
+    resultado = rastrear_promessas(eventos, guidances, seed[21350])
+    por_metrica = {p.metrica: p for p in resultado.promessas}
+
+    assert "margem bruta" in por_metrica
+    periodos_margem = {s.periodo for s in por_metrica["margem bruta"].statuses if s.evidencia}
+    assert len(periodos_margem) >= 6  # citada em muitos trimestres = série real
+
+    assert "VSO" in por_metrica
+    periodos_vso = {s.periodo for s in por_metrica["VSO"].statuses if s.evidencia}
+    assert len(periodos_vso) >= 5
+
+    # Iguatemi: casefold agrupa sem seed; seed junta o resto
+    eventos_i, guidances_i = _corpus_real_de_promessas("IGUATEMI S.A")
+    _, seed_m = carregar_seed_metricas()
+    resultado_i = rastrear_promessas(eventos_i, guidances_i, seed_m[8672])
+    metricas_i = {p.metrica for p in resultado_i.promessas}
+    assert "taxa de ocupação" in metricas_i
+    assert "alavancagem (dívida líquida/EBITDA)" in metricas_i
+
+    # Grupo Mateus: 6 guidances, seed junta só o par de ciclo de caixa -> 5 promessas
+    eventos_g, guidances_g = _corpus_real_de_promessas("GRUPO MATEUS")
+    resultado_g = rastrear_promessas(eventos_g, guidances_g, seed_m[25186])
+    assert len(resultado_g.promessas) == 5
+
+
+def test_promessa_abandonada_exige_3_citacoes_e_2_ausencias_validas() -> None:
+    """§13.1: meta citada >=3 períodos que some >=2 períodos consecutivos —
+    e a ausência SÓ conta em call existente, não-degradada e do mesmo
+    event_type em que a métrica era citada (revisão adversarial)."""
+    from signals.promessas import rastrear_promessas
+
+    eventos = [
+        _evento(1, (2024, 1)),
+        _evento(2, (2024, 2)),
+        _evento(3, (2024, 3)),
+        _evento(4, (2024, 4), event_type="anual"),
+        _evento(5, (2025, 1)),
+        _evento(6, (2025, 2), degradado=True),
+        _evento(7, (2025, 3)),
+    ]
+    guidances = [
+        _guidance(1, (2024, 1), "VSO", "40%"),
+        _guidance(2, (2024, 2), "VSO", "40%"),
+        _guidance(3, (2024, 3), "VSO", "40%"),
+    ]
+    resultado = rastrear_promessas(eventos, guidances, {})
+    (vso,) = resultado.promessas
+    por_periodo = {s.periodo: s.status for s in vso.statuses}
+
+    # 4T é anual (nunca citada em anual) e 2025T2 é degradada: não contam;
+    # as ausências válidas são 2025T1 e 2025T3 -> abandono declarado em 2025T3
+    assert por_periodo["2024T1"] == "pendente"
+    assert por_periodo["2024T3"] == "pendente"
+    assert "2024T4" not in por_periodo
+    assert "2025T2" not in por_periodo
+    assert por_periodo["2025T3"] == "abandonada_silenciosamente"
+    (flag,) = resultado.flags
+    assert flag.metrica == "VSO"
+    assert flag.ativa is True
+    assert flag.periodo_abertura == "2025T3"
+
+    # lado negativo: 2 citações nunca abandonam
+    poucas = [
+        _guidance(1, (2024, 1), "capex", "1 bi"),
+        _guidance(2, (2024, 2), "capex", "1 bi"),
+    ]
+    resultado = rastrear_promessas(eventos, poucas, {})
+    (capex,) = resultado.promessas
+    assert all(s.status != "abandonada_silenciosamente" for s in capex.statuses)
+    assert resultado.flags == []
+
+
+def test_reaparicao_resolve_a_red_flag() -> None:
+    """Nada é deletado: a meta que volta a ser citada resolve a flag
+    (periodo_resolucao) e o status volta a pendente."""
+    from signals.promessas import rastrear_promessas
+
+    eventos = [_evento(i, per) for i, per in enumerate(_trimestres((2024, 1), 6), 1)]
+    guidances = [
+        _guidance(1, (2024, 1), "VSO", "40%"),
+        _guidance(2, (2024, 2), "VSO", "40%"),
+        _guidance(3, (2024, 3), "VSO", "40%"),
+        _guidance(6, (2025, 2), "VSO", "40%"),  # reaparece após 2 ausências
+    ]
+    resultado = rastrear_promessas(eventos, guidances, {})
+    (vso,) = resultado.promessas
+    por_periodo = {s.periodo: s.status for s in vso.statuses}
+    assert por_periodo["2025T1"] == "abandonada_silenciosamente"
+    assert por_periodo["2025T2"] == "pendente"
+    (flag,) = resultado.flags
+    assert flag.ativa is False
+    assert flag.periodo_abertura == "2025T1"
+    assert flag.periodo_resolucao == "2025T2"
+
+
+def test_revisada_so_com_valor_numerico_parseavel_dos_dois_lados() -> None:
+    """'R$ 2,0-2,2 bi' vs 'R$ 2 a 2,2 bilhões' NÃO é revisão (mesmos números);
+    42% -> 45% É; texto sem número nunca marca revisada (anti-tempestade de
+    falsas revisões — revisão adversarial)."""
+    from signals.promessas import rastrear_promessas
+
+    eventos = [_evento(i, per) for i, per in enumerate(_trimestres((2024, 1), 4), 1)]
+
+    mesmo_numero = [
+        _guidance(1, (2024, 1), "dividendos", "R$ 2,0-2,2 bi"),
+        _guidance(2, (2024, 2), "dividendos", "R$ 2 a 2,2 bilhões"),
+    ]
+    resultado = rastrear_promessas(eventos, mesmo_numero, {})
+    statuses = {s.periodo: s.status for s in resultado.promessas[0].statuses}
+    assert statuses["2024T2"] == "pendente"
+
+    numero_mudou = [
+        _guidance(1, (2024, 1), "margem", "42%"),
+        _guidance(2, (2024, 2), "margem", "45%"),
+    ]
+    resultado = rastrear_promessas(eventos, numero_mudou, {})
+    statuses = {s.periodo: s.status for s in resultado.promessas[0].statuses}
+    assert statuses["2024T2"] == "revisada"
+
+    sem_numero = [
+        _guidance(1, (2024, 1), "estratégia", "no limite superior"),
+        _guidance(2, (2024, 2), "estratégia", "acima do teto"),
+    ]
+    resultado = rastrear_promessas(eventos, sem_numero, {})
+    statuses = {s.periodo: s.status for s in resultado.promessas[0].statuses}
+    assert statuses["2024T2"] == "pendente"
+
+
+def test_retirada_geral_agrega_em_um_evento() -> None:
+    """>=3 promessas abandonadas no MESMO período = UM corporate_event
+    agregador (a taxonomia §13.1 é fechada; as flags individuais continuam)."""
+    from signals.promessas import rastrear_promessas
+
+    eventos = [_evento(i, per) for i, per in enumerate(_trimestres((2024, 1), 5), 1)]
+    guidances = []
+    for metrica in ("VSO", "capex", "margem"):
+        guidances += [
+            _guidance(1, (2024, 1), metrica, "40%"),
+            _guidance(2, (2024, 2), metrica, "40%"),
+            _guidance(3, (2024, 3), metrica, "40%"),
+        ]
+    resultado = rastrear_promessas(eventos, guidances, {})
+    assert len(resultado.flags) == 3
+    (retirada,) = resultado.retiradas
+    assert retirada.periodo == "2025T1"
+    assert set(retirada.metricas) == {"VSO", "capex", "margem"}
