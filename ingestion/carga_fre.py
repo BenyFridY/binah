@@ -25,6 +25,7 @@ from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
 
 import httpx
 import sqlalchemy as sa
@@ -148,17 +149,34 @@ def baixar_pacotes_fre(
     codigos_cvm: Collection[int] = EMPRESAS_TESTE_CVM,
     limite: int | None = None,
     reprocessar_falhas: bool = False,
+    apenas_ultimas: bool = False,
     espera: Callable[[float], None] = time.sleep,
 ) -> ResultadoDownloadFre:
-    """Baixa os pacotes pendentes das empresas-alvo (transação por documento)."""
+    """Baixa os pacotes pendentes das empresas-alvo (transação por documento).
+
+    `apenas_ultimas` restringe à ÚLTIMA versão de cada (empresa, ano) — o que
+    o diff consome; as demais reapresentações ficam nos metadados e podem ser
+    baixadas depois sem migração (a Vale tem 105 entregas em 6 anos).
+    """
     statuses = ["descoberto", "falha"] if reprocessar_falhas else ["descoberto"]
     with Session(engine) as sessao:
         pendentes = sessao.execute(
-            sa.select(FreDoc.id, FreDoc.id_doc, FreDoc.dt_refer, FreDoc.link_download)
+            sa.select(
+                FreDoc.id, FreDoc.id_doc, FreDoc.dt_refer, FreDoc.link_download,
+                FreDoc.versao, FreDoc.company_id,
+            )
             .join(Company, Company.id == FreDoc.company_id)
             .where(Company.codigo_cvm.in_(codigos_cvm), FreDoc.status.in_(statuses))
             .order_by(FreDoc.id_doc)
         ).all()
+    if apenas_ultimas:
+        ultimas: dict[tuple[int, int], sa.Row[Any]] = {}
+        for pendente in pendentes:
+            chave_ano = (pendente.company_id, pendente.dt_refer.year)
+            atual = ultimas.get(chave_ano)
+            if atual is None or pendente.versao > atual.versao:
+                ultimas[chave_ano] = pendente
+        pendentes = sorted(ultimas.values(), key=lambda p: int(p.id_doc))
 
     baixados = falhas = anomalias = 0
     for pendente in pendentes[:limite]:
@@ -211,6 +229,7 @@ def executar_carga_fre(
     so_metadados: bool = False,
     limite: int | None = None,
     reprocessar_falhas: bool = False,
+    apenas_ultimas: bool = False,
     cliente_dados: httpx.Client | None = None,
     cliente_pacotes: httpx.Client | None = None,
     espera: Callable[[float], None] = time.sleep,
@@ -250,6 +269,7 @@ def executar_carga_fre(
                     codigos_cvm=codigos_cvm,
                     limite=limite,
                     reprocessar_falhas=reprocessar_falhas,
+                    apenas_ultimas=apenas_ultimas,
                     espera=espera,
                 )
             finally:
@@ -283,6 +303,7 @@ def main() -> int:
         help="códigos CVM cujas entregas terão o pacote baixado",
     )
     parser.add_argument("--so-metadados", action="store_true")
+    parser.add_argument("--apenas-ultimas", action="store_true")
     parser.add_argument("--limite", type=int, default=None)
     parser.add_argument("--reprocessar-falhas", action="store_true")
     args = parser.parse_args()
@@ -296,6 +317,7 @@ def main() -> int:
         so_metadados=args.so_metadados,
         limite=args.limite,
         reprocessar_falhas=args.reprocessar_falhas,
+        apenas_ultimas=args.apenas_ultimas,
     )
     print(
         f"fre: {gravados} entregas carregadas | pacotes: {resultado.baixados} baixados,"

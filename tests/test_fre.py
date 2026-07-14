@@ -922,3 +922,36 @@ def test_eval_fre_gates_deterministicos() -> None:
     assert gate_segmentacao()
     assert gate_matcher_sintetico()
     assert gate_pares_reais()
+
+
+@pytest.mark.integration
+def test_download_apenas_ultimas_versoes(banco: sa.Engine, tmp_path: Path) -> None:
+    """--apenas-ultimas: só a última versão de cada (empresa, ano) baixa."""
+    import httpx
+
+    from core.models import Company, FreDoc
+    from ingestion.carga_fre import baixar_pacotes_fre
+    from ingestion.download_pdfs import cliente_rad
+
+    zip_real = (FIXTURES / "fre_pacote_antigo_recorte_real_021350_2021.zip").read_bytes()
+    with Session(banco) as sessao, sessao.begin():
+        direcional = Company(
+            codigo_cvm=21350, cnpj="0" * 14, nome_pregao="DIRECIONAL", situacao="ATIVO"
+        )
+        sessao.add(direcional)
+        sessao.flush()
+        _fre_doc(sessao, id_doc=300001, ano=2024, versao=1, company_id=direcional.id)
+        _fre_doc(sessao, id_doc=300002, ano=2024, versao=2, company_id=direcional.id)
+
+    servidor = httpx.MockTransport(
+        lambda _req: httpx.Response(200, content=zip_real)
+    )
+    with cliente_rad(transport=servidor) as cliente:
+        resultado = baixar_pacotes_fre(
+            banco, cliente, raiz=tmp_path, codigos_cvm=(21350,),
+            apenas_ultimas=True, espera=lambda _s: None,
+        )
+    assert resultado.baixados == 1
+    with Session(banco) as sessao:
+        assert sessao.query(FreDoc).filter_by(id_doc=300002).one().status == "baixado"
+        assert sessao.query(FreDoc).filter_by(id_doc=300001).one().status == "descoberto"
