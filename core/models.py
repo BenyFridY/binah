@@ -484,7 +484,8 @@ class RedFlag(Base):
     __tablename__ = "red_flags"
     __table_args__ = (
         CheckConstraint(
-            "(doc_origem_id IS NULL) != (transcript_origem_id IS NULL)", name="uma_origem"
+            "num_nonnulls(doc_origem_id, transcript_origem_id, fre_doc_origem_id) = 1",
+            name="uma_origem",
         ),
         UniqueConstraint("company_id", "tipo", "referencia", "versao_pipeline"),
         Index("ix_red_flags_company_id_ativa", "company_id", "ativa"),
@@ -525,6 +526,7 @@ class RedFlag(Base):
     )
     doc_origem_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
     transcript_origem_id: Mapped[int | None] = mapped_column(ForeignKey("transcripts.id"))
+    fre_doc_origem_id: Mapped[int | None] = mapped_column(ForeignKey("fre_docs.id"))
     trecho: Mapped[str | None] = mapped_column(Text)
     pagina: Mapped[int | None]
     timestamp_inicio_seg: Mapped[float | None]
@@ -692,6 +694,198 @@ class ToneDrift(Base):
     vigente: Mapped[bool]
     superseded_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     versao_pipeline: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FreDoc(Base):
+    """Formulário de Referência entregue (metadados + pacote baixado) — ciclo 9.2.
+
+    Tabela PRÓPRIA, não reusa `documents` (desvio registrado): o `ID_DOC` do
+    dataset FRE é outro contador ENET (~148k em 2025) e pode colidir com
+    `numProtocolo` antigos do IPE — arriscar a unicidade dos 33.975 docs
+    existentes é inaceitável. `dt_receb` é a verdade point-in-time (precisão
+    diária, meia-noite America/Sao_Paulo, como o IPE); reapresentações do
+    mesmo ano CONVIVEM como linhas próprias (Direcional 2023 tem v1-v10) e o
+    diff usa a última versão de cada ano. O pacote bruto (ZIP com XML de
+    ~16 MB; formato novo 2023+ = PDFs base64 por seção; antigo 2021-22 =
+    `.fre` aninhado) fica em `raw_path` — seções além da 4.1 parseiam no
+    futuro sem re-download.
+    """
+
+    __tablename__ = "fre_docs"
+    __table_args__ = (Index("ix_fre_docs_company_id_dt_refer", "company_id", "dt_refer"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    dt_refer: Mapped[date] = mapped_column(Date)
+    versao: Mapped[int]
+    id_doc: Mapped[int] = mapped_column(unique=True)
+    dt_receb: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    link_download: Mapped[str]
+    raw_path: Mapped[str | None]
+    sha256: Mapped[str | None]
+    status: Mapped[str] = mapped_column(
+        Enum(
+            "descoberto",
+            "baixado",
+            "parseado",
+            "falha",
+            name="fre_doc_status",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FreFator(Base):
+    """Um fator de risco segmentado da seção 4.1 de um FRE — ciclo 9.2.
+
+    Segmentação 100% por CÓDIGO (§14): o PDF da seção vira markdown na nossa
+    pipeline e os headings tipográficos delimitam categoria (lista fechada do
+    Anexo 24) e título-frase de cada fator; o preâmbulo da seção vive em
+    bucket próprio e nunca é diffado como fator. `hash` = corpo normalizado
+    (limpo de lixo de página); `hash_mascarado` = idem com dígitos
+    mascarados — o degrau "alterado_numerico" (atualização anual de
+    números/datas) nunca vai ao LLM. Offsets no markdown fonte tornam a
+    evidência auditável. Fatores de TODAS as versões persistem.
+    """
+
+    __tablename__ = "fre_fatores"
+    __table_args__ = (
+        UniqueConstraint("fre_doc_id", "secao", "ordem"),
+        Index("ix_fre_fatores_fre_doc_id", "fre_doc_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    fre_doc_id: Mapped[int] = mapped_column(ForeignKey("fre_docs.id"))
+    secao: Mapped[str]
+    bucket: Mapped[str] = mapped_column(
+        Enum(
+            "preambulo",
+            "fator",
+            name="fre_fator_bucket",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    categoria: Mapped[str | None]
+    titulo: Mapped[str | None] = mapped_column(Text)
+    corpo: Mapped[str] = mapped_column(Text)
+    hash: Mapped[str]
+    hash_mascarado: Mapped[str]
+    ordem: Mapped[int]
+    offset_inicio: Mapped[int]
+    offset_fim: Mapped[int]
+    parser_versao: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FreParDiff(Base):
+    """O diff de um par de FREs (empresa, ano_a→ano_b) — entidade persistida.
+
+    Revisão adversarial do ciclo 9.2: sem persistir o CASAMENTO não se audita
+    o matcher, não se recomputa classificação sem re-casar e a red flag não
+    tem âncora estável. A chave de recompute registra doc+versão dos DOIS
+    lados: reapresentação posterior re-executa o par (upsert na chave única)
+    e os casamentos antigos são soft-supersedidos. `status=quarentena`
+    (segmentação fora dos invariantes, seção escaneada/vazia) = par NÃO
+    diffado e contado em pipeline_runs.erros — nunca red flag fantasma.
+    """
+
+    __tablename__ = "fre_par_diff"
+    __table_args__ = (
+        UniqueConstraint("company_id", "ano_a", "ano_b", "versao_pipeline"),
+        Index("ix_fre_par_diff_company_id", "company_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    ano_a: Mapped[int]
+    ano_b: Mapped[int]
+    fre_doc_a_id: Mapped[int] = mapped_column(ForeignKey("fre_docs.id"))
+    fre_doc_b_id: Mapped[int] = mapped_column(ForeignKey("fre_docs.id"))
+    versao_a: Mapped[int]
+    versao_b: Mapped[int]
+    parser_versao: Mapped[str]
+    matcher_versao: Mapped[str]
+    status: Mapped[str] = mapped_column(
+        Enum(
+            "ok",
+            "quarentena",
+            name="fre_par_status",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    motivo_quarentena: Mapped[str | None]
+    contadores: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    vigente: Mapped[bool]
+    superseded_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    versao_pipeline: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FreFatorCasamento(Base):
+    """Um fator casado (ou órfão) entre os dois lados de um par — ciclo 9.2.
+
+    Vocabulário fechado da revisão adversarial: `fundido`/`dividido` existem
+    porque fusão 2→1 rotulada como "removido" seria red flag falsa;
+    `alterado_numerico` (só troca de número/data, por hash mascarado + diff
+    de sentenças) nunca vai ao LLM. `classificacao`/`justificativa` são a
+    saída do LLM APENAS para `alterado` com sentença mudada (cache por
+    hashes+prompt: recompute não re-paga); `novo`/`removido` viram red flag
+    POR REGRA (§13.1 literal). `hunks` guarda a evidência dos DOIS lados.
+    """
+
+    __tablename__ = "fre_fator_casamentos"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(fator_a_id, fator_b_id) >= 1", name="uma_ponta"),
+        UniqueConstraint("par_id", "fator_a_id", "fator_b_id", postgresql_nulls_not_distinct=True),
+        Index("ix_fre_fator_casamentos_par_id", "par_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    par_id: Mapped[int] = mapped_column(ForeignKey("fre_par_diff.id"))
+    fator_a_id: Mapped[int | None] = mapped_column(ForeignKey("fre_fatores.id"))
+    fator_b_id: Mapped[int | None] = mapped_column(ForeignKey("fre_fatores.id"))
+    status: Mapped[str] = mapped_column(
+        Enum(
+            "inalterado",
+            "alterado",
+            "alterado_numerico",
+            "novo",
+            "removido",
+            "fundido",
+            "dividido",
+            name="fre_casamento_status",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    metodo: Mapped[str | None]
+    score: Mapped[float | None]
+    delta_ordem: Mapped[int | None]
+    mudanca_categoria: Mapped[bool]
+    classificacao: Mapped[str | None] = mapped_column(
+        Enum(
+            "material",
+            "redacional",
+            name="fre_casamento_classificacao",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    justificativa: Mapped[str | None] = mapped_column(Text)
+    hunks: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    llm_prompt_versao: Mapped[str | None]
+    vigente: Mapped[bool]
+    superseded_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

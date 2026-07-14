@@ -105,7 +105,8 @@ def banco(universo_amostra: list[EmpresaUniverso], url_banco_teste: sa.URL) -> I
     with engine.begin() as conn:
         conn.execute(
             sa.text(
-                "TRUNCATE tone_drifts, promise_status, promises, red_flags, "
+                "TRUNCATE fre_fator_casamentos, fre_par_diff, fre_fatores, fre_docs, "
+                "tone_drifts, promise_status, promises, red_flags, "
                 "corporate_events, speaker_aliases, "
                 "tone_scores, extractions, transcripts, media_assets, "
                 "document_texts, documents, financials, financials_derived, "
