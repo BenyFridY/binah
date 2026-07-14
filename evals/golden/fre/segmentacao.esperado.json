@@ -1,0 +1,37 @@
+{
+ "nota": "contagens conferidas pelo anotador em 2026-07-14 lendo a lista de títulos produzida pela segmentação contra o PDF real; funciona como pino de regressão do segmentador (gate exato).",
+ "docs": {
+  "2025v3": {
+   "arquivo": "fre_41_direcional_2025v3.pdf",
+   "fatores_por_categoria": {
+    "a) Emissor": 21,
+    "b) seus acionistas, em especial os acionistas controladores": 4,
+    "c) suas controladas e coligadas": 3,
+    "d) seus administradores": 3,
+    "e) seus fornecedores": 3,
+    "f) Seus clientes": 3,
+    "g) setores da economia nos quais o emissor atue": 5,
+    "h) regulação dos setores em que o emissor atue": 3,
+    "j) questões sociais": 2,
+    "k) questões ambientais": 4,
+    "l) questões climáticas, incluindo riscos físicos e de transição": 2,
+    "m) outras questões não compreendidas nos itens anteriores": 11
+   }
+  },
+  "2021": {
+   "arquivo": "fre_41_direcional_2021.pdf",
+   "fatores_por_categoria": {
+    "a) à Companhia": 22,
+    "b) a seu controlador, direto ou indireto, ou grupo de controle": 1,
+    "c) aos seus acionistas": 4,
+    "d) a suas controladas e coligadas": 3,
+    "e) a seus fornecedores": 4,
+    "f) Com relação aos clientes da Companhia": 3,
+    "g) Com relação ao setor de atuação da Companhia": 5,
+    "h) Com relação à regulação do setor de atuação da Companhia": 3,
+    "j) Com relação a questões socioambientais": 3,
+    "k) Com relação a fatores macroeconômicos": 12
+   }
+  }
+ }
+}

@@ -1,0 +1,437 @@
+{
+ "nota": "Par de FRONTEIRA (Res. CVM 59/2021 reformou o FRE em 2023): quase toda a seção foi reescrita (49 alterados) e reestruturada (6 fusões, 11 divisões) — o matcher precisa absorver isso SEM nenhum falso novo/removido. Anotado em 2026-07-14: as mudanças são a reforma normativa, não eventos novos de risco — 0 materiais.",
+ "arquivos": [
+  "fre_41_direcional_2022.pdf",
+  "fre_41_direcional_2023.pdf"
+ ],
+ "contagens": {
+  "alterado": 49,
+  "alterado_numerico": 1,
+  "inalterado": 3,
+  "fundido": 6,
+  "dividido": 11
+ },
+ "materiais_anotados": [],
+ "casamentos": [
+  {
+   "status": "alterado",
+   "titulo": "A forte demanda por mão de obra, especialmente por trabalhadores qualificados, pode dificultar a obtenção dos profissionais necessários à ampliação das nossas a",
+   "ordem_a": 5,
+   "ordem_b": 6
+  },
+  {
+   "status": "alterado",
+   "titulo": "Podemos não ser capazes de manter ou aumentar o nosso histórico de crescimento.",
+   "ordem_a": 7,
+   "ordem_b": 8
+  },
+  {
+   "status": "alterado",
+   "titulo": "Nossas atividades podem ser afetadas adversamente caso não obtenhamos as autorizações exigidas para nossos empreendimentos no devido tempo.",
+   "ordem_a": 10,
+   "ordem_b": 10
+  },
+  {
+   "status": "alterado",
+   "titulo": "Pelo fato de reconhecermos a receita de vendas proveniente de nossos imóveis segundo o método contábil da evolução financeira da obra, o ajuste do custo de um p",
+   "ordem_a": 12,
+   "ordem_b": 12
+  },
+  {
+   "status": "alterado",
+   "titulo": "Falhas nos processos de governança da Companhia, gestão de riscos e compliance podem causar efeitos adversos para a Companhia.",
+   "ordem_a": 15,
+   "ordem_b": 14
+  },
+  {
+   "status": "alterado_numerico",
+   "titulo": "A Companhia está sujeita a riscos associados ao não cumprimento da Lei Geral de Proteção de Dados e poderá ser afetada adversamente pela aplicação de multas e o",
+   "ordem_a": 16,
+   "ordem_b": 15
+  },
+  {
+   "status": "alterado",
+   "titulo": "Incidentes de segurança cibernética, incluindo ataques à infraestrutura necessária para manter os sistemas de TI da Companhia podem resultar em danos financeiro",
+   "ordem_a": 17,
+   "ordem_b": 16
+  },
+  {
+   "status": "alterado",
+   "titulo": "A Companhia poderá enfrentar situações de potencial conflito de interesses envolvendo transações com partes relacionadas.",
+   "ordem_a": 18,
+   "ordem_b": 17
+  },
+  {
+   "status": "alterado",
+   "titulo": "Podemos vir a precisar de capital adicional no futuro, por meio da emissão de valores mobiliários, o que poderá resultar em uma diluição da participação do inve",
+   "ordem_a": 24,
+   "ordem_b": 23
+  },
+  {
+   "status": "alterado",
+   "titulo": "Podemos não pagar dividendos ou juros sobre o capital próprio aos acionistas titulares de nossas ações.",
+   "ordem_a": 25,
+   "ordem_b": 24
+  },
+  {
+   "status": "alterado",
+   "titulo": "A nossa participação em sociedades de propósito específico (“SPEs”) cria riscos adicionais, incluindo possíveis problemas no relacionamento financeiro e comerci",
+   "ordem_a": 27,
+   "ordem_b": 26
+  },
+  {
+   "status": "alterado",
+   "titulo": "Eventual processo de liquidação da Companhia ou de suas controladas pode ser conduzido em bases consolidadas.",
+   "ordem_a": 29,
+   "ordem_b": 28
+  },
+  {
+   "status": "alterado",
+   "titulo": "Aumentos no preço de matérias-primas e equipamentos de construção podem elevar o custo de construção dos empreendimentos e reduzir os nossos lucros .",
+   "ordem_a": 30,
+   "ordem_b": 32
+  },
+  {
+   "status": "alterado",
+   "titulo": "Eventuais atrasos e falhas em nossos empreendimentos imobiliários que estejam fora do nosso controle, podem ter um efeito adverso em nossa imagem, nossas ativid",
+   "ordem_a": 31,
+   "ordem_b": 33
+  },
+  {
+   "status": "alterado",
+   "titulo": "Podemos figurar como responsáveis principais ou solidários das dívidas trabalhistas de terceirizados.",
+   "ordem_a": 32,
+   "ordem_b": 34
+  },
+  {
+   "status": "alterado",
+   "titulo": "Estamos sujeitos a riscos associados a concessão de financiamento, em especial ao risco de inadimplência.",
+   "ordem_a": 34,
+   "ordem_b": 35
+  },
+  {
+   "status": "alterado",
+   "titulo": "Falta de disponibilidade de recursos para aquisição de unidades habitacionais e/ou aumento das taxas de juros podem prejudicar o poder de compra dos clientes, o",
+   "ordem_a": 35,
+   "ordem_b": 36
+  },
+  {
+   "status": "alterado",
+   "titulo": "Os clientes podem efetuar o cancelamento da venda (distrato) das unidades compradas, o que poderá afetar adversamente a situação financeira e os resultados oper",
+   "ordem_a": 36,
+   "ordem_b": 37
+  },
+  {
+   "status": "alterado",
+   "titulo": "A Companhia e o setor imobiliário brasileiro estão expostos a riscos associados à aquisição, incorporação e construção imobiliárias e à venda de imóveis.",
+   "ordem_a": 37,
+   "ordem_b": 38
+  },
+  {
+   "status": "inalterado",
+   "titulo": "O valor de mercado dos terrenos que mantemos em estoque pode cair, o que poderá impactar adversamente nosso resultado operacional.",
+   "ordem_a": 38,
+   "ordem_b": 41
+  },
+  {
+   "status": "alterado",
+   "titulo": "O setor imobiliário depende da disponibilidade de crédito, em especial para empreendimentos populares.",
+   "ordem_a": 39,
+   "ordem_b": 39
+  },
+  {
+   "status": "alterado",
+   "titulo": "O setor imobiliário no Brasil é altamente competitivo e podemos reduzir nossa posição de mercado em certas circunstâncias.",
+   "ordem_a": 40,
+   "ordem_b": 42
+  },
+  {
+   "status": "alterado",
+   "titulo": "O descasamento entre as taxas utilizadas para a indexação de nossas receitas e as taxas utilizadas para a indexação de nossas despesas poderá impactar negativam",
+   "ordem_a": 41,
+   "ordem_b": 40
+  },
+  {
+   "status": "alterado",
+   "titulo": "O aumento de alíquotas de tributos existentes ou a criação de novos tributos poderão nos afetar adversamente.",
+   "ordem_a": 42,
+   "ordem_b": 43
+  },
+  {
+   "status": "alterado",
+   "titulo": "Modificações nas Práticas Contábeis Adotadas no Brasil em função de sua convergência às práticas contábeis internacionais (IFRS) podem afetar adversamente nosso",
+   "ordem_a": 43,
+   "ordem_b": 44
+  },
+  {
+   "status": "alterado",
+   "titulo": "Os imóveis de propriedade da Companhia, controladas ou coligadas, podem ser desapropriados.",
+   "ordem_a": 44,
+   "ordem_b": 45
+  },
+  {
+   "status": "alterado",
+   "titulo": "A não observância das leis e regulamentos ambientais pode resultar na obrigação de reparação de danos ambientais, na imposição de sanções administrativas e pena",
+   "ordem_a": 47,
+   "ordem_b": 50
+  },
+  {
+   "status": "alterado",
+   "titulo": "A volatilidade e falta de liquidez do mercado de valores mobiliários brasileiro poderão limitar a capacidade de venda de nossos valores mobiliários pelo preço e",
+   "ordem_a": 49,
+   "ordem_b": 55
+  },
+  {
+   "status": "alterado",
+   "titulo": "O Governo Federal exerceu e continua a exercer influência significativa sobre a economia brasileira. Essa influência, bem como a conjuntura econômica e política",
+   "ordem_a": 50,
+   "ordem_b": 56
+  },
+  {
+   "status": "alterado",
+   "titulo": "O desenvolvimento e a percepção de risco em outros países, particularmente em países de economia emergente e nos Estados Unidos, China e União Europeia, podem a",
+   "ordem_a": 51,
+   "ordem_b": 57
+  },
+  {
+   "status": "alterado",
+   "titulo": "A inflação e eventuais medidas adotadas pelo Governo Federal do Brasil para combatê-la, incluindo aumentos nas taxas de juros, poderão contribuir para a incerte",
+   "ordem_a": 52,
+   "ordem_b": 58
+  },
+  {
+   "status": "inalterado",
+   "titulo": "A intervenção do governo brasileiro na economia nacional por meio de modificações significativas em suas políticas e normas monetárias, fiscais, creditícias e t",
+   "ordem_a": 55,
+   "ordem_b": 60
+  },
+  {
+   "status": "alterado",
+   "titulo": "Mudanças na legislação fiscal podem resultar em aumentos em determinados tributos diretos e indiretos, o que poderia reduzir a rentabilidade da Companhia.",
+   "ordem_a": 56,
+   "ordem_b": 61
+  },
+  {
+   "status": "alterado",
+   "titulo": "Concentração bancária no Brasil pode prejudicar a disponibilidade e o custo do crédito.",
+   "ordem_a": 57,
+   "ordem_b": 62
+  },
+  {
+   "status": "alterado",
+   "titulo": "Qualquer degradação da classificação de crédito do Brasil (rating) pode afetar negativamente o preço de nossas ações ordinárias.",
+   "ordem_a": 58,
+   "ordem_b": 63
+  },
+  {
+   "status": "alterado",
+   "titulo": "A instabilidade cambial pode prejudicar a economia brasileira e, consequentemente, nossos resultados.",
+   "ordem_a": 59,
+   "ordem_b": 64
+  },
+  {
+   "status": "alterado",
+   "titulo": "O surto de doenças transmissíveis em todo o mundo pode levar a uma maior volatilidade no mercado de capitais global e resultar em pressão negativa sobre a econo",
+   "ordem_a": 60,
+   "ordem_b": 65
+  },
+  {
+   "status": "inalterado",
+   "titulo": "Podemos figurar como responsáveis solidários pelos danos ambientais causados por nossos fornecedores e parceiros comerciais.",
+   "ordem_a": 33,
+   "ordem_b": 52
+  },
+  {
+   "status": "alterado",
+   "titulo": "Poderemos não conseguir implementar com sucesso a nossa estratégia de negócios, inclusive em relação à diversificação geográfica de nossas atividades.",
+   "ordem_a": 6,
+   "ordem_b": 7
+  },
+  {
+   "status": "alterado",
+   "titulo": "A perda de membros de nossa alta administração, ou a nossa incapacidade de atrair e manter pessoal qualificado para integrá-la, pode ter um efeito adverso mater",
+   "ordem_a": 9,
+   "ordem_b": 29
+  },
+  {
+   "status": "alterado",
+   "titulo": "As empresas do setor imobiliário estão sujeitas a extensa regulamentação, que pode sofrer mudanças.",
+   "ordem_a": 46,
+   "ordem_b": 49
+  },
+  {
+   "status": "alterado",
+   "titulo": "Problemas relacionados ao cumprimento do prazo de construção e à conclusão dos nossos empreendimentos imobiliários poderão prejudicar nossa reputação e nos suje",
+   "ordem_a": 20,
+   "ordem_b": 19
+  },
+  {
+   "status": "alterado",
+   "titulo": "Os interesses dos administradores e executivos da Companhia podem ficar excessivamente vinculados à cotação de ações de nossa emissão, uma vez que participam de",
+   "ordem_a": 23,
+   "ordem_b": 30
+  },
+  {
+   "status": "alterado",
+   "titulo": "O custo dos terrenos é um dos principais fatores que interferem na sustentabilidade dos nossos resultados. Um aumento no custo dos terrenos poderá afetar negati",
+   "ordem_a": 4,
+   "ordem_b": 5
+  },
+  {
+   "status": "alterado",
+   "titulo": "A volatilidade e a falta de liquidez do mercado de valores mobiliários brasileiro poderão limitar substancialmente a capacidade dos investidores de vender as aç",
+   "ordem_a": 26,
+   "ordem_b": 25
+  },
+  {
+   "status": "alterado",
+   "titulo": "O aumento da concorrência dentro do PMCMV pode prejudicar a estratégia de crescimento da Companhia.",
+   "ordem_a": 8,
+   "ordem_b": 9
+  },
+  {
+   "status": "alterado",
+   "titulo": "O descumprimento de condicionantes técnicas previstas nas licenças ambientais concedidas para alguns de nossos empreendimentos pode comprometer regular exercíci",
+   "ordem_a": 48,
+   "ordem_b": 51
+  },
+  {
+   "status": "alterado",
+   "titulo": "Ao concretizar o financiamento imobiliário do cliente ao longo da obra, o banco financiador exige nossa coparticipação e, caso o cliente não faça os pagamentos ",
+   "ordem_a": 21,
+   "ordem_b": 20
+  },
+  {
+   "status": "alterado",
+   "titulo": "Podemos não dispor de seguro suficiente para nos proteger de perdas substanciais, bem como nossas apólices podem não cobrir determinados tipos de risco.",
+   "ordem_a": 11,
+   "ordem_b": 11
+  },
+  {
+   "status": "alterado",
+   "titulo": "Parcela substancial de nossos empreendimentos imobiliários é desenvolvida no âmbito do PMCMV. A não implementação, o cancelamento, a suspensão, a alteração dess",
+   "ordem_a": 2,
+   "ordem_b": 2
+  },
+  {
+   "status": "alterado",
+   "titulo": "A Companhia não tem um acionista controlador ou grupo de controle titular de mais de 50% do capital votante, o que pode deixá-la suscetível a alianças entre aci",
+   "ordem_a": 22,
+   "ordem_b": 22
+  },
+  {
+   "status": "alterado",
+   "titulo": "Nossos resultados dependem dos resultados de suas subsidiárias, controladas, coligadas e SPEs nas quais detemos participação, os quais podem não estar disponíve",
+   "ordem_a": 28,
+   "ordem_b": 27
+  },
+  {
+   "status": "alterado",
+   "titulo": "A Companhia pode perder direitos sobre marcas registradas ou não obter o registro de marcas solicitadas, o que afetaria o direito de uso exclusivo sobre as mesm",
+   "ordem_a": 19,
+   "ordem_b": 18
+  },
+  {
+   "status": "fundido",
+   "titulo": "Parcela substancial dos recursos para financiamento de empreendimentos residenciais com unidades com preço de até R$ 350 mil (“empreendimentos populares”) é for",
+   "ordem_a": 1,
+   "ordem_b": 1
+  },
+  {
+   "status": "fundido",
+   "titulo": "Nossas atividades dependem da disponibilidade de financiamento para suprir nossas necessidades de capital de giro, para aquisição de terrenos e financiamento da",
+   "ordem_a": 3,
+   "ordem_b": 4
+  },
+  {
+   "status": "fundido",
+   "titulo": "Decisões desfavoráveis em processos administrativos, judiciais ou arbitrais podem causar efeitos adversos para a Companhia.",
+   "ordem_a": 13,
+   "ordem_b": 3
+  },
+  {
+   "status": "fundido",
+   "titulo": "Os contratos financeiros e outros instrumentos representativos de dívidas estabelecem obrigações específicas para a Companhia, sendo que eventual inadimplemento",
+   "ordem_a": 14,
+   "ordem_b": 13
+  },
+  {
+   "status": "fundido",
+   "titulo": "O desenvolvimento e a percepção de risco em outros países, particularmente em países de economia emergente e nos Estados Unidos, China e União Europeia, podem a",
+   "ordem_a": 53,
+   "ordem_b": 57
+  },
+  {
+   "status": "fundido",
+   "titulo": "A instabilidade política afetou e pode voltar a afetar adversamente a economia brasileira, os negócios da Companhia e seus resultados operacionais e poderá tamb",
+   "ordem_a": 54,
+   "ordem_b": 59
+  },
+  {
+   "status": "dividido",
+   "titulo": "Parcela substancial dos recursos para financiamento de empreendimentos residenciais com unidades com preço de até R$ 350 mil (“empreendimentos populares”) é for",
+   "ordem_a": 1,
+   "ordem_b": 1
+  },
+  {
+   "status": "dividido",
+   "titulo": "Decisões desfavoráveis em processos administrativos, judiciais ou arbitrais podem causar efeitos adversos para a Companhia.",
+   "ordem_a": 37,
+   "ordem_b": 3
+  },
+  {
+   "status": "dividido",
+   "titulo": "Nossas atividades dependem da disponibilidade de financiamento para suprir nossas necessidades de capital de giro, para aquisição de terrenos e financiamento da",
+   "ordem_a": 37,
+   "ordem_b": 4
+  },
+  {
+   "status": "dividido",
+   "titulo": "Os contratos financeiros e outros instrumentos representativos de dívidas estabelecem obrigações específicas para a Companhia, sendo que eventual inadimplemento",
+   "ordem_a": 14,
+   "ordem_b": 13
+  },
+  {
+   "status": "dividido",
+   "titulo": "A Companhia depende de um número limitado de fornecedores de alumínio e metal para a execução de suas atividades de construção e incorporação.",
+   "ordem_a": 37,
+   "ordem_b": 21
+  },
+  {
+   "status": "dividido",
+   "titulo": "Os administradores da Companhia poderão vir a ser réus em processos, o que pode afetar a reputação e negócios da Companhia.",
+   "ordem_a": 43,
+   "ordem_b": 31
+  },
+  {
+   "status": "dividido",
+   "titulo": "Podemos ser responsabilizados por impactos em nossa força de trabalho, no entorno dos empreendimentos e na população como um todo devido a acidentes relacionado",
+   "ordem_a": 37,
+   "ordem_b": 47
+  },
+  {
+   "status": "dividido",
+   "titulo": "A Companhia está sujeita a interesses e obrigações relativas ao respeito aos direitos humanos de todos os stakeholders, que podem fazer com que a Companhia inco",
+   "ordem_a": 43,
+   "ordem_b": 48
+  },
+  {
+   "status": "dividido",
+   "titulo": "Condições climáticas adversas podem ocasionar danos aos negócios da Companhia e aos negócios de suas controladas",
+   "ordem_a": 37,
+   "ordem_b": 53
+  },
+  {
+   "status": "dividido",
+   "titulo": "Incêndios ou outros desastres naturais ou de origem humana podem afetar as instalações e a estrutura de custos da Companhia, o que pode causar um efeito materia",
+   "ordem_a": 37,
+   "ordem_b": 54
+  },
+  {
+   "status": "dividido",
+   "titulo": "A instabilidade política afetou e pode voltar a afetar adversamente a economia brasileira, os negócios da Companhia e seus resultados operacionais e poderá tamb",
+   "ordem_a": 37,
+   "ordem_b": 59
+  }
+ ]
+}

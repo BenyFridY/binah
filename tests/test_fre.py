@@ -909,3 +909,16 @@ def test_job_diff_fre_quarentena_sem_flags(banco: sa.Engine) -> None:
     assert resultado.quarentenas == 1
     with Session(banco) as sessao:
         assert sessao.query(RedFlag).count() == 0
+
+
+# --------------------------------------------------------------- eval gates
+
+
+def test_eval_fre_gates_deterministicos() -> None:
+    """Os 3 gates do eval (§7.1) rodam verdes na suíte — segmentação exata,
+    matcher sintético 100% e pinos dos 2 pares reais anotados."""
+    from evals.fre_diff import gate_matcher_sintetico, gate_pares_reais, gate_segmentacao
+
+    assert gate_segmentacao()
+    assert gate_matcher_sintetico()
+    assert gate_pares_reais()
