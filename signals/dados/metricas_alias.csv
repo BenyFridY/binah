@@ -1,0 +1,95 @@
+# metricas_alias seed v1 — curado em 2026-07-14 (Fase 0 da Etapa 9) a partir das
+# 247 guidances reais extraídas das 54 calls. Agrupamento CONSERVADOR: só sinônimos
+# inequívocos; ambíguo fica sem mapa (singleton nunca vira "promessa abandonada").
+# O código só normaliza casefold/trim/espaços; TODO agrupamento semântico vive aqui.
+# Editar este arquivo exige bump de versão do pipeline de sinais (§7.4).
+# Separador ';' porque métricas contêm vírgulas. Encoding UTF-8.
+codigo_cvm;empresa;alias;canonico
+21350;DIRECIONAL;VSO (velocidade de vendas);VSO
+21350;DIRECIONAL;VSO (velocidade de vendas sobre oferta);VSO
+21350;DIRECIONAL;VSO trimestral;VSO
+21350;DIRECIONAL;VSO consolidada;VSO
+21350;DIRECIONAL;VSO segmento Direcional;VSO
+21350;DIRECIONAL;margem bruta recorrente;margem bruta
+21350;DIRECIONAL;margem bruta 2026;margem bruta
+21350;DIRECIONAL;margem bruta (perpetuidade/longo prazo);margem bruta
+21350;DIRECIONAL;margem bruta recorrente do negócio;margem bruta
+21350;DIRECIONAL;margem bruta recorrente (Direcional/novo modelo);margem bruta
+21350;DIRECIONAL;margem bruta (novo modelo) no quarto trimestre;margem bruta
+21350;DIRECIONAL;margem bruta (hurdle de aprovação);margem bruta
+21350;DIRECIONAL;margem bruta (hurdle de aprovação de lançamentos);margem bruta
+21350;DIRECIONAL;alavancagem (dívida líquida/patrimônio líquido);alavancagem (dívida líquida/PL)
+21350;DIRECIONAL;dívida líquida/PL (alavancagem);alavancagem (dívida líquida/PL)
+21350;DIRECIONAL;dívida líquida/patrimônio líquido;alavancagem (dívida líquida/PL)
+21350;DIRECIONAL;dívida líquida sobre patrimônio líquido (estrutura de capital);alavancagem (dívida líquida/PL)
+21350;DIRECIONAL;alavancagem (dívida líquida sobre patrimônio líquido);alavancagem (dívida líquida/PL)
+21350;DIRECIONAL;alavancagem (dívida líquida/patrimônio);alavancagem (dívida líquida/PL)
+21350;DIRECIONAL;dívida líquida sobre o PL;alavancagem (dívida líquida/PL)
+21350;DIRECIONAL;limite de alavancagem (dívida líquida/PL) - covenant financeiro;alavancagem (dívida líquida/PL)
+21350;DIRECIONAL;crescimento de lançamentos da Riva;lançamentos e vendas Riva
+21350;DIRECIONAL;participação da Riva nas vendas/lançamentos consolidados;lançamentos e vendas Riva
+8672;IGUATEMI S.A;alavancagem;alavancagem (dívida líquida/EBITDA)
+8672;IGUATEMI S.A;Alavancagem (dívida líquida/EBITDA);alavancagem (dívida líquida/EBITDA)
+8672;IGUATEMI S.A;prazo médio da dívida vs. dívida líquida/EBITDA;alavancagem (dívida líquida/EBITDA)
+8672;IGUATEMI S.A;Taxa de ocupação (soft guidance);taxa de ocupação
+8672;IGUATEMI S.A;CapEx anual;capex
+8672;IGUATEMI S.A;CapEx;capex
+8672;IGUATEMI S.A;CAPEX;capex
+8672;IGUATEMI S.A;CapEx total do ano;capex
+8672;IGUATEMI S.A;CAPEX total;capex
+8672;IGUATEMI S.A;CAPEX 2025;capex
+8672;IGUATEMI S.A;CAPEX 2026;capex
+8672;IGUATEMI S.A;CapEx total 2023;capex
+8672;IGUATEMI S.A;CAPEX (investimento);capex
+8672;IGUATEMI S.A;investimentos (CAPEX);capex
+8672;IGUATEMI S.A;margem EBITDA shopping;margem EBITDA shoppings
+8672;IGUATEMI S.A;margem EBITDA de shoppings;margem EBITDA shoppings
+8672;IGUATEMI S.A;Margem EBITDA Shops;margem EBITDA shoppings
+8672;IGUATEMI S.A;margem EBITDA total (shoppings);margem EBITDA shoppings
+8672;IGUATEMI S.A;margem EBITDA do varejo;margem EBITDA varejo
+8672;IGUATEMI S.A;margem EBITDA de varejo;margem EBITDA varejo
+8672;IGUATEMI S.A;margem EBITDA do varejo (i365);margem EBITDA varejo
+8672;IGUATEMI S.A;margem de varejo;margem EBITDA varejo
+8672;IGUATEMI S.A;margem EBITDA consolidada;margem EBITDA total
+8672;IGUATEMI S.A;Margem EBITDA;margem EBITDA total
+8672;IGUATEMI S.A;margem EBITDA (guidance);margem EBITDA total
+8672;IGUATEMI S.A;Margem EBITDA 2025;margem EBITDA total
+8672;IGUATEMI S.A;Alíquota efetiva de imposto sobre o lucro;alíquota efetiva de imposto
+8672;IGUATEMI S.A;alíquota efetiva de impostos (Alicta);alíquota efetiva de imposto
+8672;IGUATEMI S.A;alíquota efetiva de imposto média;alíquota efetiva de imposto
+8672;IGUATEMI S.A;Alíquota efetiva de IR;alíquota efetiva de imposto
+8672;IGUATEMI S.A;dividendos pagos no ano;dividendos
+8672;IGUATEMI S.A;dividendos 2024;dividendos
+8672;IGUATEMI S.A;Dividendo 2026;dividendos
+8672;IGUATEMI S.A;distribuição total de dividendos referente a 2023;dividendos
+8672;IGUATEMI S.A;payout de dividendos sobre lucro líquido;payout
+8672;IGUATEMI S.A;crescimento da receita líquida shopping;crescimento da receita líquida shoppings
+8672;IGUATEMI S.A;crescimento da receita líquida - shoppings;crescimento da receita líquida shoppings
+8672;IGUATEMI S.A;Crescimento da receita líquida de shoppings (guidance 9M23);crescimento da receita líquida shoppings
+8672;IGUATEMI S.A;crescimento da receita líquida (acumulado);crescimento da receita líquida
+8672;IGUATEMI S.A;despesa financeira recorrente;despesa financeira
+8672;IGUATEMI S.A;receita líquida (guidance);receita líquida
+8672;IGUATEMI S.A;receita com venda de lotes do bairro Casa Figueira;venda de lotes Casa Figueira
+8672;IGUATEMI S.A;venda de fração de terreno (Casa Figueira);venda de lotes Casa Figueira
+8672;IGUATEMI S.A;Receita Casa Figueira (permuta de lotes);venda de lotes Casa Figueira
+8672;IGUATEMI S.A;conclusão da venda de 7% do Pátio Gianópolis;conclusão da venda de 7% do Pátio Higienópolis
+8672;IGUATEMI S.A;recebimento do primeiro cheque da venda do Marketplace/Galeria;venda do Marketplace e Galeria
+8672;IGUATEMI S.A;conclusão da venda do Marketplace e Galeria;venda do Marketplace e Galeria
+8672;IGUATEMI S.A;custo de ocupação médio;custo de ocupação
+8672;IGUATEMI S.A;crescimento real do aluguel sobre repasse do IGPM;crescimento real de aluguel sobre IGPM
+8672;IGUATEMI S.A;ganho real sobre aluguel (spread real);crescimento real de aluguel sobre IGPM
+8672;IGUATEMI S.A;crescimento real de aluguel (semi-store rent) sobre o repasse do IGPM;crescimento real de aluguel sobre IGPM
+4170;VALE;custo C1 (limite superior do guidance anual);custo C1 minério de ferro
+4170;VALE;custo caixa C1 minério de ferro;custo C1 minério de ferro
+4170;VALE;Custo caixa C1 minério de ferro;custo C1 minério de ferro
+4170;VALE;custo C1 minério de ferro (ex compras de terceiros);custo C1 minério de ferro
+4170;VALE;Dívida líquida expandida (meta);dívida líquida expandida
+4170;VALE;CAPEX anual;capex
+4170;VALE;CAPEX total;capex
+4170;VALE;CAPEX;capex
+4170;VALE;produção de cobre (Novo Carajás);produção de cobre
+5410;WEG;crescimento de receita em moeda constante;crescimento de receita
+5410;WEG;capacidade adicional T&D (Betim);capacidade de produção T&D
+5410;WEG;capacidade de produção de TID;capacidade de produção T&D
+5410;WEG;capacidade global de produção de transformadores;capacidade de produção T&D
+25186;GRUPO MATEUS;ciclo de conversão de caixa / dias de estoque;ciclo de conversão de caixa

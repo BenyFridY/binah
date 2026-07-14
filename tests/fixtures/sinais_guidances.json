@@ -1,0 +1,2603 @@
+[
+ {
+  "transcript_id": 141,
+  "empresa": "VALE",
+  "titulo": "VALE - 1Q26 RESULTS CONFERENCE CALL (VALE3)",
+  "guidances": [
+   {
+    "prazo": "para o ano",
+    "valor": "limite superior da projeção, considerando óleo a US$90/barril e câmbio a R$5,25",
+    "trecho": {
+     "texto": "So, if oil converges to 90 and the exchange to 525, we must be able to reach the upper limit of our projection in SEON for the whole year.",
+     "timestamp_inicio_seg": 1540.603
+    },
+    "metrica": "custo C1 (limite superior do guidance anual)"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 10 e 20 billion dollars, operando ao redor do ponto médio",
+    "trecho": {
+     "texto": "Our goal remains unchanged, between 10 and 20 billion dollars, with the clear goal of operating around the middle point of this range.",
+     "timestamp_inicio_seg": 871.347
+    },
+    "metrica": "dívida líquida expandida"
+   },
+   {
+    "prazo": "segunda metade do ano",
+    "valor": "86% de conclusão física",
+    "trecho": {
+     "texto": "The work has already reached 86% of the physical conclusion and remains within the schedule to start operations in the second half of the year, as soon as it is delivered.",
+     "timestamp_inicio_seg": 299.004
+    },
+    "metrica": "conclusão física e início de operação do projeto Serra Sul +20"
+   },
+   {
+    "prazo": "2029",
+    "valor": "início das operações",
+    "trecho": {
+     "texto": "In April, we announced an unprecedented agreement to introduce the first ocean ships moved to world ethanol, with the forecast for the start of operations in 2029.",
+     "timestamp_inicio_seg": 478.942
+    },
+    "metrica": "início de operação dos navios Guaíba Max movidos a etanol"
+   },
+   {
+    "prazo": "este ano",
+    "valor": "cerca de 40 milhões de toneladas",
+    "trecho": {
+     "texto": "And this year we hope to have annual sales of about 40 million tons of the Chinese concentrated product.",
+     "timestamp_inicio_seg": 2402.356
+    },
+    "metrica": "vendas de concentrado chinês"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 50 e 55 milhões de toneladas",
+    "trecho": {
+     "texto": "Na verdade, estamos caminhando para colocar entre 50 e 55 milhões de toneladas desse produto no mercado, o que, francamente, supera nossas expectativas, pois o mercado o aceitou muito bem.",
+     "timestamp_inicio_seg": 2377.407
+    },
+    "metrica": "volume de produto Carajás de médio teor colocado no mercado"
+   },
+   {
+    "prazo": "em cerca de um ano",
+    "valor": "mais de 20%",
+    "trecho": {
+     "texto": "So, as you know, we will continue like this, probably in a year, looking for an increase of more than 20% in our mineral action, starting at 24%.",
+     "timestamp_inicio_seg": 2496.766
+    },
+    "metrica": "crescimento da base de recursos minerais do projeto Alemão (VBM)"
+   },
+   {
+    "prazo": "este ano",
+    "valor": "próxima de zero",
+    "trecho": {
+     "texto": "I believe that, if we meet the goals and prices remain stable this year, we will have a liquid debt close to zero in this business and we will be able to self-finance ourselves.",
+     "timestamp_inicio_seg": 2864.021
+    },
+    "metrica": "dívida líquida da Vale Base Metals"
+   },
+   {
+    "prazo": "para o ano",
+    "valor": "350 a 380 mil toneladas",
+    "trecho": {
+     "texto": "Sabemos que vocês têm uma importante parada para manutenção em sossego ao longo do ano e, portanto, talvez seja otimista demais acreditar que vocês conseguirão superar a meta de produção de cobre de 350 a 380 mil toneladas para o ano.",
+     "timestamp_inicio_seg": 1976.272
+    },
+    "metrica": "produção de cobre"
+   }
+  ]
+ },
+ {
+  "transcript_id": 142,
+  "empresa": "GRUPO MATEUS",
+  "titulo": "GRUPO MATEUS - TELECONFERÊNCIA DE RESULTADOS 4T25 (GMAT3)",
+  "guidances": [
+   {
+    "prazo": "2026",
+    "valor": "bem menos lojas do que o ano passado",
+    "trecho": {
+     "texto": "Em relação à estratégia de expansão, a ideia é que a gente faça bem menos lojas do que o ano passado e as lojas que tiveram vão ser bem analisadas, vamos fazer só lojas que são de fato bem estratégicas, com a TI mais alta possível.",
+     "timestamp_inicio_seg": 3834.076
+    },
+    "metrica": "número de novas lojas em 2026"
+   }
+  ]
+ },
+ {
+  "transcript_id": 143,
+  "empresa": "VALE",
+  "titulo": "VALE - TELECONFERÊNCIA DE RESULTADOS 4T25 (VALE3)",
+  "guidances": [
+   {
+    "prazo": "2026",
+    "valor": "entre 20 e 21,5 dólares por tonelada",
+    "trecho": {
+     "texto": "esperamos que os custos em caixa do C1 variem entre 20 e 21,5 dólares por tonelada, representando uma redução adicional ano a ano.",
+     "timestamp_inicio_seg": 727.8
+    },
+    "metrica": "custo caixa C1 minério de ferro"
+   },
+   {
+    "prazo": "2026",
+    "valor": "5,4 a 5,7 bilhões de dólares",
+    "trecho": {
+     "texto": "com o CAPEX esperado na faixa de 5,4 a 5,7 bilhões de dólares.",
+     "timestamp_inicio_seg": 862.58
+    },
+    "metrica": "CAPEX anual"
+   },
+   {
+    "prazo": "longo prazo",
+    "valor": "abaixo de 6 bilhões de dólares",
+    "trecho": {
+     "texto": "nos permitiu estabelecer um novo guidance de CAPEX de longo prazo abaixo de 6 bilhões de dólares.",
+     "timestamp_inicio_seg": 541.979
+    },
+    "metrica": "CAPEX de longo prazo"
+   },
+   {
+    "prazo": "até final de 2026",
+    "valor": "86%",
+    "trecho": {
+     "texto": "Esperamos alcançar uma redução de 86% até o final de 2026.",
+     "timestamp_inicio_seg": 236.77
+    },
+    "metrica": "redução de estruturas em nível de emergência"
+   },
+   {
+    "prazo": "2026 vs 2025",
+    "valor": "redução de aproximadamente 1,5 bilhão de dólares",
+    "trecho": {
+     "texto": "Prevemos uma redução de aproximadamente 1,5 bilhão de dólares em desembolso em caixa em comparação com 2025.",
+     "timestamp_inicio_seg": 903.164
+    },
+    "metrica": "desembolso de caixa com reparação/descaracterização"
+   },
+   {
+    "prazo": "final do ano",
+    "valor": "pelo menos break-even de caixa",
+    "trecho": {
+     "texto": "o nosso foco permanece firmemente em alcançar pelo menos uma posição de break-even de caixa até o final do ano e estamos claramente no caminho certo para alcançar esse objetivo.",
+     "timestamp_inicio_seg": 821.856
+    },
+    "metrica": "break-even de caixa do níquel"
+   },
+   {
+    "prazo": "primeiro semestre de 2028",
+    "valor": "50 mil toneladas anuais",
+    "trecho": {
+     "texto": "O startup está previsto para o primeiro semestre de 2028, com uma capacidade anual de produção de cobre de 50 mil toneladas.",
+     "timestamp_inicio_seg": 528.848
+    },
+    "metrica": "startup e capacidade do projeto Bacaba (cobre)"
+   },
+   {
+    "prazo": "segundo semestre de 2026",
+    "valor": "20 milhões de toneladas adicionais",
+    "trecho": {
+     "texto": "No segundo semestre de 2026, começaremos a comissionar o projeto Serra Sul mais 20 milhões de toneladas, que aumentará ainda mais os volumes do nosso ativo mais competitivo.",
+     "timestamp_inicio_seg": 359.812
+    },
+    "metrica": "comissionamento Serra Sul (+20Mt minério de ferro)"
+   },
+   {
+    "prazo": null,
+    "valor": "dobrar a produção",
+    "trecho": {
+     "texto": "uma iniciativa transformacional que nos ajudará a dobrar a produção de cobre, ao mesmo tempo em que viabiliza um crescimento com geração de valor na maior reserva de minério de ferro de alta qualidade do mundo.",
+     "timestamp_inicio_seg": 286.186
+    },
+    "metrica": "produção de cobre (Novo Carajás)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 144,
+  "empresa": "VALE",
+  "titulo": "VALE - TELECONFERÊNCIA DE RESULTADOS 3T25 (VALE3)",
+  "guidances": [
+   {
+    "prazo": "2025",
+    "valor": "20,5 a 22 dólares por tonelada",
+    "trecho": {
+     "texto": "Apesar disso, continuamos altamente confiantes em atingir nosso guidance para o ano de 20,5 a 22 dólares por tonelada.",
+     "timestamp_inicio_seg": 815.81
+    },
+    "metrica": "custo C1 minério de ferro (ex compras de terceiros)"
+   },
+   {
+    "prazo": "ano inteiro 2025",
+    "valor": "5,4 a 5,7 bilhões de dólares",
+    "trecho": {
+     "texto": "Esperamos que os desembolsos de investimento aumentem no quarto trimestre, mantendo-nos no caminho certo para atingir nosso guidance de 5,4 a 5,7 bilhões de dólares para o ano inteiro.",
+     "timestamp_inicio_seg": 927.359
+    },
+    "metrica": "CAPEX total"
+   },
+   {
+    "prazo": "2025",
+    "valor": "13 a 14 mil dólares por tonelada",
+    "trecho": {
+     "texto": "Esperamos agora que o custo all-in de níquel fique entre 13 e 14 mil dólares por tonelada e que o custo all-in de cobre fique entre 1 e 1,5 mil dólares por tonelada.",
+     "timestamp_inicio_seg": 885.157
+    },
+    "metrica": "custo all-in níquel"
+   },
+   {
+    "prazo": "2025",
+    "valor": "1 a 1,5 mil dólares por tonelada",
+    "trecho": {
+     "texto": "Esperamos agora que o custo all-in de níquel fique entre 13 e 14 mil dólares por tonelada e que o custo all-in de cobre fique entre 1 e 1,5 mil dólares por tonelada.",
+     "timestamp_inicio_seg": 885.157
+    },
+    "metrica": "custo all-in cobre"
+   },
+   {
+    "prazo": "quarto trimestre de 2025",
+    "valor": "ponto médio da meta de 10 a 20 bilhões de dólares",
+    "trecho": {
+     "texto": "esperamos que a geração de fluxo de caixa livre no quarto trimestre encaminhe nossa dívida líquida expandida pelo menos até o ponto médio de nossa meta de 10 a 20 bilhões de dólares.",
+     "timestamp_inicio_seg": 976.167
+    },
+    "metrica": "dívida líquida expandida"
+   },
+   {
+    "prazo": "2025",
+    "valor": "limite superior dos guidances de produção",
+    "trecho": {
+     "texto": "Em primeiro lugar, gostaria de destacar os sólidos resultados operacionais que entregamos em todas as três commodities, nos posicionando para atingir o limite superior de nossos guidances de produção.",
+     "timestamp_inicio_seg": 217.012
+    },
+    "metrica": "produção (minério de ferro, cobre, níquel)"
+   },
+   {
+    "prazo": null,
+    "valor": "redução de aproximadamente 10%",
+    "trecho": {
+     "texto": "O segundo forno adiciona 15 mil toneladas de capacidade de produção por ano e esperamos reduzir ainda mais os custos unitários, em aproximadamente 10%, aumentando a competitividade do nosso negócio de negro.",
+     "timestamp_inicio_seg": 320.128
+    },
+    "metrica": "custo unitário de níquel em Onça Puma"
+   },
+   {
+    "prazo": "em breve",
+    "valor": "anúncio provável em breve",
+    "trecho": {
+     "texto": "A gente não consegue antecipar a decisão agora, porque ainda tem mais coisas que a gente precisa, mas é provável que a gente vai ter dividendos extraordinários anunciados em breve.",
+     "timestamp_inicio_seg": 1596.435
+    },
+    "metrica": "dividendos extraordinários"
+   }
+  ]
+ },
+ {
+  "transcript_id": 145,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Iguatemi - Q1 2026 Results Conference Call (IGTI11)",
+  "guidances": [
+   {
+    "prazo": "2026",
+    "valor": "R$ 550 milhões",
+    "trecho": {
+     "texto": "We gave guidance to CapEx, so CapEx for this year is R$550 million.",
+     "timestamp_inicio_seg": 3872.61
+    },
+    "metrica": "CapEx anual"
+   },
+   {
+    "prazo": "2027",
+    "valor": "um pouco menor que este ano",
+    "trecho": {
+     "texto": "So looking at the next year's CAPEX, we should have a CAPEX a little smaller than this year.",
+     "timestamp_inicio_seg": 3909.751
+    },
+    "metrica": "CapEx anual"
+   },
+   {
+    "prazo": "2026",
+    "valor": "um pouco acima do ano passado",
+    "trecho": {
+     "texto": "In our budget, we expect a point sale a little above what we did last year.",
+     "timestamp_inicio_seg": 2315.071
+    },
+    "metrica": "venda de pontos comerciais"
+   },
+   {
+    "prazo": null,
+    "valor": "em torno de 19%",
+    "trecho": {
+     "texto": "but we should have 19% of average yield per year.",
+     "timestamp_inicio_seg": 2249.597
+    },
+    "metrica": "alíquota efetiva de impostos (Alicta)"
+   },
+   {
+    "prazo": "2026",
+    "valor": "R$ 200 milhões",
+    "trecho": {
+     "texto": "this year we reinforced, we already paid 100 million, we will pay the 200 million.",
+     "timestamp_inicio_seg": 3917.675
+    },
+    "metrica": "dividendos"
+   }
+  ]
+ },
+ {
+  "transcript_id": 146,
+  "empresa": "VALE",
+  "titulo": "VALE  - TELECONFERÊNCIA DE RESULTADOS 2T25 (VALE3)",
+  "guidances": [
+   {
+    "prazo": "2025",
+    "valor": "20 para 22 dólares por tonelada",
+    "trecho": {
+     "texto": "Este foi o quarto trimestre consecutivo de redução ano a ano no nosso custo C1, colocando-nos no caminho para cumprir nosso guidance para 2025 de 20 para 22 dólares por tonelada, tornando-nos mais competitivo e eficiente, que é a nossa prioridade.",
+     "timestamp_inicio_seg": 433.76
+    },
+    "metrica": "Custo caixa C1 minério de ferro"
+   },
+   {
+    "prazo": "2025",
+    "valor": "1,5 a 2 mil toneladas por tonelada",
+    "trecho": {
+     "texto": "Os custos abaixo do esperado do primeiro semestre do ano, combinados com uma perspectiva mais favorável para as receitas de subprodutos, nos permitem revisar para baixo nosso Guidance All-In de 2025 para cobre.\nAgora esperamos chegar de 1,5 a 2 mil toneladas por tonelada",
+     "timestamp_inicio_seg": 641.527
+    },
+    "metrica": "Custo All-in cobre"
+   },
+   {
+    "prazo": "2025",
+    "valor": "R$ 5,9 bilhões",
+    "trecho": {
+     "texto": "Continuamos confiantes em entregar o guidance de CAPEX de R$ 5,9 bilhões para o ano.",
+     "timestamp_inicio_seg": 706.99
+    },
+    "metrica": "CAPEX"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 10 e 20 bilhões",
+    "trecho": {
+     "texto": "Nossa meta de dívida líquida expandida permanece entre 10 e 20 bilhões.",
+     "timestamp_inicio_seg": 740.134
+    },
+    "metrica": "Dívida líquida expandida (meta)"
+   },
+   {
+    "prazo": "2025",
+    "valor": "340 milhões",
+    "trecho": {
+     "texto": "no T1, dissemos que iríamos reduzir o custo administrativo naquela percentagem, aumentamos, chegamos até uma melhoria de cento e tantos milhões de dólares, estamos buscando agora 340 milhões e a gente vê oportunidade ainda.",
+     "timestamp_inicio_seg": 1231.388
+    },
+    "metrica": "Economia de custo (programa Catalyst) VBM"
+   },
+   {
+    "prazo": "2025",
+    "valor": "325 milhões de toneladas",
+    "trecho": {
+     "texto": "Já em Vargem Grande, estamos um pouco abaixo da curva de ramp-up, mas, de forma geral, continuamos confiantes que iremos atingir os 325, aquele guidance dado para 2025.",
+     "timestamp_inicio_seg": 3599.105
+    },
+    "metrica": "Produção minério de ferro"
+   },
+   {
+    "prazo": "2026",
+    "valor": "340 a 360 milhões de toneladas",
+    "trecho": {
+     "texto": "Para 2026, continuamos também confiantes de que os 340, 360 que está no guidance é factível e iremos, claro, passar números mais precisos até no validei ao longo do ano.",
+     "timestamp_inicio_seg": 3615.601
+    },
+    "metrica": "Produção minério de ferro"
+   }
+  ]
+ },
+ {
+  "transcript_id": 147,
+  "empresa": "WEG",
+  "titulo": "WEG - Q1 2026 Results Conference Call (WEGE3)",
+  "guidances": [
+   {
+    "prazo": "2026",
+    "valor": "3,6 bilhões",
+    "trecho": {
+     "texto": "we have a capital budget approved and announced for you from 3.6 billion now to 2026.",
+     "timestamp_inicio_seg": 1589.929
+    },
+    "metrica": "CAPEX 2026"
+   },
+   {
+    "prazo": "2026",
+    "valor": "dois dígitos (plano original)",
+    "trecho": {
+     "texto": "we can share and say that we continue with the expectation of delivering what we had in the plan in constant currency.",
+     "timestamp_inicio_seg": 2011.19
+    },
+    "metrica": "crescimento de receita em moeda constante"
+   },
+   {
+    "prazo": null,
+    "valor": "média dos últimos anos",
+    "trecho": {
+     "texto": "despite the margin of the first quarter having been positively impacted by non-recurring effects, as I explained in Rogério's question, we continue with the expectation of delivering margin in the average of the last few years, the visibility we have at this moment.",
+     "timestamp_inicio_seg": 1876.141
+    },
+    "metrica": "margem EBITDA"
+   },
+   {
+    "prazo": "início de 2027",
+    "valor": "dobrar a capacidade",
+    "trecho": {
+     "texto": "The idea, after the second announcement, is that we would double the capacity from the beginning of 2024 to the beginning of next year, in 2027.",
+     "timestamp_inicio_seg": 3127.425
+    },
+    "metrica": "capacidade de produção T&D"
+   },
+   {
+    "prazo": "meio de 2026",
+    "valor": "mais 10%, totalizando 25% da nova capacidade",
+    "trecho": {
+     "texto": "We have the entry of Betim now in the middle of the year, which will add another 10%, so we would reach 25% of the new capacity and then we would have 75%, which are the other investments, mainly the new factory in Colombia and especially the one in Mexico, which is the largest of all, for the beginning of next year.",
+     "timestamp_inicio_seg": 3146.134
+    },
+    "metrica": "capacidade adicional T&D (Betim)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 148,
+  "empresa": "WEG",
+  "titulo": "WEG - TELECONFERÊNCIA DE RESULTADOS 4T25 (WEGE3)",
+  "guidances": [
+   {
+    "prazo": "2026",
+    "valor": "R$ 3,6 bilhões",
+    "trecho": {
+     "texto": "aprovamos no nosso orçamento de capital um plano robusto de investimentos para 2026, um total de R$ 3,6 bilhões, dando suporte à estratégia de crescimento contínuo e sustentável da companhia.",
+     "timestamp_inicio_seg": 590.854
+    },
+    "metrica": "CapEx 2026"
+   },
+   {
+    "prazo": "2026",
+    "valor": "dois dígitos baixo",
+    "trecho": {
+     "texto": "Agora, o que a gente tinha como expectativa, André, sem dúvida, é tentar buscar um crescimento de dois dígitos, que seja baixo, com a visibilidade que a gente tem hoje,",
+     "timestamp_inicio_seg": 2142.208
+    },
+    "metrica": "crescimento de receita"
+   },
+   {
+    "prazo": "2026",
+    "valor": "próxima à média dos últimos três anos, em torno de 22%",
+    "trecho": {
+     "texto": "a gente inicia 2026 com uma expectativa de entregar margens próximas à média desses últimos anos",
+     "timestamp_inicio_seg": 2448.688
+    },
+    "metrica": "margem EBITDA"
+   },
+   {
+    "prazo": null,
+    "valor": "em torno de 20%",
+    "trecho": {
+     "texto": "ela é um pouco normalizada, ela vai gerar em torno de 20%, como foi a média em 2024, foi muito próxima a isso.",
+     "timestamp_inicio_seg": 3421.052
+    },
+    "metrica": "alíquota efetiva de imposto"
+   },
+   {
+    "prazo": "longo prazo",
+    "valor": "3% a 5%",
+    "trecho": {
+     "texto": "A gente não vê aí no longo prazo a gente ficar operando fora daquele range de 3% a 5% da receita, mas pontualmente a gente já, o ano passado foi, como eu disse, 6,6%, em 23 e 24, 4,9% e 5,1% no limite superior, então é provável que a gente mais um, talvez um, dois anos à frente esteja operando mais perto da banda superior e depois voltar aí na normalidade.",
+     "timestamp_inicio_seg": 1417.817
+    },
+    "metrica": "CapEx sobre receita"
+   }
+  ]
+ },
+ {
+  "transcript_id": 149,
+  "empresa": "WEG",
+  "titulo": "WEG - TELECONFERÊNCIA DE RESULTADOS 3T25 (WEGE3)",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "cerca de R$ 1,1 bilhão",
+    "trecho": {
+     "texto": "como o plano de investimento de cerca de R$ 1,1 bilhão em Santa Catarina para ampliação do portfólio de produto e aumento da capacidade produtiva da unidade Energia.",
+     "timestamp_inicio_seg": 541.545
+    },
+    "metrica": "investimento em Santa Catarina (unidade Energia)"
+   },
+   {
+    "prazo": null,
+    "valor": "77 milhões de dólares",
+    "trecho": {
+     "texto": "E também o investimento de 77 milhões de dólares na fábrica de transformadores especiais em Washington, Missouri, e o investimento de 160 milhões de reais voltado à verticalização e expansão da produção de motores elétricos na unidade de Ninhares, no Espírito Santo.",
+     "timestamp_inicio_seg": 558.589
+    },
+    "metrica": "investimento na fábrica de transformadores especiais em Washington, Missouri"
+   },
+   {
+    "prazo": null,
+    "valor": "160 milhões de reais",
+    "trecho": {
+     "texto": "e o investimento de 160 milhões de reais voltado à verticalização e expansão da produção de motores elétricos na unidade de Ninhares, no Espírito Santo.",
+     "timestamp_inicio_seg": 558.589
+    },
+    "metrica": "investimento em verticalização e expansão de motores em Linhares"
+   },
+   {
+    "prazo": "início de 2027",
+    "valor": "dobrar a capacidade global",
+    "trecho": {
+     "texto": "a gente estaria dobrando a capacidade global da WEG no negócio de transformador.",
+     "timestamp_inicio_seg": 1184.812
+    },
+    "metrica": "capacidade global de produção de transformadores"
+   },
+   {
+    "prazo": null,
+    "valor": "perspectiva de crescimento anual de receitas e margens operacionais saudáveis",
+    "trecho": {
+     "texto": "Continuamos com a perspectiva de crescimento anual de receitas e imagens operacionais saudáveis, graças à nossa presença internacional e portfólio de produtos e soluções diversificados.",
+     "timestamp_inicio_seg": 646.518
+    },
+    "metrica": "crescimento anual de receitas e margens operacionais"
+   }
+  ]
+ },
+ {
+  "transcript_id": 150,
+  "empresa": "WEG",
+  "titulo": "WEG - TELECONFERÊNCIA DE RESULTADOS 2T25 (WEGE3)",
+  "guidances": [
+   {
+    "prazo": "primeiro trimestre de 2027",
+    "valor": "dobrar",
+    "trecho": {
+     "texto": "Com relação à capacidade de produção, a gente, na verdade, o número que a gente divulgou para a TID, considerando todos os investimentos, inclusive os que estão sendo feitos aqui no Brasil, é que a gente pretende dobrar a capacidade de TID para atender todas as geografias que a gente tem exposição, baseado na capacidade que a gente tinha ali no final de 23 e início de 24, comparado à capacidade que a gente vai ter a partir do primeiro...",
+     "timestamp_inicio_seg": 1925.184
+    },
+    "metrica": "capacidade de produção de TID"
+   },
+   {
+    "prazo": "médio e longo prazo",
+    "valor": "taxas de dois dígitos",
+    "trecho": {
+     "texto": "vocês sabem, a gente sempre fala isso, nosso objetivo no médio e longo prazo vai ser sempre conseguir crescer em taxas de dois dígitos, então a gente vai continuar buscando e perseguindo esse nível de crescimento.",
+     "timestamp_inicio_seg": 2445.144
+    },
+    "metrica": "crescimento de receita"
+   },
+   {
+    "prazo": "final de setembro",
+    "valor": "primeiro investimento para aumentar capacidade",
+    "trecho": {
+     "texto": "Até nós temos aí previsto para o final de setembro o primeiro investimento para aumentar a nossa capacidade de produção de geradores na América do Norte e já planejado um novo ciclo de investimentos dado a demanda e a entrada de pedidos desse produto.",
+     "timestamp_inicio_seg": 2104.071
+    },
+    "metrica": "capacidade de produção de geradores na América do Norte"
+   }
+  ]
+ },
+ {
+  "transcript_id": 151,
+  "empresa": "GRUPO MATEUS",
+  "titulo": "GRUPO MATEUS - Q1 2026 EARNINGS CONFERENCE CALL (GMAT3)",
+  "guidances": [
+   {
+    "prazo": "próximos meses",
+    "valor": "deixarão de ser deficitárias",
+    "trecho": {
+     "texto": "and we estimate that in the next few months\nall these stores will be deficient",
+     "timestamp_inicio_seg": 3807.766
+    },
+    "metrica": "lojas deficitárias no Atacarejo"
+   }
+  ]
+ },
+ {
+  "transcript_id": 154,
+  "empresa": "GRUPO MATEUS",
+  "titulo": "GRUPO MATEUS - TELECONFERÊNCIA DE RESULTADOS 3T25 (GMAT3)",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "65 dias (consolidado com o novo) / 68 dias (ex-novo)",
+    "trecho": {
+     "texto": "Então, quando a gente olha do ponto de vista consolidado com o novo, estamos falando de 65 dias de estoque, quando olha do ponto de vista sem o novo, falando de 68 dias nesse trimestre, eu acho que esse é o patamar recorrente, mas claro, ainda buscando oportunidades pela frente.",
+     "timestamp_inicio_seg": 2831.147
+    },
+    "metrica": "ciclo de conversão de caixa / dias de estoque"
+   },
+   {
+    "prazo": null,
+    "valor": "mais 15 milhões de reais por ano",
+    "trecho": {
+     "texto": "Nós aprovamos um orçamento de mais 15 milhões de reais por ano para contratar mais gente para fazer mais inventários, né, Túlio?",
+     "timestamp_inicio_seg": 1495.31
+    },
+    "metrica": "orçamento para inventários/prevenção de perdas"
+   }
+  ]
+ },
+ {
+  "transcript_id": 155,
+  "empresa": "GRUPO MATEUS",
+  "titulo": "GRUPO MATEUS - TELECONFERÊNCIA DE RESULTADOS 2T25 (GMAT3)",
+  "guidances": [
+   {
+    "prazo": "final de 2025",
+    "valor": "70 dias",
+    "trecho": {
+     "texto": "A gente começou o ano com 77 dias e a meta de todo mundo aqui é o orçamento é acabar com 70.",
+     "timestamp_inicio_seg": 3404.858
+    },
+    "metrica": "ciclo de conversão de caixa"
+   },
+   {
+    "prazo": "terceiro e quarto trimestre de 2025",
+    "valor": "positiva (terceiro e quarto trimestre devem gerar caixa)",
+    "trecho": {
+     "texto": "O pico esse ano foi no segundo trimestre e o terceiro trimestre e o quarto trimestre devem gerar caixa.",
+     "timestamp_inicio_seg": 2373.06
+    },
+    "metrica": "geração de caixa"
+   }
+  ]
+ },
+ {
+  "transcript_id": 156,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● Direcional 4T25",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "superar o patamar de aproximadamente 25%",
+    "trecho": {
+     "texto": "o patamar do segundo e terceiro trimestre do ano passado ser um patamar, na nossa visão, saudável, superar esse patamar, eu acho que, sem dúvida nenhuma, é um objetivo para a gente aqui dentro.",
+     "timestamp_inicio_seg": 1852.085
+    },
+    "metrica": "VSO trimestral"
+   },
+   {
+    "prazo": "ao longo de 2026",
+    "valor": "300 milhões",
+    "trecho": {
+     "texto": "E eu diria que ao longo de 26 é que a gente deve estar atingindo 300 milhões de lançamento em cada uma dessas praças, especialmente Recife e Salvador.",
+     "timestamp_inicio_seg": 3144.972
+    },
+    "metrica": "lançamentos por praça (Recife e Salvador)"
+   },
+   {
+    "prazo": "2026",
+    "valor": "conforto grande de manutenção de margens saudáveis",
+    "trecho": {
+     "texto": "Acho que para esse ano de 26, a gente tem um conforto bastante grande nas margens que a gente deve entregar.",
+     "timestamp_inicio_seg": 2310.316
+    },
+    "metrica": "margem bruta 2026"
+   }
+  ]
+ },
+ {
+  "transcript_id": 157,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● Direcional 3T25",
+  "guidances": [
+   {
+    "prazo": "olhando para frente / 2026",
+    "valor": "perto de inflação, eventualmente um pouco acima de inflação",
+    "trecho": {
+     "texto": "A prioridade é a velocidade de vendas e o crescimento nosso pode ser ali perto de inflação, eventualmente um pouco acima de inflação, a depender do que a gente encontre de demanda olhando para frente.",
+     "timestamp_inicio_seg": 2804.957
+    },
+    "metrica": "crescimento de lançamentos/receita 2026"
+   },
+   {
+    "prazo": "curto prazo",
+    "valor": "manutenção próxima dos patamares atuais (em torno de 42%)",
+    "trecho": {
+     "texto": "sólido de margem bruta e que no curto prazo a tendência é que essa margem bruta se mantenha próximo dos patamares que a gente está entregando agora.",
+     "timestamp_inicio_seg": 873.659
+    },
+    "metrica": "margem bruta"
+   }
+  ]
+ },
+ {
+  "transcript_id": 158,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● Direcional 2T25",
+  "guidances": [
+   {
+    "prazo": "longo prazo",
+    "valor": "entre 35% e 36%",
+    "trecho": {
+     "texto": "que deve ser a margem bruta recorrente do nosso negócio, não deveria ser os 38 e alto, quase 39 que a gente reportou, mas deveria ser algo entre 35 e 36, a gente tem falado isso de forma recorrente, apesar de estarmos entregando margens superiores a esse patamar de 35, 36 já há alguns anos.",
+     "timestamp_inicio_seg": 1638.187
+    },
+    "metrica": "margem bruta recorrente"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 10% e 20%",
+    "trecho": {
+     "texto": "eu acho que é próximo entre 10 e 20, que talvez fosse o patamar de conforto.",
+     "timestamp_inicio_seg": 4964.263
+    },
+    "metrica": "dívida líquida/PL (alavancagem)"
+   },
+   {
+    "prazo": null,
+    "valor": "em torno de 7% ao ano",
+    "trecho": {
+     "texto": "a gente tem procurado trabalhar nos nossos orçamentos com a perspectiva de incremento de custo próximo ao INCC, ou seja, algo ali em torno de 7% ao ano.",
+     "timestamp_inicio_seg": 1930.263
+    },
+    "metrica": "incremento de custo orçado (referência INCC)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 159,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 1T25",
+  "guidances": [
+   {
+    "prazo": "ano de 2025",
+    "valor": "acima do ano passado (de forma conservadora, entregar a mesma)",
+    "trecho": {
+     "texto": "temos sim target interno, nosso target interno é entregar a VSO acima do ano passado, do que a gente entregou no ano passado, mas aqui na nossa visão a gente faz isso por projeto que desdobra em estado, em regional, que chega no nosso consolidado.",
+     "timestamp_inicio_seg": 3114.965
+    },
+    "metrica": "VSO (velocidade de vendas)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 160,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 4T24",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "entre 15% e 20%",
+    "trecho": {
+     "texto": "A gente tem procurado trabalhar com uma alavancagem ali entre 15% e 20% em termos de dívida líquida PL e tudo, mas pode ser que temporariamente a gente opte por trabalhar de forma um pouco mais conservadora, com uma alavancagem menor para absorver um eventual imprevisto, um eventual cenário mais adverso e tudo.",
+     "timestamp_inicio_seg": 4088.664
+    },
+    "metrica": "alavancagem (dívida líquida/patrimônio líquido)"
+   },
+   {
+    "prazo": null,
+    "valor": "mais próxima de 35%",
+    "trecho": {
+     "texto": "que margem bruta do nosso negócio deveria estar girando na perpetuidade mais próxima de 35%, mas o que eu acho que a gente pode dizer nesse momento é que com essa REF de 2.800, levando em consideração que a nossa receita o ano passado foi um pouco superior a 3 bi,",
+     "timestamp_inicio_seg": 1267.987
+    },
+    "metrica": "margem bruta (perpetuidade/longo prazo)"
+   },
+   {
+    "prazo": "2025",
+    "valor": "manutenção do ritmo de pagamento (2024 foi 100% do lucro líquido operacional ajustado)",
+    "trecho": {
+     "texto": "E quando eu olho para 25, a gente está preparado e estamos orçando a companhia para...\nmanter ritmo, a gente gostaria de ter, de conseguir manter esse ritmo, que é o que o nosso acionista espera",
+     "timestamp_inicio_seg": 3762.029
+    },
+    "metrica": "payout de dividendos"
+   },
+   {
+    "prazo": "2025",
+    "valor": "assinatura entre abril (mínimo) e outubro (máximo)",
+    "trecho": {
+     "texto": "Lembrando aqui, né, era abril e outubro as duas...\nos dois milestones que a gente tinha ali na operação, no mínimo abril para fazer a primeira parte do deal e no máximo outubro para encerrar",
+     "timestamp_inicio_seg": 3831.149
+    },
+    "metrica": "cronograma do deal Riva"
+   }
+  ]
+ },
+ {
+  "transcript_id": 161,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 3T24",
+  "guidances": [
+   {
+    "prazo": "três a cinco anos",
+    "valor": "próximo a 35%",
+    "trecho": {
+     "texto": "Eles vão gradualmente, provavelmente, convergir para um patamar mais próximo de 35.",
+     "timestamp_inicio_seg": 4206.119
+    },
+    "metrica": "margem bruta recorrente"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 15% e 20%",
+    "trecho": {
+     "texto": "a gente sempre, se olhar o nosso histórico, a gente procura operar ali dívida líquida PL entre 15% e 20%.",
+     "timestamp_inicio_seg": 3677.464
+    },
+    "metrica": "dívida líquida/patrimônio líquido"
+   },
+   {
+    "prazo": "ano que vem",
+    "valor": "algo próximo a 115",
+    "trecho": {
+     "texto": "Hoje a Direcional tem aproximadamente 105 canteiros em andamento e a gente, com os lançamentos já feitos, está vendo algo próximo a 115 no ano que vem.",
+     "timestamp_inicio_seg": 1620.424
+    },
+    "metrica": "canteiros de obra em andamento"
+   },
+   {
+    "prazo": "próximos trimestres",
+    "valor": "em torno de 25%, com possibilidade de incremento",
+    "trecho": {
+     "texto": "Diria que esses patamares são patamares que nós julgamos saudáveis, mas também enxergamos possibilidade de continuidade de incremento, de continuidade de melhoria e estamos focados nisso.",
+     "timestamp_inicio_seg": 538.043
+    },
+    "metrica": "VSO"
+   }
+  ]
+ },
+ {
+  "transcript_id": 162,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 2T24",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "próximo à inflação, eventualmente um pouquinho acima",
+    "trecho": {
+     "texto": "muito em linha com a nossa estratégia",
+     "timestamp_inicio_seg": 516.0
+    },
+    "metrica": "crescimento de lançamentos"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 15% e 20%",
+    "trecho": {
+     "texto": "a gente vai procurar estar com a alavancagem ali entre 15 e 20 do PL, alavancagem caiu de 15, paga dividendo e por aí vai.",
+     "timestamp_inicio_seg": 3308.102
+    },
+    "metrica": "alavancagem (dívida líquida/patrimônio líquido)"
+   },
+   {
+    "prazo": null,
+    "valor": "duas vezes ao ano",
+    "trecho": {
+     "texto": "a gente tenta sempre pagar duas vezes ao ano também, acho que é importante reforçar,",
+     "timestamp_inicio_seg": 3267.717
+    },
+    "metrica": "frequência de pagamento de dividendos"
+   },
+   {
+    "prazo": null,
+    "valor": "tendência de continuidade de crescimento no curto prazo, com posterior estabilização",
+    "trecho": {
+     "texto": "acho que tem uma tendência aí de nos próximos trimestres continuar tendo um crescimento, depois isso deve se estabilizar",
+     "timestamp_inicio_seg": 2347.354
+    },
+    "metrica": "margem bruta"
+   },
+   {
+    "prazo": null,
+    "valor": "crescimento esperado de receita de 30% para atingir o volume de lançamentos (já foi de 50%)",
+    "trecho": {
+     "texto": "tem um crescimento esperado de receita de 30% para que ela atinja o volume de lançamentos, esse número já foi de 50%, ou seja, a gente está fechando o gap entre receita e lançamentos",
+     "timestamp_inicio_seg": 2577.591
+    },
+    "metrica": "gap entre receita e volume de lançamentos"
+   }
+  ]
+ },
+ {
+  "transcript_id": 184,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 1T24",
+  "guidances": [
+   {
+    "prazo": "nos trimestres que estão por vir",
+    "valor": "em torno de 49%",
+    "trecho": {
+     "texto": "Então quando nós comparamos R$ 5,1 bilhões de lançamentos com R$ 3,5 bilhões de receita, existe ainda uma perspectiva de continuidade de crescimento da receita da nossa empresa nos trimestres que estão por vir de algo em torno de 49%.",
+     "timestamp_inicio_seg": 376.659
+    },
+    "metrica": "crescimento de receita"
+   },
+   {
+    "prazo": "próximos trimestres, talvez anos",
+    "valor": "acima de 34%",
+    "trecho": {
+     "texto": "Não acho que, por mais que eu sempre diga que o gatilho para a gente aprovar um lançamento aqui na Direcional é margem bruta ali 34, 34 e pouco, eu vejo pelos próximos trimestres, talvez anos, margem bruta nossa acima desse patamar.",
+     "timestamp_inicio_seg": 4138.884
+    },
+    "metrica": "margem bruta"
+   },
+   {
+    "prazo": "anual",
+    "valor": "entre 12 e 15 milhões de reais",
+    "trecho": {
+     "texto": "Eu diria que o impacto para a gente de uma eventual mudança do dia para a noite seria algo entre 12 e 15 milhões de reais.",
+     "timestamp_inicio_seg": 4720.23
+    },
+    "metrica": "impacto da reoneração da folha de pagamento"
+   }
+  ]
+ },
+ {
+  "transcript_id": 185,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 4T23",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "mais próxima de 20%",
+    "trecho": {
+     "texto": "uma VSO mais próxima de 20%.",
+     "timestamp_inicio_seg": 2046.517
+    },
+    "metrica": "VSO (velocidade de vendas sobre oferta)"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 10% e 15%",
+    "trecho": {
+     "texto": "Com relação ao que o Hatch 1 pode vir a representar dentro do nosso mix, eu diria que, num primeiro momento, deveria ser algo próximo a entre 10% e 15% do que a gente lança, apesar de...",
+     "timestamp_inicio_seg": 3043.458
+    },
+    "metrica": "participação do RET1 (Faixa 1) no mix de lançamentos"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 15% e 20%",
+    "trecho": {
+     "texto": "a gente espera rodar nossa estrutura de capital em torno de 20% de dívida livre sobre o PL, a gente fez o follow-on, o efeito aqui que está demonstrado nessa estrutura de capital com mais, sem endividamento, ele vai, obviamente, tender com a operação, com o crescimento da operação, a gente voltar a entre 15% e 20% de dívida livre sobre o PL, e isso aqui,",
+     "timestamp_inicio_seg": 1778.446
+    },
+    "metrica": "dívida líquida sobre patrimônio líquido (estrutura de capital)"
+   },
+   {
+    "prazo": "ao longo de 2024",
+    "valor": "continuar devolvendo capital ao acionista mantendo alavancagem sob controle",
+    "trecho": {
+     "texto": "acho que essa vai ser a principal alavanca de geração de valor da direcional para os acionistas ao longo desse ano de 24, é a maior prioridade que nós temos, e com esse incremento de VSO, uma possível redução do consumo de caixa na entrega desse crescimento ao longo desse ano de 24, nosso objetivo é que a gente possa continuar devolvendo capital para o acionista, sempre mantendo nossa estrutura de capital bastante conservadora, alavancagem bastante sob controle,",
+     "timestamp_inicio_seg": 855.998
+    },
+    "metrica": "distribuição de capital ao acionista"
+   }
+  ]
+ },
+ {
+  "transcript_id": 186,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 3T23",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "com viés de alta / subindo",
+    "trecho": {
+     "texto": "e a gente deveria ver esse EBITDA olhando para frente, se mantidas as condições normais de temperatura e pressão com margens, na margem com viés de alta, e a gente mantendo o SG&A sob controle, a gente deveria ver essa margem EBITDA subindo,",
+     "timestamp_inicio_seg": 1276.573
+    },
+    "metrica": "margem EBITDA"
+   },
+   {
+    "prazo": null,
+    "valor": "crescimento menor do que o da receita",
+    "trecho": {
+     "texto": "Então, a operação está crescendo muito, mas o que eu digo é, provavelmente vai crescer menos do que receita.",
+     "timestamp_inicio_seg": 3271.451
+    },
+    "metrica": "despesas comerciais/administrativas (crescimento vs. receita)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 187,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 2T23",
+  "guidances": [
+   {
+    "prazo": "próximos trimestres",
+    "valor": "em torno de 34%, com perspectiva de margens bastante sólidas nos próximos trimestres",
+    "trecho": {
+     "texto": "apesar de termos sempre sinalizado para o mercado que a margem bruta recorrente desse nosso negócio deveria girar em torno de 34%, eu diria que para os próximos trimestres, em função de todo esse contexto que eu estou passando aqui para vocês, é bem provável que a gente tenha margens brutas bastante sólidas num cenário que eu acho que está bem benigno do ponto de vista de pressão de custos de insumos.",
+     "timestamp_inicio_seg": 384.53
+    },
+    "metrica": "margem bruta recorrente"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 10 e 15 milhões de reais",
+    "trecho": {
+     "texto": "Então, bem simplificadamente, eu diria que o impacto do RET1 no nosso resultado, olhando para frente, é algo entre 10 e 15 milhões de reais de lucro líquido.",
+     "timestamp_inicio_seg": 2082.575
+    },
+    "metrica": "impacto do RET1 no lucro líquido"
+   },
+   {
+    "prazo": "segundo semestre de 2023",
+    "valor": "repetir o patamar do segundo trimestre",
+    "trecho": {
+     "texto": "A gente acredita que esse ano, se as vendas se comportarem, a demanda se comportar como está, a gente deve repetir esse patamar.",
+     "timestamp_inicio_seg": 3376.149
+    },
+    "metrica": "volume de lançamentos"
+   },
+   {
+    "prazo": null,
+    "valor": "reposição no mesmo ritmo dos lançamentos",
+    "trecho": {
+     "texto": "então você tira, foi mais ou menos 4 bi de banco de terrenos, tira 2 bi, 2 bi e pouquinho desse, e é basicamente repondo o que a gente está lançando e acho que deve continuar nesse patamar.",
+     "timestamp_inicio_seg": 4194.116
+    },
+    "metrica": "reposição do banco de terrenos"
+   }
+  ]
+ },
+ {
+  "transcript_id": 188,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 1T23",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "em torno de 34%",
+    "trecho": {
+     "texto": "um patamar que já há alguns anos tem sido um pouco acima em relação ao patamar que nós julgamos ser um patamar recorrente aqui no nosso tipo de negócio, que deveria ser algo em torno de 34%, entregamos 36,3%.",
+     "timestamp_inicio_seg": 180.761
+    },
+    "metrica": "margem bruta recorrente"
+   },
+   {
+    "prazo": "próximos trimestres",
+    "valor": "entre 9%, mais ou menos meio ponto percentual",
+    "trecho": {
+     "texto": "mas eu diria que as despesas comerciais deveriam girar ali entre 9%, mais ou menos meio ponto percentual, alguma coisa por aí, como proporção da receita, acho que é algo saudável para se analisar, que é próximo do que a gente fez nos últimos 12 meses, encerrados em março, pode ter algum ganho para frente, a gente está fazendo um esforço muito grande,",
+     "timestamp_inicio_seg": 3401.997
+    },
+    "metrica": "despesas comerciais como % da receita"
+   },
+   {
+    "prazo": null,
+    "valor": "em torno de 20%",
+    "trecho": {
+     "texto": "a gente distribui dividendos ou recomprações para voltar para uma alavancagem que vai girar sempre em torno de 20% de dívida líquida da sua PL.",
+     "timestamp_inicio_seg": 4381.325
+    },
+    "metrica": "alavancagem (dívida líquida/PL)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 189,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 4T22",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "em torno de 34% (entregue 36,3% no período)",
+    "trecho": {
+     "texto": "a nossa margem aqui está até acima do que eu tenho sempre dito para vocês que deveria ser a margem recorrente do nosso negócio, que era em torno de 34%, a gente entregou 36,3%, dois pontos percentuais acima do que eu julgo ser o recorrente,\ndado o contexto de mercado e tal, e nesse momento de custo de capital muito alto, ainda de baixa visibilidade com relação ao que vai acontecer com taxa de juros para frente, com cenário mundial e tal, e estando vendo um cenário benigno de inflação",
+     "timestamp_inicio_seg": 2389.206
+    },
+    "metrica": "margem bruta recorrente do negócio"
+   },
+   {
+    "prazo": "ao longo dos próximos dois anos",
+    "valor": "entre 10% e 15%",
+    "trecho": {
+     "texto": "E quando a gente vê o que a gente tem lançado, a gente tem visto a participação de minoritários caminhando para algo próximo a 15%, e eu diria que nesse ano de 2023 deve ir em direção a 10%.",
+     "timestamp_inicio_seg": 4689.697
+    },
+    "metrica": "participação de minoritários no lucro líquido"
+   },
+   {
+    "prazo": "2023",
+    "valor": "num ritmo melhor do que em 2022",
+    "trecho": {
+     "texto": "E eu acho que vem o crescimento de receita em 2023 num ritmo melhor do que em 2022.",
+     "timestamp_inicio_seg": 2600.546
+    },
+    "metrica": "crescimento de receita"
+   },
+   {
+    "prazo": null,
+    "valor": "50%",
+    "trecho": {
+     "texto": "Nosso cobramento financeiro do endividamento é 50% de dívida líquida sobre PL.",
+     "timestamp_inicio_seg": 3337.929
+    },
+    "metrica": "limite de alavancagem (dívida líquida/PL) - covenant financeiro"
+   }
+  ]
+ },
+ {
+  "transcript_id": 190,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 3T22",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "entre 18 e 22",
+    "trecho": {
+     "texto": "Esse é um patamar que a gente busca, a gente sempre fala para o mercado, tem falado para vocês que a gente busca operar entre 18 e 22.",
+     "timestamp_inicio_seg": 841.669
+    },
+    "metrica": "VSO (velocidade de vendas sobre oferta)"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 33% e 34%",
+    "trecho": {
+     "texto": "A gente sempre sinalizou para o mercado que o mercado deveria esperar algo entre 33% e 34%.",
+     "timestamp_inicio_seg": 4120.615
+    },
+    "metrica": "margem bruta"
+   }
+  ]
+ },
+ {
+  "transcript_id": 191,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 2T22",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "em torno de 34%",
+    "trecho": {
+     "texto": "Nós temos aqui alguns trimestres já sinalizados para vocês que a margem bruta recorrente do nosso negócio deveria girar em torno de 34%.",
+     "timestamp_inicio_seg": 480.383
+    },
+    "metrica": "margem bruta recorrente"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 18% e 20, 22%",
+    "trecho": {
+     "texto": "a gente sempre olhou com muito cuidado a VSO, para a gente, lançamento tem que ter demanda, tem que ter vendas, a gente sempre mirou e sempre tentou trazer aqui para o mercado que a gente sempre mirou uma VSO entre 18%\ne 20, 22%",
+     "timestamp_inicio_seg": 1049.679
+    },
+    "metrica": "VSO (velocidade de vendas)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 192,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 1T22",
+  "guidances": [
+   {
+    "prazo": "ao longo de 2022",
+    "valor": "34%",
+    "trecho": {
+     "texto": "Nas nossas viabilidades, nossa margem bruta para aprovação, o hurdle para aprovação das margens brutas gira em torno de 34%, que a gente deveria convergir ao longo de 2022 para essa margem,",
+     "timestamp_inicio_seg": 1461.092
+    },
+    "metrica": "margem bruta (hurdle de aprovação)"
+   },
+   {
+    "prazo": null,
+    "valor": "acima de 20%",
+    "trecho": {
+     "texto": "mas buscando operar com VSO acima de 20 no segmento de direcional e tal, eu estou bem otimista que isso é factível, que isso é viável e é isso que a gente tem buscado.",
+     "timestamp_inicio_seg": 2215.729
+    },
+    "metrica": "VSO segmento Direcional"
+   }
+  ]
+ },
+ {
+  "transcript_id": 193,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 4T21",
+  "guidances": [
+   {
+    "prazo": "longo prazo",
+    "valor": "próximo a 34%",
+    "trecho": {
+     "texto": "é algo próximo a 34%.\nClaro que a gente pode ter variações temporárias em torno desse patamar, mas no longo prazo nós buscamos esses 34%",
+     "timestamp_inicio_seg": 365.62
+    },
+    "metrica": "margem bruta"
+   },
+   {
+    "prazo": "2022 (ano fechado)",
+    "valor": "6,5%",
+    "trecho": {
+     "texto": "Obviamente, a gente nunca se contenta, a gente vai buscar algo melhor em 2022, melhorar ainda, porque em 2021, o ano fechado, a gente fechou a 6,9%, vamos buscar o 6,5% no ano fechado de 2022.",
+     "timestamp_inicio_seg": 1166.522
+    },
+    "metrica": "DNA sobre receita bruta"
+   },
+   {
+    "prazo": null,
+    "valor": "próximo de 20%",
+    "trecho": {
+     "texto": "Aliás, até subalavancado o nosso balanço, a gente já comentou isso em outros calls, a gente acredita que algo mais próximo de 20 é mais saudável\npara toda a equação nossa da estrutura de capital, para o nosso acionista",
+     "timestamp_inicio_seg": 1461.177
+    },
+    "metrica": "alavancagem (dívida líquida sobre patrimônio líquido)"
+   },
+   {
+    "prazo": "2022",
+    "valor": "em linha com a inflação",
+    "trecho": {
+     "texto": "E Riva crescendo, talvez, de acordo com a inflação do ponto de vista de lançamentos.",
+     "timestamp_inicio_seg": 4084.313
+    },
+    "metrica": "crescimento de lançamentos da Riva"
+   }
+  ]
+ },
+ {
+  "transcript_id": 225,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 3T21",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "em torno de 34%",
+    "trecho": {
+     "texto": "A gente sempre passou aqui uma mensagem de que, assim como o Paim disse na apresentação dele, o nosso hurdle para aprovar lançamentos é de margem bruta em torno de 34%.",
+     "timestamp_inicio_seg": 2207.572
+    },
+    "metrica": "margem bruta (hurdle de aprovação de lançamentos)"
+   },
+   {
+    "prazo": null,
+    "valor": "em torno de 18%, entre 18% e 20%",
+    "trecho": {
+     "texto": "buscaríamos aqui na direcional VSOs ali em torno de 18%, alguma coisa entre 18% e 20%, a gente tem operado na Riva 21%, na direcional um pouco abaixo disso,",
+     "timestamp_inicio_seg": 420.238
+    },
+    "metrica": "VSO"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 15% e 20%",
+    "trecho": {
+     "texto": "Nós estamos há 40 anos no Brasil, nós queremos ficar mais 40, 80, mais anos no Brasil, só conseguiremos isso se a gente manter uma estrutura de capital equilibrada, o Brasil é cíclico, tem eleição ano que vem, então a gente continua com a alavancagem dentro daquele range que a gente vinha falando com vocês, que nos dava conforto entre 15% e 20%,",
+     "timestamp_inicio_seg": 1915.163
+    },
+    "metrica": "alavancagem (dívida líquida/patrimônio)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 226,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 2T21",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "convergindo gradualmente para patamar entre 33% e 34%",
+    "trecho": {
+     "texto": "A gente tem, sim, uma expectativa de que ao longo do tempo a nossa margem bruta vá convergindo gradualmente para esse patamar entre 33 e 34.",
+     "timestamp_inicio_seg": 1779.428
+    },
+    "metrica": "margem bruta"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 10% e 20%",
+    "trecho": {
+     "texto": "a gente avançou na alavancagem dentro dos ratios que a gente tinha comentado com todos vocês,\nentre 10% e 20%, conseguiu pagar os 100 milhões de dividendos, mantendo a empresa com patamares de alavancagem extremamente confortáveis",
+     "timestamp_inicio_seg": 1548.087
+    },
+    "metrica": "alavancagem (dívida líquida/patrimônio líquido)"
+   },
+   {
+    "prazo": null,
+    "valor": "em torno de 20%",
+    "trecho": {
+     "texto": "a gente julga que uma VSO em torno de 20% é bem saudável,\nporque ela sempre permite que aquelas unidades que não foram vendidas sejam reprecificadas",
+     "timestamp_inicio_seg": 1824.206
+    },
+    "metrica": "VSO (velocidade de vendas)"
+   },
+   {
+    "prazo": null,
+    "valor": "pode atingir 50% no longo prazo",
+    "trecho": {
+     "texto": "A gente vê aí um primeiro, vamos dizer, step de participação de Riva próximo a 30% do nosso negócio\nconsolidado, mas se o cenário se mantiver dessa forma, Riva pode sim ao longo do tempo atingir 50%, mas eu acho que é um pouco cedo para dizer, porque tem muitas variáveis nesse cenário macro que são importantes que a gente leva em conta quando a gente define o ritmo de crescimento de Riva",
+     "timestamp_inicio_seg": 3702.095
+    },
+    "metrica": "participação da Riva nas vendas/lançamentos consolidados"
+   }
+  ]
+ },
+ {
+  "transcript_id": 227,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 1T21",
+  "guidances": [
+   {
+    "prazo": "ao longo do tempo",
+    "valor": "entre 33% e 34%",
+    "trecho": {
+     "texto": "Então, vamos dizer, a gente vê a margem bruta recorrente nossa convergindo para algo entre 33% e 34% ao longo do tempo.",
+     "timestamp_inicio_seg": 2332.12
+    },
+    "metrica": "margem bruta recorrente"
+   },
+   {
+    "prazo": null,
+    "valor": "próxima de 20%",
+    "trecho": {
+     "texto": "Apesar de buscarmos uma VSO mais próxima de 20, a gente está entregando uma VSO consolidada de 17, mas não deve ter grande mudança em função da abertura de estandes também não.",
+     "timestamp_inicio_seg": 3277.54
+    },
+    "metrica": "VSO"
+   },
+   {
+    "prazo": null,
+    "valor": "10% a 20%",
+    "trecho": {
+     "texto": "A gente acredita que esteja subalavancado, algo como 10% a 20% de dívida líquida sobre o PL é algo extremamente adequado.",
+     "timestamp_inicio_seg": 1680.928
+    },
+    "metrica": "dívida líquida sobre o PL"
+   }
+  ]
+ },
+ {
+  "transcript_id": 228,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 3T20",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "entre 33% e 34%",
+    "trecho": {
+     "texto": "a gente tem sempre dito nos nossos calls que nós vemos a margem bruta dedirecional recorrente, mais próxima de um patamar de 34%, entre 33% e 34%.",
+     "timestamp_inicio_seg": 1325.15
+    },
+    "metrica": "margem bruta recorrente (Direcional/novo modelo)"
+   },
+   {
+    "prazo": "ao longo do ano de 2021",
+    "valor": "números mais próximos de 20%",
+    "trecho": {
+     "texto": "Esse quarto trimestre, em função de termos uma expectativa de volume de lançamentos relevante, possivelmente esse crescimento de VSO não vai ser tão nítido, mas ao longo do ano de 2021, nós acreditamos que conseguiremos ter uma continuidade no crescimento da VSO da empresa para números mais próximos de 20%.",
+     "timestamp_inicio_seg": 1098.252
+    },
+    "metrica": "VSO consolidada"
+   },
+   {
+    "prazo": null,
+    "valor": "em torno de 15% na média",
+    "trecho": {
+     "texto": "Acreditamos piamente que essa estrutura de capital está subalavancada,\ne que devemos operar com alavancagem em torno de 15% na média, considerando o perfil bem alongado do nosso endividamento e a capacidade da Direcional de captar com spreads baixos",
+     "timestamp_inicio_seg": 1850.996
+    },
+    "metrica": "alavancagem (dívida líquida/patrimônio líquido)"
+   },
+   {
+    "prazo": "quarto trimestre de 2020",
+    "valor": "ramp-up bem importante",
+    "trecho": {
+     "texto": "Então, realmente, a gente deve ter um ramp-up bem importante na operação de Riva nesse quarto trimestre, tanto lançamento quanto vendas.",
+     "timestamp_inicio_seg": 2230.977
+    },
+    "metrica": "lançamentos e vendas Riva"
+   },
+   {
+    "prazo": "quarto trimestre de 2020",
+    "valor": "acima do patamar de 34%",
+    "trecho": {
+     "texto": "a gente ainda vê um quarto trimestre com margens brutas\nacima do patamar de 34%, que a gente tem sempre dito que é a margem que a gente vê como sendo recorrente, é o threshold que a gente tem quando a gente aprova o lançamento de um determinado empreendimento, mas a gente ainda tem um quarto trimestre, na nossa visão, com margens acima desse patamar",
+     "timestamp_inicio_seg": 2672.503
+    },
+    "metrica": "margem bruta (novo modelo) no quarto trimestre"
+   }
+  ]
+ },
+ {
+  "transcript_id": 230,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "IGUATEMI - TELECONFERÊNCIA DE RESULTADOS 4T25 (IGTI11)",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "em torno de 20%",
+    "trecho": {
+     "texto": "Estamos buscando uma margem de EBITDA de varejo em torno de 20%.",
+     "timestamp_inicio_seg": 1057.058
+    },
+    "metrica": "margem EBITDA do varejo"
+   },
+   {
+    "prazo": "próximos anos",
+    "valor": "entre 75% e 80%",
+    "trecho": {
+     "texto": "a nossa margem bítida sempre ficou acima de 75%, entre 75% e 80%.\nA companhia vai continuar nesse nível de patamar para os próximos anos",
+     "timestamp_inicio_seg": 3996.333
+    },
+    "metrica": "margem EBITDA total (shoppings)"
+   },
+   {
+    "prazo": null,
+    "valor": "em torno de 3%",
+    "trecho": {
+     "texto": "A gente vai buscar isso como um crescimento real sobre o repasso do IGPM.",
+     "timestamp_inicio_seg": 3157.362
+    },
+    "metrica": "crescimento real do aluguel sobre repasse do IGPM"
+   },
+   {
+    "prazo": "próximos anos",
+    "valor": "em torno de 30 milhões por ano",
+    "trecho": {
+     "texto": "Não seria 60 milhões ano, nem 15 milhões para o trimestre.\nAlgo em torno de 30 milhões por ano",
+     "timestamp_inicio_seg": 4201.016
+    },
+    "metrica": "receita com venda de lotes do bairro Casa Figueira"
+   }
+  ]
+ },
+ {
+  "transcript_id": 231,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "IGUATEMI - TELECONFERÊNCIA DE RESULTADOS 3T25 (IGTI11)",
+  "guidances": [
+   {
+    "prazo": "2025",
+    "valor": "330 a 400 milhões",
+    "trecho": {
+     "texto": "Respondendo à questão do CAPEX, realmente a gente está, eu já vinha falando isso, a gente está um pouco atrasado em relação ao guidance que a gente deu de 330 a 400, a gente está no acumulado de nove meses em 191 milhões de CAPEX.",
+     "timestamp_inicio_seg": 1437.34
+    },
+    "metrica": "CapEx"
+   },
+   {
+    "prazo": "2026",
+    "valor": "550 milhões",
+    "trecho": {
+     "texto": "parte do CAPEX que estava previsto para esse ano, que a gente imaginava uma média de 380 a 400 milhões, esse valor que vai passar para o ano que vem, algo em torno de 100 milhões, com isso o nosso guidance para o ano que vem de CAPEX, o que a gente está olhando de CAPEX, é um número da ordem de 550 milhões, considerando esse...",
+     "timestamp_inicio_seg": 1583.098
+    },
+    "metrica": "CapEx"
+   },
+   {
+    "prazo": null,
+    "valor": "abaixo de duas vezes",
+    "trecho": {
+     "texto": "A nossa alavancagem cai de 1,90 para 1,64, tirando o efeito do ganho da venda do marketplace do Galeria, que foi contabilizada no segundo TRI, a nossa dívida líquida e EBITDA, em 1,84, como a gente falou, abaixo do guidance que a gente tinha dado de duas vezes.",
+     "timestamp_inicio_seg": 953.286
+    },
+    "metrica": "Alavancagem (dívida líquida/EBITDA)"
+   },
+   {
+    "prazo": "2026",
+    "valor": "200 milhões",
+    "trecho": {
+     "texto": "já alinhando da alavancagem com o dividendo, o dividendo desse ano a gente pagou 200 milhões em quatro parcelas de 50, para o ano que vem a gente já parte com esse mesmo dividendo de 200 milhões, olhando, como a gente falou em perguntas anteriores, que o CAPEX nosso eleva para 2026, e a gente tem a meta de ficar com uma alavancagem acima de duas vezes, a gente...",
+     "timestamp_inicio_seg": 2217.342
+    },
+    "metrica": "Dividendos"
+   },
+   {
+    "prazo": "2025",
+    "valor": "acima ou no teto do guidance",
+    "trecho": {
+     "texto": "A perspectiva estimativa é que a nossa margem EBITDA no acumulado ano fique acima ou no teto do guidance, tanto na margem EBITDA total como na margem EBITDA shoppings.",
+     "timestamp_inicio_seg": 2417.88
+    },
+    "metrica": "Margem EBITDA"
+   }
+  ]
+ },
+ {
+  "transcript_id": 232,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "IGUATEMI - TELECONFERÊNCIA DE RESULTADOS 2T25 (IGTI11)",
+  "guidances": [
+   {
+    "prazo": "final do ano de 2025",
+    "valor": "entre 1,85% e 1,90%",
+    "trecho": {
+     "texto": "a gente deve fechar com uma alavancagem no ano entre 1,85% e 1,90%.",
+     "timestamp_inicio_seg": 1360.935
+    },
+    "metrica": "alavancagem"
+   },
+   {
+    "prazo": "próximos trimestres",
+    "valor": "100 a 105 milhões de reais por trimestre",
+    "trecho": {
+     "texto": "a gente vai ter uma despesa da ordem de 100 milhões, 100 a 105 milhões, que seria a despesa recorrente, considerando um juros de 15% nos próximos dois, três.",
+     "timestamp_inicio_seg": 3616.929
+    },
+    "metrica": "despesa financeira recorrente"
+   },
+   {
+    "prazo": "final do ano de 2025",
+    "valor": "número acima do atual",
+    "trecho": {
+     "texto": "a gente está bem tranquilo para manter essa ocupação e buscar um número acima até o final do ano.",
+     "timestamp_inicio_seg": 920.298
+    },
+    "metrica": "taxa de ocupação"
+   },
+   {
+    "prazo": "2025",
+    "valor": "acima do teto do guidance",
+    "trecho": {
+     "texto": "E a gente deve ficar acima do teto do Guides na receita livre.",
+     "timestamp_inicio_seg": 2577.09
+    },
+    "metrica": "receita líquida (guidance)"
+   },
+   {
+    "prazo": null,
+    "valor": "acima do guidance, reafirmado",
+    "trecho": {
+     "texto": "Então, com isso, a gente está tranquilo em termos de margem, a gente deve bater a margem, e considerando as vendas de Marketplace e Galeria, a compra de Paulista e aumento de participação no Higienópolis, a gente reafirma o nosso guidance,",
+     "timestamp_inicio_seg": 2564.219
+    },
+    "metrica": "margem EBITDA (guidance)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 233,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "IGUATEMI - TELECONFERÊNCIA DE RESULTADOS 1T25 (IGTI11)",
+  "guidances": [
+   {
+    "prazo": "exercício de 2025",
+    "valor": "200 milhões",
+    "trecho": {
+     "texto": "na última Assembleia do dia 17 de abril, a gente aprovou os dividendos de 200 milhões para esse ano, repetindo os dividendos do ano passado, já foi pago 50 milhões antecipado no início de março, no começo de março, então a gente tem aí os outros 150 milhões a pagar nos próximos trimestres, 50 milhões por trimestre, que internam os 200 no ano.",
+     "timestamp_inicio_seg": 885.136
+    },
+    "metrica": "dividendos"
+   },
+   {
+    "prazo": "18 meses",
+    "valor": "140 milhões",
+    "trecho": {
+     "texto": "Isso se soma já à recompra que a gente aprovou de 140 milhões,\nque a gente tem aí um prazo de 18 meses para executar, que a gente já começou a executar aí no primeiro TRI, então a gente tem aí uma devolução em termos de dividendo e recompra de ações para o nosso acionista de 340 milhões, mantendo o yield relevante em torno de 4% a 5%",
+     "timestamp_inicio_seg": 910.382
+    },
+    "metrica": "recompra de ações"
+   },
+   {
+    "prazo": "2025",
+    "valor": "entre 10% e 15%",
+    "trecho": {
+     "texto": "para 2025 a gente deve esperar uma margem de varejo crescendo, buscando entre 10% a 15% de margem.",
+     "timestamp_inicio_seg": 2590.844
+    },
+    "metrica": "margem de varejo"
+   },
+   {
+    "prazo": "ao longo de 2025",
+    "valor": "em torno de 5% do NOI",
+    "trecho": {
+     "texto": "mas se você for para projetar aí, é algo em torno de 5% do NOI, então a gente vai ter uma recuperabilidade.",
+     "timestamp_inicio_seg": 3469.318
+    },
+    "metrica": "capex de manutenção"
+   },
+   {
+    "prazo": "entre 10 e 15 de junho",
+    "valor": "praticamente concluído",
+    "trecho": {
+     "texto": "Então a gente acha que em 40 dias, ou seja, ali entre 10 e 15 de junho, esse negócio já esteja praticamente concluído.",
+     "timestamp_inicio_seg": 1717.366
+    },
+    "metrica": "conclusão da venda de 7% do Pátio Higienópolis"
+   }
+  ]
+ },
+ {
+  "transcript_id": 234,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 1T26 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "2026",
+    "valor": "550 milhões",
+    "trecho": {
+     "texto": "O CapEx a gente deu guidance, então o CapEx para esse ano é 550 milhões.",
+     "timestamp_inicio_seg": 3872.865
+    },
+    "metrica": "CapEx total do ano"
+   },
+   {
+    "prazo": "2026",
+    "valor": "19%",
+    "trecho": {
+     "texto": "mas a gente deve ficar com 19% de alíquota média no ano, tá?",
+     "timestamp_inicio_seg": 2249.751
+    },
+    "metrica": "alíquota efetiva de imposto média"
+   },
+   {
+    "prazo": "2026",
+    "valor": "200 milhões",
+    "trecho": {
+     "texto": "a gente já pagou 100 milhões a gente vai pagar os 200 milhões",
+     "timestamp_inicio_seg": 3908.501
+    },
+    "metrica": "dividendos pagos no ano"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 3,5% e 5%",
+    "trecho": {
+     "texto": "considerando esse ganho real que a gente vem orbitando entre 3,5 e 5, vai ajudar a puxar os aluguel para cima.",
+     "timestamp_inicio_seg": 1319.309
+    },
+    "metrica": "ganho real sobre aluguel (spread real)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 236,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 4T25 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "em torno de 20%",
+    "trecho": {
+     "texto": "Estamos buscando uma margem de EBITDA de varejo em torno de 20%.",
+     "timestamp_inicio_seg": 1057.086
+    },
+    "metrica": "margem EBITDA de varejo"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 2,5% e 5%, média de 3% de crescimento real",
+    "trecho": {
+     "texto": "com um crescimento real em torno de 5% a 2,5% do IGPM com uma média de 3% de crescimento real.\nA gente vai buscar isso como um crescimento real sobre o repasso do IGPM",
+     "timestamp_inicio_seg": 3149.35
+    },
+    "metrica": "crescimento real de aluguel (semi-store rent) sobre o repasse do IGPM"
+   },
+   {
+    "prazo": "2026",
+    "valor": "em torno de 1,88x, mantendo os níveis atuais",
+    "trecho": {
+     "texto": "a gente está bem tranquilo em manter esse nível de alavancagem para o ano de 2026, lembrando que em 2025 a gente fechou com uma alavancagem de 1,88%,\nnesses níveis tá então está bem confortável para esse ano de 2026",
+     "timestamp_inicio_seg": 2914.571
+    },
+    "metrica": "alavancagem (dívida líquida/EBITDA)"
+   },
+   {
+    "prazo": null,
+    "valor": "acima de 75%, entre 75% e 80%",
+    "trecho": {
+     "texto": "A gente sempre entregou margem EBITDA acima de 75%, 80%.\nA gente deve continuar nesse nível de margem EBITDA, porque não mudou nada no nosso business",
+     "timestamp_inicio_seg": 4016.55
+    },
+    "metrica": "margem EBITDA consolidada"
+   }
+  ]
+ },
+ {
+  "transcript_id": 237,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 3T25 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "2025",
+    "valor": "330 a 400 milhões",
+    "trecho": {
+     "texto": "realmente a gente está, eu já vinha falando isso, a gente está um pouco atrasado em relação ao guidance que a gente deu de 330 a 400, a gente está no acumulado de nove meses em 191 milhões de CAPEX.",
+     "timestamp_inicio_seg": 1437.407
+    },
+    "metrica": "CAPEX 2025"
+   },
+   {
+    "prazo": "2026",
+    "valor": "550 milhões",
+    "trecho": {
+     "texto": "com isso o nosso guidance para o ano que vem de CAPEX, o que a gente está olhando de CAPEX, é um número da ordem de 550 milhões, considerando esse...\nesse carryover do CAPEX para 2026 e 2027",
+     "timestamp_inicio_seg": 1583.165
+    },
+    "metrica": "CAPEX 2026"
+   },
+   {
+    "prazo": null,
+    "valor": "abaixo de duas vezes",
+    "trecho": {
+     "texto": "a nossa dívida líquida e EBITDA, em 1,84, como a gente falou, abaixo do guidance que a gente tinha dado de duas vezes.",
+     "timestamp_inicio_seg": 953.354
+    },
+    "metrica": "Alavancagem (dívida líquida/EBITDA)"
+   },
+   {
+    "prazo": "2025",
+    "valor": "acima ou no teto do guidance (total e shoppings)",
+    "trecho": {
+     "texto": "A perspectiva estimativa é que a nossa margem EBITDA no acumulado ano fique acima ou no teto do guidance, tanto na margem EBITDA total como na margem EBITDA shoppings.",
+     "timestamp_inicio_seg": 2417.808
+    },
+    "metrica": "Margem EBITDA 2025"
+   },
+   {
+    "prazo": "2026",
+    "valor": "200 milhões",
+    "trecho": {
+     "texto": "Para o ano que vem a gente já parte com esse mesmo dividendo de 200 milhões.",
+     "timestamp_inicio_seg": 2225.373
+    },
+    "metrica": "Dividendo 2026"
+   }
+  ]
+ },
+ {
+  "transcript_id": 238,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 2T25 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "final do ano",
+    "valor": "entre 1,85% e 1,90%",
+    "trecho": {
+     "texto": "Mas também já considerando a venda que a gente fez para a FUNCEF e a venda para o nosso parceiro estratégico, a nossa alavancagem volta para uma alavancagem abaixo de 1,90% e a gente deve fechar com uma alavancagem no ano entre 1,85% e 1,90%.",
+     "timestamp_inicio_seg": 1361.003
+    },
+    "metrica": "Alavancagem (dívida líquida/EBITDA)"
+   },
+   {
+    "prazo": "próximos trimestres",
+    "valor": "da ordem de R$ 100 milhões por trimestre",
+    "trecho": {
+     "texto": "E olhando para os trimestres à frente, a gente vai ter uma despesa da ordem de R$ 100 milhões,\npara os próximos TRIs",
+     "timestamp_inicio_seg": 1245.538
+    },
+    "metrica": "Despesa financeira"
+   },
+   {
+    "prazo": null,
+    "valor": "acima do teto do guidance",
+    "trecho": {
+     "texto": "E a gente deve ficar acima do teto do Guides na receita livre.",
+     "timestamp_inicio_seg": 2577.137
+    },
+    "metrica": "Receita líquida"
+   },
+   {
+    "prazo": "final do ano",
+    "valor": "número acima do atual (96,4%)",
+    "trecho": {
+     "texto": "Importante também falar da nossa ocupação, como o Ciro falou, 96.4%, a gente vem desde dezembro do ano passado orbitando numa ocupação entre 97 e 96,5%, considerando que o primeiro semestre é mais pago que o segundo semestre, tendo em vista tudo que a gente tem de contratação, a gente está bem tranquilo para manter essa ocupação e buscar um número acima até o final do ano.",
+     "timestamp_inicio_seg": 920.359
+    },
+    "metrica": "Taxa de ocupação"
+   }
+  ]
+ },
+ {
+  "transcript_id": 281,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 1T25 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "2025",
+    "valor": "R$ 200 milhões",
+    "trecho": {
+     "texto": "Eu acho que é importante, na última Assembleia do dia 17 de abril, a gente aprovou os dividendos de R$ 200 milhões para esse ano, repetindo os dividendos do ano passado.",
+     "timestamp_inicio_seg": 885.214
+    },
+    "metrica": "dividendos"
+   },
+   {
+    "prazo": "18 meses",
+    "valor": "R$ 140 milhões",
+    "trecho": {
+     "texto": "Isso se soma já à recompra que a gente aprovou de R$ 140 milhões",
+     "timestamp_inicio_seg": 910.422
+    },
+    "metrica": "recompra de ações"
+   },
+   {
+    "prazo": "2025",
+    "valor": "entre 10% a 15%",
+    "trecho": {
+     "texto": "Quando você olha a margem varejo, ela ficou positiva em 2%, melhor do que o trimestre anterior, mas a gente está buscando, como eu já tinha falado no último trimestre, quando a gente fechou com uma margem ali próximo de 10%, para 2025 a gente deve esperar uma margem de varejo crescendo, buscando entre 10% a 15% de margem.",
+     "timestamp_inicio_seg": 2590.892
+    },
+    "metrica": "margem de varejo"
+   },
+   {
+    "prazo": "ao longo do ano",
+    "valor": "em torno de 5% do NOI",
+    "trecho": {
+     "texto": "Na primeira, em relação ao cabo de manutenção, realmente o primeiro TRI, o nosso cabo de manutenção ficou em 2%, mas se você for para projetar aí, é algo em torno de 5% do NOI, então a gente vai ter uma recuperabilidade.",
+     "timestamp_inicio_seg": 3469.386
+    },
+    "metrica": "capex de manutenção"
+   },
+   {
+    "prazo": "2025",
+    "valor": "em torno de 5% do NOI ao longo do ano",
+    "trecho": {
+     "texto": "Então, a gente deve fazer algo em torno de 5% do NOI ao longo do ano, tá?",
+     "timestamp_inicio_seg": 3494.228
+    },
+    "metrica": "capex de manutenção"
+   },
+   {
+    "prazo": "antes de 30 de junho de 2025",
+    "valor": "concluído entre 10 e 15 de junho",
+    "trecho": {
+     "texto": "Então, a gente acha que em 40 dias, ou seja, ali entre 10 e 15 de junho, esse negócio já esteja praticamente concluído.",
+     "timestamp_inicio_seg": 1716.78
+    },
+    "metrica": "conclusão da venda de 7% do Pátio Gianópolis"
+   },
+   {
+    "prazo": "2T25",
+    "valor": "concluir ainda neste trimestre",
+    "trecho": {
+     "texto": "A nossa ideia é concluir ainda nesse TRI, estamos correndo para isso.",
+     "timestamp_inicio_seg": 3325.91
+    },
+    "metrica": "conclusão da venda do Marketplace e Galeria"
+   },
+   {
+    "prazo": null,
+    "valor": "R$ 290 milhões",
+    "trecho": {
+     "texto": "Então, receber o primeiro cheque é de R$290 milhões.",
+     "timestamp_inicio_seg": 3335.772
+    },
+    "metrica": "recebimento do primeiro cheque da venda do Marketplace/Galeria"
+   },
+   {
+    "prazo": "2025",
+    "valor": "mantido/reforçado",
+    "trecho": {
+     "texto": "Então, a gente vê um ano bom e a gente reforça o nosso GAINS para o ano.",
+     "timestamp_inicio_seg": 1436.415
+    },
+    "metrica": "guidance geral (GAINS) reafirmado"
+   }
+  ]
+ },
+ {
+  "transcript_id": 282,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 4T24 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "2025",
+    "valor": "7% a 11%",
+    "trecho": {
+     "texto": "Agora, para 2025, se você for para o slide 18, você verá que há um crescimento de 7% a 11% em guia para o crescimento de renda.",
+     "timestamp_inicio_seg": 1131.551
+    },
+    "metrica": "crescimento de renda"
+   },
+   {
+    "prazo": "2025",
+    "valor": "82% a 85% (shoppings) e 75% a 79% (total)",
+    "trecho": {
+     "texto": "Agora, margem de EBITDA de 82% a 85%, margem total de EBITDA entre 75% e 79%.",
+     "timestamp_inicio_seg": 1153.122
+    },
+    "metrica": "margem EBITDA (shopping e total)"
+   },
+   {
+    "prazo": "2025",
+    "valor": "330 a 400 milhões de BRLs",
+    "trecho": {
+     "texto": "Como mencionamos nos quartos anteriores,\naumentou nossos KPEGs entre 330 e 400 milhões de BRLs",
+     "timestamp_inicio_seg": 1158.95
+    },
+    "metrica": "CAPEX total"
+   },
+   {
+    "prazo": "2025",
+    "valor": "150 milhões (expansão) e 50 a 60 milhões (desenvolvimento real)",
+    "trecho": {
+     "texto": "Temos 150 milhões para a expansão, isso é o que precisamos para a expansão em São Paulo e Brasília, e 50 e 60 milhões para o desenvolvimento real para a estrutura do programa que começamos no ano passado,",
+     "timestamp_inicio_seg": 1170.356
+    },
+    "metrica": "CAPEX expansão e desenvolvimento real"
+   },
+   {
+    "prazo": null,
+    "valor": "70 a 90 milhões",
+    "trecho": {
+     "texto": "Our maintenance CAPEX is between 70 and 90 million.\nThis is the run rate of this CAPEX",
+     "timestamp_inicio_seg": 1509.836
+    },
+    "metrica": "CAPEX de manutenção"
+   },
+   {
+    "prazo": "2025",
+    "valor": "R$ 200 milhões",
+    "trecho": {
+     "texto": "Então, neste ano, vai ser R$ 200 milhões, muito parecido com o que tivemos no ano passado, junto com o programa de pagamento que mencionamos.",
+     "timestamp_inicio_seg": 2558.146
+    },
+    "metrica": "recompra/pagamento a acionistas"
+   },
+   {
+    "prazo": "2025",
+    "valor": "4% a 5%",
+    "trecho": {
+     "texto": "E nós vamos manter o...\nsobre o que fizemos, de 4% a 5%, não diferente do que fizemos em 2024",
+     "timestamp_inicio_seg": 2568.133
+    },
+    "metrica": "payout"
+   },
+   {
+    "prazo": null,
+    "valor": "abaixo de duas vezes",
+    "trecho": {
+     "texto": "nós dissemos isso em várias chamadas e em várias reuniões com todos vocês, nós queremos manter a nossa alocação abaixo duas vezes, precisamente para que\npodemos trabalhar com esse pagamento para os compradores, como fizemos no passado",
+     "timestamp_inicio_seg": 2576.636
+    },
+    "metrica": "alavancagem (dívida líquida/EBITDA)"
+   },
+   {
+    "prazo": null,
+    "valor": "20%",
+    "trecho": {
+     "texto": "Esperamos que essa margem alcança 20%.",
+     "timestamp_inicio_seg": 2036.543
+    },
+    "metrica": "margem da unidade de vendas (365)"
+   },
+   {
+    "prazo": "2025",
+    "valor": "20 a 30 milhões",
+    "trecho": {
+     "texto": "Our expectation, therefore, is to create between 20 and 30 million in the resale of points.",
+     "timestamp_inicio_seg": 1966.688
+    },
+    "metrica": "resultado com revenda de pontos (banca de terras)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 283,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 3T24 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "final de 2024",
+    "valor": "4,8%, no meio do guidance",
+    "trecho": {
+     "texto": "a gente fecha os nove meses com o realizado da receita líquida em 5.7%, no guidance em 4.8%, no meio do guidance.",
+     "timestamp_inicio_seg": 1221.137
+    },
+    "metrica": "Crescimento da receita líquida"
+   },
+   {
+    "prazo": "final de 2024",
+    "valor": "81,3% no piso do guidance",
+    "trecho": {
+     "texto": "Na margem BIT da Shops, a gente está em 81,3% no piso do Guides, mas a gente sabe que o último TRI é o TRI mais forte do ano, sazonalmente",
+     "timestamp_inicio_seg": 1236.087
+    },
+    "metrica": "Margem EBITDA Shops"
+   },
+   {
+    "prazo": "final de 2024",
+    "valor": "74,9%",
+    "trecho": {
+     "texto": "E a margem EBITDA total é também 74,9%.",
+     "timestamp_inicio_seg": 1260.767
+    },
+    "metrica": "Margem EBITDA total"
+   },
+   {
+    "prazo": "final de dezembro de 2024",
+    "valor": "no piso do guidance, dentro do range até o fim do ano",
+    "trecho": {
+     "texto": "E o investimento, a gente vai ir chegando no piso do guidance, mas a gente deve também, considerando o último TRI, ficar dentro do guidance até o final de dezembro.",
+     "timestamp_inicio_seg": 1272.95
+    },
+    "metrica": "CAPEX (investimento)"
+   },
+   {
+    "prazo": "18 meses de obra, início 1T25",
+    "valor": "263 milhões de reais (participação Iguatemi)",
+    "trecho": {
+     "texto": "A gente está falando de um CAPEX de 263 milhões na participação da Iguatemi e isso significa 90 lojas novas que conectam ali na ala internacional do shopping para trazer não só marcas internacionais, mas novos restaurantes, novas âncoras e tudo mais.",
+     "timestamp_inicio_seg": 556.315
+    },
+    "metrica": "CAPEX expansão Shopping Iguatemi Brasília"
+   },
+   {
+    "prazo": "final de 2025",
+    "valor": "máximo de duas vezes",
+    "trecho": {
+     "texto": "E considerando esses movimentos, tanto de expansão e eminente, deve limitar a nossa alavancagem ao máximo de duas vezes dívida líquida até o final de 2025.",
+     "timestamp_inicio_seg": 1527.363
+    },
+    "metrica": "Alavancagem (dívida líquida/EBITDA)"
+   },
+   {
+    "prazo": "ano de 2025",
+    "valor": "semelhante ao patamar atual, próximo de 5%",
+    "trecho": {
+     "texto": "A ideia da companhia é, olhando, obviamente, as limites da alavancagem, que eu já falei, que a gente, considerando essa taxa de juros, o maior ofensor do nosso resultado é essa taxa de juros, porque ela não tem perspectiva de queda, a gente está vendo ela subindo, como a Cris falou.\né manter para o ano que vem um dividend yield semelhante",
+     "timestamp_inicio_seg": 3738.755
+    },
+    "metrica": "Dividend yield"
+   }
+  ]
+ },
+ {
+  "transcript_id": 284,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 2T24 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "2024 (acumulado)",
+    "valor": "em torno de 6%",
+    "trecho": {
+     "texto": "a gente reafirma o nosso Guinness, a gente está no acumulado com crescimento da receita líquida em torno de 6%, as margens ainda estão abaixo do piso do Guinness, mas a gente reafirma que a gente vai ficar acima do Guinness, no topo do Guinness na margem bit, a gente tem aí o último trimestre do ano que é o mais forte do ano em termos de margem, além de você ter essa sazonalidade,",
+     "timestamp_inicio_seg": 1352.103
+    },
+    "metrica": "crescimento da receita líquida (acumulado)"
+   },
+   {
+    "prazo": "2024",
+    "valor": "topo do guidance",
+    "trecho": {
+     "texto": "a gente está bem confortável em ficar perto do topo do guidance na margem EBITDA e na margem companhia, na margem EBITDA Shopping, na margem EBITDA Companhia.",
+     "timestamp_inicio_seg": 2685.534
+    },
+    "metrica": "margem EBITDA (shopping e companhia)"
+   },
+   {
+    "prazo": "ao longo do ano",
+    "valor": "1 bilhão",
+    "trecho": {
+     "texto": "a gente mostra aqui a redução da dívida líquida, de 1,84 para 1,80, o EBITDA dos últimos 12 meses chegando em 979 milhões, ou seja, estamos nos aproximando a 1 bilhão de EBITDA, que é um marco dentro da companhia, devemos fazer isso ao longo do ano",
+     "timestamp_inicio_seg": 1293.313
+    },
+    "metrica": "EBITDA últimos 12 meses"
+   },
+   {
+    "prazo": "recorrente, vários anos",
+    "valor": "20 a 25 milhões por ano",
+    "trecho": {
+     "texto": "A gente pode falar de uma média de 20 a 25 milhões de anos só desse bairro, Casa Figueira, que a gente vai extrair de VGV ou de venda de fração, ano, dentro do nosso resultado.",
+     "timestamp_inicio_seg": 3102.787
+    },
+    "metrica": "venda de fração de terreno (Casa Figueira)"
+   },
+   {
+    "prazo": "segundo semestre de 2024",
+    "valor": "15% a 20%",
+    "trecho": {
+     "texto": "Vai ser uma margem melhor, em torno de 15%, 20%.",
+     "timestamp_inicio_seg": 4813.783
+    },
+    "metrica": "margem EBITDA do varejo (i365)"
+   },
+   {
+    "prazo": "segundo semestre de 2024",
+    "valor": "zero",
+    "trecho": {
+     "texto": "Você vai ver uma inadimplência zero no terceiro TRI, provavelmente a gente está com uma inadimplência zero no acumulado de seis meses e você vai ver uma inadimplência zero para o segundo semestre.",
+     "timestamp_inicio_seg": 1851.083
+    },
+    "metrica": "inadimplência líquida"
+   }
+  ]
+ },
+ {
+  "transcript_id": 285,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 4T23 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "2024",
+    "valor": "4% a 8%",
+    "trecho": {
+     "texto": "Então, o nosso crescimento da receita líquida, a gente propõe, quando a gente olha no segmento shopping, um crescimento de 4% a 8%.",
+     "timestamp_inicio_seg": 1303.068
+    },
+    "metrica": "crescimento da receita líquida shopping"
+   },
+   {
+    "prazo": "2024",
+    "valor": "82% a 85%",
+    "trecho": {
+     "texto": "A margem EBITDA shopping entre 82% e 85%.",
+     "timestamp_inicio_seg": 1309.469
+    },
+    "metrica": "margem EBITDA shopping"
+   },
+   {
+    "prazo": "2024",
+    "valor": "75% a 79%",
+    "trecho": {
+     "texto": "E uma margem EBITDA total 75% a 79%.",
+     "timestamp_inicio_seg": 1311.99
+    },
+    "metrica": "margem EBITDA total"
+   },
+   {
+    "prazo": "2024",
+    "valor": "199 a 230 milhões",
+    "trecho": {
+     "texto": "E os investimentos entre 199 e 230 milhões.",
+     "timestamp_inicio_seg": 1313.95
+    },
+    "metrica": "investimentos (CAPEX)"
+   },
+   {
+    "prazo": "final de 2024",
+    "valor": "em torno de 97%",
+    "trecho": {
+     "texto": "a gente está falando, assim, para dar um soft guidance aí em torno de 97, né, para o final do ano",
+     "timestamp_inicio_seg": 2400.931
+    },
+    "metrica": "taxa de ocupação"
+   },
+   {
+    "prazo": "próximos anos",
+    "valor": "acima de 60%",
+    "trecho": {
+     "texto": "Então a gente volta para um payout acima de 60% e é o que a gente deve estar seguindo para os próximos anos.",
+     "timestamp_inicio_seg": 3980.556
+    },
+    "metrica": "payout de dividendos sobre lucro líquido"
+   },
+   {
+    "prazo": "2024",
+    "valor": "200 milhões de reais",
+    "trecho": {
+     "texto": "a gente vai levar agora para a nossa Assembleia, para aprovação a distribuição total no ano de 2024, referente aos resultados de 2023, de 200 milhões de reais",
+     "timestamp_inicio_seg": 360.277
+    },
+    "metrica": "distribuição total de dividendos referente a 2023"
+   }
+  ]
+ },
+ {
+  "transcript_id": 286,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 3T23 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "9 meses de 2023",
+    "valor": "18,3%, acima do teto do range",
+    "trecho": {
+     "texto": "Passando para o último slide, que é o slide da página 19, a gente mostra o nosso realizado de nove meses do Guides, a gente está ali acima da receita líquida no Guides de Receita Líquida Shopping, em 18.3, acima do teto.",
+     "timestamp_inicio_seg": 1626.306
+    },
+    "metrica": "Crescimento da receita líquida de shoppings (guidance 9M23)"
+   },
+   {
+    "prazo": "9 meses de 2023",
+    "valor": "perto do teto, em torno de 5%",
+    "trecho": {
+     "texto": "No crescimento da receita líquida do varejo, a gente está...\nperto do teto em 5%, e nas margens a gente fica acima do teto, o investimento chegando perto do teto do range",
+     "timestamp_inicio_seg": 1645.107
+    },
+    "metrica": "Crescimento da receita líquida do varejo (guidance 9M23)"
+   },
+   {
+    "prazo": "final do ano",
+    "valor": "abaixo de 2 vezes",
+    "trecho": {
+     "texto": "Então, uma desalamancagem muito rápida, caindo 0,24 por TRI.\nEntão, o que mostra que no final do ano estaremos abaixo de duas vezes",
+     "timestamp_inicio_seg": 1536.522
+    },
+    "metrica": "Alavancagem (dívida líquida/EBITDA)"
+   },
+   {
+    "prazo": "final do ano",
+    "valor": "em torno de 94-95%",
+    "trecho": {
+     "texto": "Eu acho que a gente está bem confiante também em chegar no que a gente tinha dado de soft guidance aí.\nComo o Guido falou, a gente terminou na ponta com 94 no trimestre",
+     "timestamp_inicio_seg": 2007.969
+    },
+    "metrica": "Taxa de ocupação (soft guidance)"
+   },
+   {
+    "prazo": "ano de 2023",
+    "valor": "abaixo de 2022",
+    "trecho": {
+     "texto": "Como eu disse, tanto custo e despesa no ano vão ficar abaixo de 2022, considerando o quarto TRI, que a gente já sabe qual o tamanho do custo e despesa.",
+     "timestamp_inicio_seg": 2398.071
+    },
+    "metrica": "Custos e despesas (ano)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 287,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 2T23 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "final do ano",
+    "valor": "95%",
+    "trecho": {
+     "texto": "E da taxa de ocupação, a Cris já falou, a gente reitera o nosso guidance de 95%, considerando o recorde de assinaturas de contrato no segundo trimestre,",
+     "timestamp_inicio_seg": 1643.906
+    },
+    "metrica": "taxa de ocupação"
+   },
+   {
+    "prazo": "seis meses realizados",
+    "valor": "19,5% acima do teto do guidance (shopping) e 19,7% (varejo)",
+    "trecho": {
+     "texto": "a gente reafirma o guidance anual e, no realizado seis meses, a gente está bem acima no crescimento da receita líquida, com 19,5% acima do teto do guidance e acima do teto do varejo, com um crescimento de 19,7%.",
+     "timestamp_inicio_seg": 2219.747
+    },
+    "metrica": "crescimento da receita líquida"
+   },
+   {
+    "prazo": null,
+    "valor": "mais próximo do teto do que do piso",
+    "trecho": {
+     "texto": "mas a gente reitera que a margem de EBITDA, tanto os shoppings como o total, a gente vai ficar mais próximo do teto do que do piso, principalmente porque a gente, nesses primeiros semestres, a gente ficou abaixo na linha de revenda de ponto do que a gente esperava",
+     "timestamp_inicio_seg": 2247.807
+    },
+    "metrica": "margem EBITDA (shopping e total)"
+   },
+   {
+    "prazo": "final do ano",
+    "valor": "abaixo de 25 milhões",
+    "trecho": {
+     "texto": "mas a gente reitera que esse número até o final do ano é abaixo de 25 milhões.",
+     "timestamp_inicio_seg": 1806.604
+    },
+    "metrica": "EBITDA negativo do I365/retail"
+   },
+   {
+    "prazo": "ano que vem",
+    "valor": "da ordem de 150 milhões",
+    "trecho": {
+     "texto": "No ano que vem, a gente vai aumentar essa base.\nA gente deve voltar para um dividendo que a gente já pagou em 2018 e 2019, da ordem de 150 milhões",
+     "timestamp_inicio_seg": 5469.023
+    },
+    "metrica": "dividendos 2024"
+   }
+  ]
+ },
+ {
+  "transcript_id": 289,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 1T23 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "entre 70 e 80 milhões",
+    "trecho": {
+     "texto": "e um CAPEX para fazer a infraestrutura do projeto de entre 70 e 80 milhões.",
+     "timestamp_inicio_seg": 387.24
+    },
+    "metrica": "CapEx infraestrutura Casa Figueira"
+   },
+   {
+    "prazo": "ao longo dos próximos anos",
+    "valor": "entre 350 a 400 milhões de reais",
+    "trecho": {
+     "texto": "E a gente deve ter uma receita entre 350 a 400 milhões de reais ao longo desses anos.",
+     "timestamp_inicio_seg": 379.914
+    },
+    "metrica": "Receita Casa Figueira (permuta de lotes)"
+   },
+   {
+    "prazo": "2023",
+    "valor": "entre 140 e 180 milhões",
+    "trecho": {
+     "texto": "E o nosso investimento, que a gente fala que é entre 140 e 180, a gente fica com um investimento no primeiro tri de 37 milhões.",
+     "timestamp_inicio_seg": 2279.638
+    },
+    "metrica": "CapEx total 2023"
+   },
+   {
+    "prazo": "final de 2023",
+    "valor": "entre 1,90 e 2 vezes",
+    "trecho": {
+     "texto": "Então, a gente deve fechar o ano entre 1,90 e 2 vezes dívida líquida e EBITDA.",
+     "timestamp_inicio_seg": 3410.031
+    },
+    "metrica": "Alavancagem (dívida líquida/EBITDA)"
+   },
+   {
+    "prazo": "final de 2023",
+    "valor": "por volta de 95%",
+    "trecho": {
+     "texto": "a gente tem aí uma, não vou chamar de guidance, mas um objetivo nosso de chegar no final do ano por volta de 95% de ocupação.",
+     "timestamp_inicio_seg": 2462.902
+    },
+    "metrica": "Taxa de ocupação"
+   },
+   {
+    "prazo": "ano de 2023",
+    "valor": "em torno de 15%",
+    "trecho": {
+     "texto": "a gente deve trabalhar com, no ano full, uma alíquota de 15%.",
+     "timestamp_inicio_seg": 3273.329
+    },
+    "metrica": "Alíquota efetiva de IR"
+   },
+   {
+    "prazo": "2023",
+    "valor": "flat (podendo ficar levemente negativo)",
+    "trecho": {
+     "texto": "Então, a gente tem basicamente um GMV flat para o 365, projetado para esse ano.",
+     "timestamp_inicio_seg": 4011.911
+    },
+    "metrica": "GMV Iguatemi 365"
+   },
+   {
+    "prazo": "maio e junho de 2023",
+    "valor": "acima de 5%",
+    "trecho": {
+     "texto": "Em maio e junho, acima de 5%, que seria já um ganho sobre o total de sales do ano passado.",
+     "timestamp_inicio_seg": 3617.392
+    },
+    "metrica": "Crescimento de vendas mesmas lojas"
+   }
+  ]
+ },
+ {
+  "transcript_id": 290,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 4T22 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "2023",
+    "valor": "entre 13% e 18%",
+    "trecho": {
+     "texto": "Voltamos, então, com esse guidance falando de crescimento da receita líquida na parte de shoppings entre 13% e 18%, crescimento na unit de varejo entre 2% e 7%, uma margem EBITDA rodando para shoppings entre 78% e 81%, e uma margem EBITDA entre 69% e 72% na companhia como um todo, e um CAPEX bastante comedido de 140 a 180 milhões.",
+     "timestamp_inicio_seg": 225.155
+    },
+    "metrica": "crescimento da receita líquida - shoppings"
+   },
+   {
+    "prazo": "2023",
+    "valor": "entre 2% e 7%",
+    "trecho": {
+     "texto": "Voltamos, então, com esse guidance falando de crescimento da receita líquida na parte de shoppings entre 13% e 18%, crescimento na unit de varejo entre 2% e 7%, uma margem EBITDA rodando para shoppings entre 78% e 81%, e uma margem EBITDA entre 69% e 72% na companhia como um todo, e um CAPEX bastante comedido de 140 a 180 milhões.",
+     "timestamp_inicio_seg": 225.155
+    },
+    "metrica": "crescimento - unit de varejo"
+   },
+   {
+    "prazo": "2023",
+    "valor": "entre 78% e 81%",
+    "trecho": {
+     "texto": "Voltamos, então, com esse guidance falando de crescimento da receita líquida na parte de shoppings entre 13% e 18%, crescimento na unit de varejo entre 2% e 7%, uma margem EBITDA rodando para shoppings entre 78% e 81%, e uma margem EBITDA entre 69% e 72% na companhia como um todo, e um CAPEX bastante comedido de 140 a 180 milhões.",
+     "timestamp_inicio_seg": 225.155
+    },
+    "metrica": "margem EBITDA shoppings"
+   },
+   {
+    "prazo": "2023",
+    "valor": "entre 69% e 72%",
+    "trecho": {
+     "texto": "Voltamos, então, com esse guidance falando de crescimento da receita líquida na parte de shoppings entre 13% e 18%, crescimento na unit de varejo entre 2% e 7%, uma margem EBITDA rodando para shoppings entre 78% e 81%, e uma margem EBITDA entre 69% e 72% na companhia como um todo, e um CAPEX bastante comedido de 140 a 180 milhões.",
+     "timestamp_inicio_seg": 225.155
+    },
+    "metrica": "margem EBITDA consolidada"
+   },
+   {
+    "prazo": "2023",
+    "valor": "140 a 180 milhões",
+    "trecho": {
+     "texto": "Voltamos, então, com esse guidance falando de crescimento da receita líquida na parte de shoppings entre 13% e 18%, crescimento na unit de varejo entre 2% e 7%, uma margem EBITDA rodando para shoppings entre 78% e 81%, e uma margem EBITDA entre 69% e 72% na companhia como um todo, e um CAPEX bastante comedido de 140 a 180 milhões.",
+     "timestamp_inicio_seg": 225.155
+    },
+    "metrica": "CAPEX"
+   },
+   {
+    "prazo": "pagamento trimestral",
+    "valor": "110 milhões",
+    "trecho": {
+     "texto": "Como eu falei, entramos no índice de carbono eficiente, aprovamos ontem no Conselho, antecipadamente, a serem aprovados na Assembleia agora, os dividendos de 110 milhões que a gente vai pagar trimestralmente.",
+     "timestamp_inicio_seg": 1009.471
+    },
+    "metrica": "dividendos"
+   },
+   {
+    "prazo": "final de 2023",
+    "valor": "96%",
+    "trecho": {
+     "texto": "A gente deve terminar o ano em 96% de ocupação.",
+     "timestamp_inicio_seg": 2518.253
+    },
+    "metrica": "taxa de ocupação"
+   },
+   {
+    "prazo": "final de 2023",
+    "valor": "entre 1 e 92 (abaixo de 2,0x)",
+    "trecho": {
+     "texto": "140, 180 milhões, a gente traz a alavancagem da companhia para baixo de 2 no final do ano, caso a gente não faça nenhum M&A, então a gente deve fechar a alavancagem entre 1 e 92, que é a nossa meta para o ano.",
+     "timestamp_inicio_seg": 3221.549
+    },
+    "metrica": "alavancagem (dívida líquida/EBITDA)"
+   },
+   {
+    "prazo": "2023",
+    "valor": "negativo, ao menos metade dos 46 milhões negativos de 2022",
+    "trecho": {
+     "texto": "E como a gente já vem falando, em 2023, a gente vem melhorando, trabalhando a eficiência dessa plataforma e a gente deve ter em 2023 um EBITDA negativo ao menos metade dos 46 milhões que fizemos ao longo de 2022.",
+     "timestamp_inicio_seg": 1655.627
+    },
+    "metrica": "EBITDA varejo (e-retail + 365)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 291,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 3T22 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "até 31 de dezembro de 2022",
+    "valor": "95%",
+    "trecho": {
+     "texto": "a gente...\nreforça o nosso appointment para o final do ano de 95% de ocupação e a gente deve chegar até 31 de dezembro",
+     "timestamp_inicio_seg": 1164.721
+    },
+    "metrica": "Taxa de ocupação"
+   },
+   {
+    "prazo": "ano de 2022",
+    "valor": "abaixo de 9%",
+    "trecho": {
+     "texto": "a gente vai poder fazer todo o trabalho que a gente já falou de eficientização da tributária com uma alíquota média de 9%, abaixo de 9% para o ano.",
+     "timestamp_inicio_seg": 1451.484
+    },
+    "metrica": "Alíquota efetiva de imposto sobre o lucro"
+   },
+   {
+    "prazo": "a partir de 2023",
+    "valor": "em torno de 20%",
+    "trecho": {
+     "texto": "a distribuição de caixa, de tal forma que a gente volta a operar com alíquota a partir de 23, muito próximo do que a gente operou nos últimos anos, em torno de 20%.",
+     "timestamp_inicio_seg": 3666.627
+    },
+    "metrica": "Alíquota efetiva de imposto sobre o lucro"
+   },
+   {
+    "prazo": "quarto trimestre de 2022",
+    "valor": "em torno de 20 milhões de reais",
+    "trecho": {
+     "texto": "a gente, como eu falei, todo ano a gente faz algo em torno de 20 milhões, esse ano não vai ser diferente, a gente vai fazer agora no quarto tri, a gente já está bem encaminhado, são dois terrenos, um terreno para um residencial atrás do Guatemi Esplanada,",
+     "timestamp_inicio_seg": 4977.874
+    },
+    "metrica": "Receita com venda/permuta de terrenos (outras receitas)"
+   },
+   {
+    "prazo": "a partir de janeiro de 2023",
+    "valor": "uns 4 pontos percentuais",
+    "trecho": {
+     "texto": "Então, a gente vai ter um ganho de liability management de uns 4 pontos percentuais, considerando o CDI atual hoje.",
+     "timestamp_inicio_seg": 3869.778
+    },
+    "metrica": "Ganho de liability management (redução de custo de dívida)"
+   }
+  ]
+ },
+ {
+  "transcript_id": 292,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 2T22 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": null,
+    "valor": "96%",
+    "trecho": {
+     "texto": "E a gente deu o guidance de 96% para o mercado nos 3.",
+     "timestamp_inicio_seg": 2550.892
+    },
+    "metrica": "taxa de ocupação"
+   },
+   {
+    "prazo": "final do ano",
+    "valor": "95%",
+    "trecho": {
+     "texto": "A gente deve trabalhar com 95% até o final do ano.",
+     "timestamp_inicio_seg": 2556.453
+    },
+    "metrica": "taxa de ocupação"
+   },
+   {
+    "prazo": null,
+    "valor": "11,3% a 11,5%",
+    "trecho": {
+     "texto": "orbitando sobre esse valor de 11,5% a 11,3%, que é o nosso custo de ocupação histórico, extremamente saudável e com um crescimento importante do rent e um crescimento importante das vendas.",
+     "timestamp_inicio_seg": 3016.067
+    },
+    "metrica": "custo de ocupação"
+   },
+   {
+    "prazo": "segundo semestre de 2022",
+    "valor": "mesmo patamar de junho e julho",
+    "trecho": {
+     "texto": "Mas acho que não compromete, a gente teve realmente um crescimento também importante aí em junho, julho segue na mesma toada e a gente entende que a gente vai ter um segundo semestre aí, bastante importante, mais ou menos nesse mesmo patamar que está junho e julho, tá?",
+     "timestamp_inicio_seg": 2230.797
+    },
+    "metrica": "crescimento de vendas"
+   },
+   {
+    "prazo": "ano que vem (2023)",
+    "valor": "início relevante do desembolso",
+    "trecho": {
+     "texto": "Então, em termos de desembolso de CAPEX para valer, eu diria que começa para valer o ano que vem, se tudo der certo, que a gente está na expectativa que dê.",
+     "timestamp_inicio_seg": 4544.469
+    },
+    "metrica": "desembolso de CapEx do bairro/terreno de Campinas"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 1,5x e 2x o ratio de dívida líquida/EBITDA",
+    "trecho": {
+     "texto": "o prazo médio das nossas dívidas, a gente é só muito antenado com o nosso ratio de dívida líquida e EBITDA, a gente tenta sempre ser uma vez e meia ou duas vezes maior do que o ratio, se a gente tem uma dívida líquida e EBITDA de duas vezes, a gente vai trabalhar com prazo médio de três vezes e meia, quatro vezes, entre um e meia, uma vez e meia e duas vezes.",
+     "timestamp_inicio_seg": 5060.726
+    },
+    "metrica": "prazo médio da dívida vs. dívida líquida/EBITDA"
+   }
+  ]
+ },
+ {
+  "transcript_id": 346,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 1T22 — Iguatemi",
+  "guidances": [
+   {
+    "prazo": "próximos trimestres de 2022",
+    "valor": "abaixo de 12%, convergindo para em torno de 11,5%",
+    "trecho": {
+     "texto": "Eu acho que a gente volta para um custo de ocupação abaixo de 12%.\nA tri por tri, a gente vai baixando esse custo, voltando para um custo médio nosso em torno de 11,5%",
+     "timestamp_inicio_seg": 3210.772
+    },
+    "metrica": "custo de ocupação médio"
+   },
+   {
+    "prazo": null,
+    "valor": "entre 75% e 80%",
+    "trecho": {
+     "texto": "E a gente vai voltar para esse multi, que é entre 75 e 80.",
+     "timestamp_inicio_seg": 4776.867
+    },
+    "metrica": "margem EBITDA de shoppings"
+   },
+   {
+    "prazo": "junho de 2022",
+    "valor": "lajes comercializadas entregues aos inquilinos",
+    "trecho": {
+     "texto": "Mas a gente deve estar inaugurando, a obra deve terminar agora esse mês e já estamos entregando as lajes comercializadas para os novos inquilinos a partir de junho desse ano, já no segundo trimestre.",
+     "timestamp_inicio_seg": 943.375
+    },
+    "metrica": "entrega das lajes da torre Campinas"
+   },
+   {
+    "prazo": "segundo trimestre de 2022",
+    "valor": "lançamento do app",
+    "trecho": {
+     "texto": "A gente está trabalhando para ter esse lançamento ainda esse trimestre.",
+     "timestamp_inicio_seg": 4384.093
+    },
+    "metrica": "lançamento do aplicativo (app)"
+   },
+   {
+    "prazo": "até o final do ano",
+    "valor": "informação sobre posição da companhia em cada pilar e compromissos futuros",
+    "trecho": {
+     "texto": "A gente deve ter uma informação aí até o final do ano de onde a gente está em cada um dos pilares e os nossos compromissos para o futuro.",
+     "timestamp_inicio_seg": 568.703
+    },
+    "metrica": "diagnóstico dos pilares ESG"
+   }
+  ]
+ }
+]

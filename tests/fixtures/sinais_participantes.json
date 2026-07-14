@@ -1,0 +1,1165 @@
+[
+ {
+  "transcript_id": 141,
+  "empresa": "VALE",
+  "titulo": "VALE - 1Q26 RESULTS CONFERENCE CALL (VALE3)",
+  "participantes": [
+   {
+    "nome": "Gustavo Pimenta",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Marcelo Batti",
+    "cargo": "VP Executivo de Finanças e Relações com Investidores",
+    "speaker_label": null
+   },
+   {
+    "nome": "Rogério Nogueira",
+    "cargo": "VP Executivo de Comercial e Desenvolvimento",
+    "speaker_label": null
+   },
+   {
+    "nome": "Carlos Medeiros",
+    "cargo": "VP Executivo de Operações",
+    "speaker_label": null
+   },
+   {
+    "nome": "Charles Marr",
+    "cargo": "CEO da Vale Base Metals",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 142,
+  "empresa": "GRUPO MATEUS",
+  "titulo": "GRUPO MATEUS - TELECONFERÊNCIA DE RESULTADOS 4T25 (GMAT3)",
+  "participantes": [
+   {
+    "nome": "Wilson Matheus",
+    "cargo": "fundador e presidente do Conselho de Administração",
+    "speaker_label": "SPEAKER_04"
+   },
+   {
+    "nome": "Jesuíno Martins",
+    "cargo": "CEO / presidente",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Túlio Queiroz",
+    "cargo": "vice-presidente financeiro e diretor de relações com investidores",
+    "speaker_label": "SPEAKER_03"
+   },
+   {
+    "nome": "Sandro Oliveira",
+    "cargo": "vice-presidente de operações, logística e comercial",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 143,
+  "empresa": "VALE",
+  "titulo": "VALE - TELECONFERÊNCIA DE RESULTADOS 4T25 (VALE3)",
+  "participantes": [
+   {
+    "nome": "Gustavo Pimenta",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_01"
+   },
+   {
+    "nome": "Marcelo Batti",
+    "cargo": "Vice-Presidente Executivo de Finanças e Relações com Investidores",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Rogério Nogueira",
+    "cargo": "Vice-Presidente Executivo Comercial e Desenvolvimento",
+    "speaker_label": "SPEAKER_01"
+   },
+   {
+    "nome": "Carlos Medeiros",
+    "cargo": "Vice-Presidente Executivo de Operações",
+    "speaker_label": null
+   },
+   {
+    "nome": "Sean Usmar",
+    "cargo": "CEO da Vale Metais Básicos",
+    "speaker_label": "SPEAKER_01"
+   }
+  ]
+ },
+ {
+  "transcript_id": 144,
+  "empresa": "VALE",
+  "titulo": "VALE - TELECONFERÊNCIA DE RESULTADOS 3T25 (VALE3)",
+  "participantes": [
+   {
+    "nome": "Gustavo Pimenta",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Marcelo Batti",
+    "cargo": "Vice-Presidente Executivo de Finanças e Relações com Investidores",
+    "speaker_label": "SPEAKER_01"
+   },
+   {
+    "nome": "Rogério Nogueira",
+    "cargo": "Vice-Presidente Executivo Comercial e Desenvolvimento",
+    "speaker_label": null
+   },
+   {
+    "nome": "Carlos Medeiros",
+    "cargo": "Vice-Presidente Executivo de Operações",
+    "speaker_label": null
+   },
+   {
+    "nome": "Sean Usmar",
+    "cargo": "CEO da Vale Metais Básicos",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 145,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Iguatemi - Q1 2026 Results Conference Call (IGTI11)",
+  "participantes": [
+   {
+    "nome": "Ciro Neto",
+    "cargo": "Diretor-Presidente (CEO)",
+    "speaker_label": "SPEAKER_13"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-Presidente de Finanças e Diretor de Relações com Investidores (CFO/RI)",
+    "speaker_label": "SPEAKER_07"
+   }
+  ]
+ },
+ {
+  "transcript_id": 146,
+  "empresa": "VALE",
+  "titulo": "VALE  - TELECONFERÊNCIA DE RESULTADOS 2T25 (VALE3)",
+  "participantes": [
+   {
+    "nome": "Gustavo Pimenta",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_01"
+   },
+   {
+    "nome": "Marcelo Bartsch",
+    "cargo": "Vice-presidente executivo de Finanças e Relações com Investidores",
+    "speaker_label": "SPEAKER_00"
+   },
+   {
+    "nome": "Rogério Nogueira",
+    "cargo": "Vice-presidente executivo comercial e de desenvolvimento",
+    "speaker_label": "SPEAKER_01"
+   },
+   {
+    "nome": "Carlos Medeiros",
+    "cargo": "Vice-presidente executivo de Operações",
+    "speaker_label": "SPEAKER_01"
+   },
+   {
+    "nome": "Sean Usman",
+    "cargo": "CEO da Vale Metais Básicos (VBM)",
+    "speaker_label": "SPEAKER_01"
+   }
+  ]
+ },
+ {
+  "transcript_id": 147,
+  "empresa": "WEG",
+  "titulo": "WEG - Q1 2026 Results Conference Call (WEGE3)",
+  "participantes": [
+   {
+    "nome": "André Luiz Rodrigues",
+    "cargo": "Vice-President of Finance",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "André Meneghet Salgueiro",
+    "cargo": "Director of Finance and Relations with Investors",
+    "speaker_label": "SPEAKER_05"
+   },
+   {
+    "nome": "Felipe Scopel Hoffmann",
+    "cargo": "Director of Relations with Investors",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 148,
+  "empresa": "WEG",
+  "titulo": "WEG - TELECONFERÊNCIA DE RESULTADOS 4T25 (WEGE3)",
+  "participantes": [
+   {
+    "nome": "André Luiz Rodrigues",
+    "cargo": "Diretor Superintendente Administrativo Financeiro",
+    "speaker_label": "SPEAKER_09"
+   },
+   {
+    "nome": "André Menegheti Salgueiro",
+    "cargo": "Diretor de Finanças e Relações com Investidores",
+    "speaker_label": "SPEAKER_07"
+   },
+   {
+    "nome": "Felipe Scopel Hoffman",
+    "cargo": "Gerente de Relações com Investidores",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 149,
+  "empresa": "WEG",
+  "titulo": "WEG - TELECONFERÊNCIA DE RESULTADOS 3T25 (WEGE3)",
+  "participantes": [
+   {
+    "nome": "André Luiz Rodrigues",
+    "cargo": "diretor superintendente administrativo financeiro",
+    "speaker_label": "SPEAKER_07"
+   },
+   {
+    "nome": "André Menegheti Salgueiro",
+    "cargo": "diretor de finanças e relações com investidores",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Felipe Escopel Hoffmann",
+    "cargo": "gerente de Relações com Investidores",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 150,
+  "empresa": "WEG",
+  "titulo": "WEG - TELECONFERÊNCIA DE RESULTADOS 2T25 (WEGE3)",
+  "participantes": [
+   {
+    "nome": "André Luiz Rodrigues",
+    "cargo": "diretor superintendente administrativo financeiro",
+    "speaker_label": "SPEAKER_00"
+   },
+   {
+    "nome": "André Menegheti Salgueiro",
+    "cargo": "diretor de finanças e relações com investidores",
+    "speaker_label": "SPEAKER_01"
+   },
+   {
+    "nome": "Felipe Escopel Hoffman",
+    "cargo": "gerente de relações com investidores",
+    "speaker_label": "SPEAKER_05"
+   }
+  ]
+ },
+ {
+  "transcript_id": 151,
+  "empresa": "GRUPO MATEUS",
+  "titulo": "GRUPO MATEUS - Q1 2026 EARNINGS CONFERENCE CALL (GMAT3)",
+  "participantes": [
+   {
+    "nome": "Ilson Matheus",
+    "cargo": "Fundador e Presidente do Conselho de Administração",
+    "speaker_label": "SPEAKER_08"
+   },
+   {
+    "nome": "Jesuíno Martins",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_09"
+   },
+   {
+    "nome": "Túlio Queiroz",
+    "cargo": "Vice-Presidente Financeiro e Diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Sandra Oliveira",
+    "cargo": "Vice-Presidente de Operações, Logística e Comercial",
+    "speaker_label": "SPEAKER_05"
+   }
+  ]
+ },
+ {
+  "transcript_id": 154,
+  "empresa": "GRUPO MATEUS",
+  "titulo": "GRUPO MATEUS - TELECONFERÊNCIA DE RESULTADOS 3T25 (GMAT3)",
+  "participantes": [
+   {
+    "nome": "Ilson Matheus",
+    "cargo": "fundador e presidente do Conselho de Administração",
+    "speaker_label": "SPEAKER_12"
+   },
+   {
+    "nome": "Jesuíno Martins",
+    "cargo": "CEO / presidente da companhia",
+    "speaker_label": "SPEAKER_05"
+   },
+   {
+    "nome": "Túlio Queiroz",
+    "cargo": "vice-presidente financeiro e diretor de relações com investidores",
+    "speaker_label": "SPEAKER_10"
+   },
+   {
+    "nome": "Sandra Oliveira",
+    "cargo": "vice-presidente de operações, logística e comercial",
+    "speaker_label": "SPEAKER_08"
+   }
+  ]
+ },
+ {
+  "transcript_id": 155,
+  "empresa": "GRUPO MATEUS",
+  "titulo": "GRUPO MATEUS - TELECONFERÊNCIA DE RESULTADOS 2T25 (GMAT3)",
+  "participantes": [
+   {
+    "nome": "Ilson Matheus",
+    "cargo": "Fundador e presidente do Conselho de Administração",
+    "speaker_label": "SPEAKER_05"
+   },
+   {
+    "nome": "Jesuíno Martins",
+    "cargo": "CEO / Diretor-presidente",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Sandro Oliveira",
+    "cargo": "Vice-presidente de operações, logística e comercial",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Túlio Queiroz",
+    "cargo": "Vice-presidente financeiro e diretor de relações com investidores",
+    "speaker_label": "SPEAKER_04"
+   }
+  ]
+ },
+ {
+  "transcript_id": 156,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● Direcional 4T25",
+  "participantes": [
+   {
+    "nome": "Ricardo",
+    "cargo": "Diretor-Presidente",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Paulo",
+    "cargo": "Diretor Financeiro",
+    "speaker_label": "SPEAKER_10"
+   },
+   {
+    "nome": "André",
+    "cargo": "Relações com Investidores (moderador)",
+    "speaker_label": "SPEAKER_13"
+   }
+  ]
+ },
+ {
+  "transcript_id": 157,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● Direcional 3T25",
+  "participantes": [
+   {
+    "nome": "André Damião",
+    "cargo": "Relações com Investidores",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Ricardo Gontijo",
+    "cargo": "CEO (Diretor-Presidente)",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Paulo Souza",
+    "cargo": "CFO e Diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_10"
+   }
+  ]
+ },
+ {
+  "transcript_id": 158,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● Direcional 2T25",
+  "participantes": [
+   {
+    "nome": "André Damião",
+    "cargo": "Relações com Investidores (moderador)",
+    "speaker_label": "SPEAKER_12"
+   },
+   {
+    "nome": "Ricardo Gontígio",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_00"
+   },
+   {
+    "nome": "Paulo Souza",
+    "cargo": "CFO e Diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_06"
+   }
+  ]
+ },
+ {
+  "transcript_id": 159,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 1T25",
+  "participantes": [
+   {
+    "nome": "Ricardo",
+    "cargo": null,
+    "speaker_label": "SPEAKER_00"
+   },
+   {
+    "nome": "Paulo",
+    "cargo": null,
+    "speaker_label": "SPEAKER_10"
+   }
+  ]
+ },
+ {
+  "transcript_id": 160,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 4T24",
+  "participantes": [
+   {
+    "nome": "André Damioc",
+    "cargo": "Relações com Investidores (moderador)",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Ricardo Gontígio",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_08"
+   },
+   {
+    "nome": "Paulo Souza",
+    "cargo": "CFO e Diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_07"
+   }
+  ]
+ },
+ {
+  "transcript_id": 161,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 3T24",
+  "participantes": [
+   {
+    "nome": "André Damião",
+    "cargo": "Relações com Investidores",
+    "speaker_label": "SPEAKER_11"
+   },
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_08"
+   },
+   {
+    "nome": "Paulo Souza",
+    "cargo": "CFO e diretor de relações com investidores",
+    "speaker_label": "SPEAKER_03"
+   }
+  ]
+ },
+ {
+  "transcript_id": 162,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 2T24",
+  "participantes": [
+   {
+    "nome": "André Damião",
+    "cargo": "Relações com Investidores",
+    "speaker_label": "SPEAKER_11"
+   },
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_05"
+   },
+   {
+    "nome": "Paulo Souza",
+    "cargo": "Diretor Financeiro e de Relações com Investidores",
+    "speaker_label": "SPEAKER_04"
+   }
+  ]
+ },
+ {
+  "transcript_id": 184,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 1T24",
+  "participantes": [
+   {
+    "nome": "André Damião",
+    "cargo": "Relações com Investidores",
+    "speaker_label": "SPEAKER_09"
+   },
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_05"
+   },
+   {
+    "nome": "Paulo Souza",
+    "cargo": "CFO e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_04"
+   }
+  ]
+ },
+ {
+  "transcript_id": 185,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 4T23",
+  "participantes": [
+   {
+    "nome": "Ricardo",
+    "cargo": "Diretor-presidente (CEO)",
+    "speaker_label": "SPEAKER_08"
+   },
+   {
+    "nome": "Paulo",
+    "cargo": "Diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_04"
+   },
+   {
+    "nome": "Paim",
+    "cargo": "Diretor Financeiro e de Relações com Investidores",
+    "speaker_label": "SPEAKER_11"
+   }
+  ]
+ },
+ {
+  "transcript_id": 186,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 3T23",
+  "participantes": [
+   {
+    "nome": "André Damião",
+    "cargo": "Relações com Investidores",
+    "speaker_label": "SPEAKER_09"
+   },
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Henrique Paim",
+    "cargo": "CFO",
+    "speaker_label": "SPEAKER_04"
+   }
+  ]
+ },
+ {
+  "transcript_id": 187,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 2T23",
+  "participantes": [
+   {
+    "nome": "Paulo",
+    "cargo": "Diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_12"
+   },
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "CEO / Diretor-presidente",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Henrique Paim",
+    "cargo": "CFO",
+    "speaker_label": "SPEAKER_10"
+   }
+  ]
+ },
+ {
+  "transcript_id": 188,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 1T23",
+  "participantes": [
+   {
+    "nome": "Ricardo",
+    "cargo": null,
+    "speaker_label": "SPEAKER_10"
+   },
+   {
+    "nome": "Paulo",
+    "cargo": null,
+    "speaker_label": "SPEAKER_04"
+   },
+   {
+    "nome": "Paim",
+    "cargo": null,
+    "speaker_label": "SPEAKER_05"
+   }
+  ]
+ },
+ {
+  "transcript_id": 189,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 4T22",
+  "participantes": [
+   {
+    "nome": "Paulo",
+    "cargo": "RI",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_08"
+   },
+   {
+    "nome": "Henrique Paim",
+    "cargo": "CFO",
+    "speaker_label": "SPEAKER_03"
+   }
+  ]
+ },
+ {
+  "transcript_id": 190,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 3T22",
+  "participantes": [
+   {
+    "nome": "Paulo Souza",
+    "cargo": "Diretor de RI",
+    "speaker_label": "SPEAKER_12"
+   },
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_05"
+   },
+   {
+    "nome": "Henrique Paim",
+    "cargo": "CFO",
+    "speaker_label": "SPEAKER_09"
+   },
+   {
+    "nome": "André",
+    "cargo": "Time de RI",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 191,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 2T22",
+  "participantes": [
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_04"
+   },
+   {
+    "nome": "Henrique Paim",
+    "cargo": "CFO",
+    "speaker_label": "SPEAKER_09"
+   },
+   {
+    "nome": "Paulo Souza",
+    "cargo": null,
+    "speaker_label": "SPEAKER_10"
+   },
+   {
+    "nome": "André Damião",
+    "cargo": "Relações com Investidores",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 192,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 1T22",
+  "participantes": [
+   {
+    "nome": "Paulo",
+    "cargo": "Relações com Investidores (RI)",
+    "speaker_label": "SPEAKER_11"
+   },
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "CEO",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Henrique Paim",
+    "cargo": "CFO",
+    "speaker_label": "SPEAKER_12"
+   },
+   {
+    "nome": "André",
+    "cargo": "Time de RI",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 193,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 4T21",
+  "participantes": [
+   {
+    "nome": "Paulo",
+    "cargo": "RI (Relações com Investidores)",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "André",
+    "cargo": "Coordenador de RI",
+    "speaker_label": null
+   },
+   {
+    "nome": "Henrique Paim",
+    "cargo": "CFO",
+    "speaker_label": "SPEAKER_11"
+   },
+   {
+    "nome": "Ricardo Gontijo",
+    "cargo": "Diretor-presidente (CEO)",
+    "speaker_label": "SPEAKER_06"
+   }
+  ]
+ },
+ {
+  "transcript_id": 225,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 3T21",
+  "participantes": [
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "Diretor-presidente (CEO)",
+    "speaker_label": "SPEAKER_05"
+   },
+   {
+    "nome": "Henrique Paim",
+    "cargo": "Diretor Financeiro (CFO)",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Paulo Souza",
+    "cargo": "Relações com Investidores (RI)",
+    "speaker_label": "SPEAKER_09"
+   },
+   {
+    "nome": "André",
+    "cargo": "time de RI",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 226,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 2T21",
+  "participantes": [
+   {
+    "nome": "André",
+    "cargo": "Relações com Investidores",
+    "speaker_label": "SPEAKER_10"
+   },
+   {
+    "nome": "Ricardo Ribeiro",
+    "cargo": "Diretor-Presidente (CEO)",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Henrique Paim",
+    "cargo": "Diretor Financeiro (CFO)",
+    "speaker_label": "SPEAKER_07"
+   }
+  ]
+ },
+ {
+  "transcript_id": 227,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 1T21",
+  "participantes": [
+   {
+    "nome": "Ricardo Ribeiro Valadares",
+    "cargo": "Diretor-presidente (CEO)",
+    "speaker_label": "SPEAKER_01"
+   },
+   {
+    "nome": "Paim",
+    "cargo": "Diretor financeiro (CFO)",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Paulo",
+    "cargo": "Relações com Investidores",
+    "speaker_label": "SPEAKER_07"
+   },
+   {
+    "nome": "André",
+    "cargo": "Relações com Investidores",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 228,
+  "empresa": "DIRECIONAL",
+  "titulo": "Apresentação de Resultados ● DIRECIONAL 3T20",
+  "participantes": [
+   {
+    "nome": "Ricardo",
+    "cargo": "Diretor-Presidente (CEO)",
+    "speaker_label": "SPEAKER_04"
+   },
+   {
+    "nome": "Henrique Paim",
+    "cargo": "Diretor Financeiro e de Relações com Investidores (CFO/DRI)",
+    "speaker_label": "SPEAKER_05"
+   }
+  ]
+ },
+ {
+  "transcript_id": 230,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "IGUATEMI - TELECONFERÊNCIA DE RESULTADOS 4T25 (IGTI11)",
+  "participantes": [
+   {
+    "nome": "Ciro Neto",
+    "cargo": "Diretor-presidente",
+    "speaker_label": "SPEAKER_07"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_05"
+   }
+  ]
+ },
+ {
+  "transcript_id": 231,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "IGUATEMI - TELECONFERÊNCIA DE RESULTADOS 3T25 (IGTI11)",
+  "participantes": [
+   {
+    "nome": "Ciro Neto",
+    "cargo": "diretor-presidente",
+    "speaker_label": "SPEAKER_13"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_06"
+   }
+  ]
+ },
+ {
+  "transcript_id": 232,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "IGUATEMI - TELECONFERÊNCIA DE RESULTADOS 2T25 (IGTI11)",
+  "participantes": [
+   {
+    "nome": "Ciro Neto",
+    "cargo": "diretor-presidente",
+    "speaker_label": "SPEAKER_12"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_08"
+   }
+  ]
+ },
+ {
+  "transcript_id": 233,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "IGUATEMI - TELECONFERÊNCIA DE RESULTADOS 1T25 (IGTI11)",
+  "participantes": [
+   {
+    "nome": "Ciro Neto",
+    "cargo": "Diretor-Presidente",
+    "speaker_label": "SPEAKER_11"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-Presidente de Finanças e Diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_07"
+   }
+  ]
+ },
+ {
+  "transcript_id": 234,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 1T26 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Ciro Neto",
+    "cargo": "Diretor-presidente",
+    "speaker_label": "SPEAKER_13"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e Diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_07"
+   }
+  ]
+ },
+ {
+  "transcript_id": 236,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 4T25 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Ciro Neto",
+    "cargo": "Diretor-Presidente",
+    "speaker_label": "SPEAKER_08"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-Presidente de Finanças e Diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_05"
+   }
+  ]
+ },
+ {
+  "transcript_id": 237,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 3T25 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Ciro Neto",
+    "cargo": "Diretor-presidente",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_06"
+   }
+  ]
+ },
+ {
+  "transcript_id": 238,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 2T25 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Ciro Neto",
+    "cargo": "Diretor-presidente",
+    "speaker_label": "SPEAKER_03"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_09"
+   }
+  ]
+ },
+ {
+  "transcript_id": 281,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 1T25 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Ciro Neto",
+    "cargo": "diretor-presidente",
+    "speaker_label": "SPEAKER_11"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_05"
+   }
+  ]
+ },
+ {
+  "transcript_id": 282,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 4T24 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "CEO (Diretora-Presidente)",
+    "speaker_label": null
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e Relações com Investidores (CFO/RI)",
+    "speaker_label": null
+   }
+  ]
+ },
+ {
+  "transcript_id": 283,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 3T24 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "Diretora-presidente",
+    "speaker_label": "SPEAKER_08"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_00"
+   }
+  ]
+ },
+ {
+  "transcript_id": 284,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 2T24 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "Diretora-presidente",
+    "speaker_label": "SPEAKER_04"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_00"
+   }
+  ]
+ },
+ {
+  "transcript_id": 285,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 4T23 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "Diretora-presidente",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_00"
+   }
+  ]
+ },
+ {
+  "transcript_id": 286,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 3T23 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "diretora-presidente",
+    "speaker_label": "SPEAKER_00"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "vice-presidente de finanças e diretor de relações com investidores",
+    "speaker_label": "SPEAKER_01"
+   }
+  ]
+ },
+ {
+  "transcript_id": 287,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 2T23 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "diretora-presidente",
+    "speaker_label": "SPEAKER_02"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_09"
+   }
+  ]
+ },
+ {
+  "transcript_id": 289,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 1T23 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "Diretora-presidente",
+    "speaker_label": "SPEAKER_01"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_07"
+   }
+  ]
+ },
+ {
+  "transcript_id": 290,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 4T22 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "diretora-presidente",
+    "speaker_label": "SPEAKER_03"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_04"
+   }
+  ]
+ },
+ {
+  "transcript_id": 291,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 3T22 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "Diretora-presidente",
+    "speaker_label": "SPEAKER_00"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_01"
+   }
+  ]
+ },
+ {
+  "transcript_id": 292,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 2T22 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "Diretora-presidente",
+    "speaker_label": "SPEAKER_06"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_00"
+   }
+  ]
+ },
+ {
+  "transcript_id": 346,
+  "empresa": "IGUATEMI S.A",
+  "titulo": "Áudio da Teleconferência 1T22 — Iguatemi",
+  "participantes": [
+   {
+    "nome": "Cristina Betts",
+    "cargo": "Diretora-presidente",
+    "speaker_label": "SPEAKER_01"
+   },
+   {
+    "nome": "Guido Oliveira",
+    "cargo": "Vice-presidente de Finanças e diretor de Relações com Investidores",
+    "speaker_label": "SPEAKER_03"
+   }
+  ]
+ }
+]

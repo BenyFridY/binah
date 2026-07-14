@@ -1,0 +1,45 @@
+# speaker_aliases seed v1 — curado em 2026-07-14 (Fase 0 da Etapa 9) a partir das
+# apresentações reais das 54 calls (participantes extraídos + tone_scores observados).
+# Editar este arquivo exige bump de versão do pipeline de sinais (§7.4).
+# Separador ';' porque cargo contém vírgulas. Encoding UTF-8.
+codigo_cvm;empresa;alias;canonico;cargo
+21350;DIRECIONAL;Ricardo Ribeiro Valadares Gontijo;Ricardo Ribeiro Valadares Gontijo;CEO
+21350;DIRECIONAL;Ricardo;Ricardo Ribeiro Valadares Gontijo;CEO
+21350;DIRECIONAL;Ricardo Ribeiro;Ricardo Ribeiro Valadares Gontijo;CEO
+21350;DIRECIONAL;Ricardo Gontijo;Ricardo Ribeiro Valadares Gontijo;CEO
+21350;DIRECIONAL;Ricardo Gontígio;Ricardo Ribeiro Valadares Gontijo;CEO
+21350;DIRECIONAL;Ricardo Ribeiro Valadares;Ricardo Ribeiro Valadares Gontijo;CEO
+21350;DIRECIONAL;Henrique Paim;Henrique Paim;CFO
+21350;DIRECIONAL;Paim;Henrique Paim;CFO
+21350;DIRECIONAL;Paulo Souza;Paulo Souza;CFO e DRI
+21350;DIRECIONAL;Paulo;Paulo Souza;CFO e DRI
+21350;DIRECIONAL;André Damião;André Damião;RI
+21350;DIRECIONAL;André;André Damião;RI
+21350;DIRECIONAL;André Damioc;André Damião;RI
+25186;GRUPO MATEUS;Ilson Mateus;Ilson Mateus;Fundador e Presidente do Conselho
+25186;GRUPO MATEUS;Ilson Matheus;Ilson Mateus;Fundador e Presidente do Conselho
+25186;GRUPO MATEUS;Wilson Matheus;Ilson Mateus;Fundador e Presidente do Conselho
+25186;GRUPO MATEUS;Jesuíno Martins;Jesuíno Martins;CEO
+25186;GRUPO MATEUS;Túlio Queiroz;Túlio Queiroz;VP Financeiro e DRI
+25186;GRUPO MATEUS;Sandra Oliveira;Sandra Oliveira;VP de Operações, Logística e Comercial
+25186;GRUPO MATEUS;Sandro Oliveira;Sandra Oliveira;VP de Operações, Logística e Comercial
+8672;IGUATEMI S.A;Cristina Betts;Cristina Betts;CEO
+8672;IGUATEMI S.A;Ciro Neto;Ciro Neto;CEO
+8672;IGUATEMI S.A;Guido Oliveira;Guido Oliveira;CFO e DRI
+4170;VALE;Gustavo Pimenta;Gustavo Pimenta;CEO
+4170;VALE;Marcelo Bacci;Marcelo Bacci;VP Executivo de Finanças e RI
+4170;VALE;Marcelo Batti;Marcelo Bacci;VP Executivo de Finanças e RI
+4170;VALE;Marcelo Bartsch;Marcelo Bacci;VP Executivo de Finanças e RI
+4170;VALE;Shaun Usmar;Shaun Usmar;CEO Vale Base Metals
+4170;VALE;Sean Usmar;Shaun Usmar;CEO Vale Base Metals
+4170;VALE;Sean Usman;Shaun Usmar;CEO Vale Base Metals
+4170;VALE;Rogério Nogueira;Rogério Nogueira;VP Executivo Comercial e Desenvolvimento
+4170;VALE;Carlos Medeiros;Carlos Medeiros;VP Executivo de Operações
+5410;WEG;André Luiz Rodrigues;André Luiz Rodrigues;Diretor Superintendente Administrativo Financeiro
+5410;WEG;André Menegueti Salgueiro;André Menegueti Salgueiro;Diretor de Finanças e DRI
+5410;WEG;André Menegheti Salgueiro;André Menegueti Salgueiro;Diretor de Finanças e DRI
+5410;WEG;André Meneghet Salgueiro;André Menegueti Salgueiro;Diretor de Finanças e DRI
+5410;WEG;Felipe Scopel Hoffmann;Felipe Scopel Hoffmann;Gerente de RI
+5410;WEG;Felipe Scopel Hoffman;Felipe Scopel Hoffmann;Gerente de RI
+5410;WEG;Felipe Escopel Hoffmann;Felipe Scopel Hoffmann;Gerente de RI
+5410;WEG;Felipe Escopel Hoffman;Felipe Scopel Hoffmann;Gerente de RI
