@@ -3,7 +3,7 @@
 > Estado vivo do desenvolvimento. Ler no início de toda sessão; atualizar ao final de toda entrega.
 > A especificação completa de cada etapa está no `analista.md` §17.
 
-**Etapa atual:** **Etapa 8 (Score de tom v0) CONCLUÍDA em 2026-07-14** — e2e real: **51/54 calls extraídas (94,4%)**, 114 tone_scores de 27 porta-vozes nomeados, spot-check de produção vs golden humano 16/16 dentro de ±1; 3 cartas honestas re-tentáveis. Próxima: **Etapa 9 (Sinais longitudinais)** — não iniciar sem pedido explícito do Beny. Pendências fora de código: arbitragem do par "minoritários" no golden (Beny); rotacionar a chave Anthropic no console (passou por chat em 2026-07-12) e revogar a chave RunPod antiga exposta; re-tentar as 3 cartas quando houver recarga (~US$ 4).
+**Etapa atual:** **Etapa 8 (Score de tom v0) CONCLUÍDA em 2026-07-14** — e2e real: **51/54 calls extraídas (94,4%)**, 114 tone_scores de 27 porta-vozes nomeados, spot-check de produção vs golden humano 16/16 dentro de ±1; 3 cartas honestas re-tentáveis. Próxima: **Etapa 9 (Sinais longitudinais)** — não iniciar sem pedido explícito do Beny. Pendências fora de código: rotacionar a chave Anthropic no console (passou por chat em 2026-07-12) e revogar a chave RunPod antiga exposta. Resolvidas em 2026-07-14: arbitragem "minoritários" (Beny: **parcial** — gabarito humano mantido, registrado no `t156.esperado.json`); 3 cartas re-tentadas com +US$ 20 de recarga.
 
 ## Etapas de construção (§17)
 
