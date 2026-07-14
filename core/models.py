@@ -429,7 +429,10 @@ class CorporateEvent(Base):
     __tablename__ = "corporate_events"
     __table_args__ = (
         UniqueConstraint(
-            "company_id", "tipo", "referencia", "versao_pipeline",
+            "company_id",
+            "tipo",
+            "referencia",
+            "versao_pipeline",
             postgresql_nulls_not_distinct=True,
         ),
         CheckConstraint(
@@ -449,8 +452,15 @@ class CorporateEvent(Base):
     fonte_transcript_id: Mapped[int | None] = mapped_column(ForeignKey("transcripts.id"))
     detalhe: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(
-        Enum("detectado", "provisorio", "revertido", name="corporate_event_status",
-             native_enum=False, create_constraint=True, validate_strings=True)
+        Enum(
+            "detectado",
+            "provisorio",
+            "revertido",
+            name="corporate_event_status",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
     )
     vigente: Mapped[bool]
     superseded_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -484,17 +494,34 @@ class RedFlag(Base):
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
     tipo: Mapped[str] = mapped_column(
         Enum(
-            "troca_auditor", "ressalva_auditor", "saida_executivo", "atraso_balanco",
-            "reapresentacao", "guidance_retirado", "promessa_abandonada",
-            "evasao_qa_recorrente", "linguagem_alavancagem", "mudanca_fator_risco",
-            "partes_relacionadas", "mudanca_politica_contabil",
-            name="red_flag_tipo", native_enum=False, create_constraint=True,
+            "troca_auditor",
+            "ressalva_auditor",
+            "saida_executivo",
+            "atraso_balanco",
+            "reapresentacao",
+            "guidance_retirado",
+            "promessa_abandonada",
+            "evasao_qa_recorrente",
+            "linguagem_alavancagem",
+            "mudanca_fator_risco",
+            "partes_relacionadas",
+            "mudanca_politica_contabil",
+            name="red_flag_tipo",
+            native_enum=False,
+            create_constraint=True,
             validate_strings=True,
         )
     )
     severidade: Mapped[str] = mapped_column(
-        Enum("alta", "media", "baixa", name="red_flag_severidade", native_enum=False,
-             create_constraint=True, validate_strings=True)
+        Enum(
+            "alta",
+            "media",
+            "baixa",
+            name="red_flag_severidade",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
     )
     doc_origem_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
     transcript_origem_id: Mapped[int | None] = mapped_column(ForeignKey("transcripts.id"))
@@ -577,8 +604,13 @@ class PromiseStatus(Base):
     periodo: Mapped[str]
     status: Mapped[str] = mapped_column(
         Enum(
-            "cumprida", "pendente", "abandonada_silenciosamente", "revisada",
-            name="promise_status_status", native_enum=False, create_constraint=True,
+            "cumprida",
+            "pendente",
+            "abandonada_silenciosamente",
+            "revisada",
+            name="promise_status_status",
+            native_enum=False,
+            create_constraint=True,
             validate_strings=True,
         )
     )
@@ -620,9 +652,16 @@ class ToneDrift(Base):
     speaker: Mapped[str]
     cargo: Mapped[str | None]
     dimensao: Mapped[str] = mapped_column(
-        Enum("confianca", "hedging", "evasao", "especificidade",
-             name="tone_drift_dimensao", native_enum=False, create_constraint=True,
-             validate_strings=True)
+        Enum(
+            "confianca",
+            "hedging",
+            "evasao",
+            "especificidade",
+            name="tone_drift_dimensao",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
     )
     periodo: Mapped[str | None]
     event_type: Mapped[str]
@@ -631,8 +670,15 @@ class ToneDrift(Base):
     sigma: Mapped[float | None]
     n_baseline: Mapped[int]
     tier_baseline: Mapped[str] = mapped_column(
-        Enum("mesmo_tipo", "todos", "em_formacao", name="tone_drift_tier",
-             native_enum=False, create_constraint=True, validate_strings=True)
+        Enum(
+            "mesmo_tipo",
+            "todos",
+            "em_formacao",
+            name="tone_drift_tier",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
     )
     baseline_transcript_ids: Mapped[list[int] | None] = mapped_column(JSONB)
     z: Mapped[float | None]
