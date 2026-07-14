@@ -70,9 +70,10 @@ _BLOCO_41_ANTIGO = re.compile(
     re.S,
 )
 _INICIO_41 = re.compile(r"4\.1\.?\s")
+_OUTRA_SECAO = re.compile(r"^(\d{1,2})\.(\d{1,2})\.?\s")
 _LINHA_NEGRITO = re.compile(r"^\s*(?:#{1,6}\s+)?\*\*")
 _SO_NEGRITO = re.compile(r"\*\*.*?\*\*")
-_CATEGORIA = re.compile(r"^[a-z]\)\s*\S", re.I)
+_CATEGORIA = re.compile(r"^\(?[a-z][\)\.]\s*\S", re.I)
 _ENUNCIADO_SECAO = re.compile(r"^4\.\d")
 _LINHA_SO_NUMERO = re.compile(r"^\d{1,3}$")
 _PADROES_LIXO = (
@@ -131,10 +132,16 @@ def extrair_pdf_secao_41(pacote: bytes) -> bytes:
     doc = pymupdf.open(stream=pdf, filetype="pdf")  # type: ignore[no-untyped-call]
     primeira_pagina = doc[0].get_text()  # type: ignore[no-untyped-call]
     doc.close()  # type: ignore[no-untyped-call]
+    # invariante ANTI-SEÇÃO-ERRADA: aceitamos preâmbulo sem enunciado (GMAT,
+    # WEG e Vale não repetem o "4.1. Descrever..." — achado do e2e); rejeitamos
+    # apenas quando o conteúdo declara OUTRO número de seção (pega o caso 14.1
+    # da sonda da Fase 0 e qualquer anexo trocado).
     linhas_iniciais = [ln.strip() for ln in primeira_pagina.splitlines() if ln.strip()][:8]
-    if not any(_INICIO_41.match(ln) for ln in linhas_iniciais):
-        msg = f"conteúdo não começa com 4.1: {linhas_iniciais[:3]!r}"
-        raise SecaoNaoEncontrada(msg)
+    for ln in linhas_iniciais:
+        m = _OUTRA_SECAO.match(ln)
+        if m and (m.group(1), m.group(2)) != ("4", "1"):
+            msg = f"conteúdo declara outra seção ({m.group(0)!r}): {ln[:80]!r}"
+            raise SecaoNaoEncontrada(msg)
     return pdf
 
 
@@ -371,9 +378,9 @@ def _motivo_quarentena(fatores: list[FatorSegmentado]) -> str | None:
     reais = [f for f in fatores if f.bucket == "fator"]
     if not MINIMO_FATORES <= len(reais) <= MAXIMO_FATORES:
         return f"n_fatores={len(reais)} fora de [{MINIMO_FATORES},{MAXIMO_FATORES}]"
-    categorias = {f.categoria for f in reais}
-    if any(c is None or not _CATEGORIA.match(c) for c in categorias):
-        return f"categoria fora do padrão do Anexo 24: {sorted(str(c) for c in categorias)[:4]}"
+    categorias = {f.categoria for f in reais if f.categoria is not None}
+    if any(not _CATEGORIA.match(c) for c in categorias):
+        return f"categoria fora do padrão do Anexo 24: {sorted(categorias)[:4]}"
     vazios = sum(1 for f in reais if len(f.corpo.strip()) < CORPO_MINIMO_CHARS)
     if vazios:
         return f"{vazios} fatores com corpo abaixo de {CORPO_MINIMO_CHARS} chars"

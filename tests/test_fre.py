@@ -319,6 +319,12 @@ def test_download_fre_por_magic_bytes_e_dlq(banco: sa.Engine, tmp_path: Path) ->
 
     assert chave_fre(2025, 151529) == "fre/2025/151529.zip"
 
+    from ingestion.carga_fre import url_segura_rad
+
+    assert url_segura_rad(
+        "http://www.rad.cvm.gov.br/ENETCONSULTA/frmDownloadDocumento.aspx?x=1"
+    ).startswith("https://www.rad.cvm.gov.br/")
+
     zip_real = (FIXTURES / "fre_pacote_antigo_recorte_real_021350_2021.zip").read_bytes()
     erro_real = (FIXTURES / "rad_erro_protocolo_inexistente.html").read_bytes()
 
@@ -894,10 +900,28 @@ def test_job_diff_fre_quarentena_sem_flags(banco: sa.Engine) -> None:
         _gravar_fatores(
             sessao,
             doc_a,
-            [_fator_entrada("Título qualquer de fator de risco longo.", "Corpo " * 20, 0)],
+            [
+                _fator_entrada(
+                    f"Título de fator de risco número {i} bem longo.", f"Corpo {i} " * 20, i
+                )
+                for i in range(10)
+            ],
             parser_versao,
         )
-        # doc_b parseado mas SEM fatores (quarentena a montante)
+        # doc_b com 3 fatores: desbalanceio de 70% -> quarentena do par
+        # (sub-segmentação de um lado geraria dezenas de 'removidos' falsos —
+        # caso real GMAT 2025: 31 fatores vs 65 em 2024)
+        _gravar_fatores(
+            sessao,
+            doc_b,
+            [
+                _fator_entrada(
+                    f"Título de fator de risco número {i} bem longo.", f"Corpo {i} " * 20, i
+                )
+                for i in range(3)
+            ],
+            parser_versao,
+        )
 
     from signals.computar_diff_fre import RespostaClassificacaoComUso
 
@@ -943,13 +967,15 @@ def test_download_apenas_ultimas_versoes(banco: sa.Engine, tmp_path: Path) -> No
         _fre_doc(sessao, id_doc=300001, ano=2024, versao=1, company_id=direcional.id)
         _fre_doc(sessao, id_doc=300002, ano=2024, versao=2, company_id=direcional.id)
 
-    servidor = httpx.MockTransport(
-        lambda _req: httpx.Response(200, content=zip_real)
-    )
+    servidor = httpx.MockTransport(lambda _req: httpx.Response(200, content=zip_real))
     with cliente_rad(transport=servidor) as cliente:
         resultado = baixar_pacotes_fre(
-            banco, cliente, raiz=tmp_path, codigos_cvm=(21350,),
-            apenas_ultimas=True, espera=lambda _s: None,
+            banco,
+            cliente,
+            raiz=tmp_path,
+            codigos_cvm=(21350,),
+            apenas_ultimas=True,
+            espera=lambda _s: None,
         )
     assert resultado.baixados == 1
     with Session(banco) as sessao:

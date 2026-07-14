@@ -129,6 +129,11 @@ def carregar_fre_docs(engine: sa.Engine, linhas: Iterable[LinhaFre]) -> tuple[in
     return gravados, fora
 
 
+def url_segura_rad(link: str) -> str:
+    """O LINK_DOC do CSV vem em http:// e o rad RESETA http (Fase 0) — https."""
+    return link.replace("http://www.rad.cvm.gov.br", "https://www.rad.cvm.gov.br", 1)
+
+
 def chave_fre(ano: int, id_doc: int, extensao: str = "zip") -> str:
     """Chave relativa no storage bruto — mesma nos buckets do deploy."""
     return f"fre/{ano}/{id_doc}.{extensao}"
@@ -181,7 +186,7 @@ def baixar_pacotes_fre(
     baixados = falhas = anomalias = 0
     for pendente in pendentes[:limite]:
         try:
-            resposta = get_com_retry(cliente, pendente.link_download, espera)
+            resposta = get_com_retry(cliente, url_segura_rad(pendente.link_download), espera)
             resposta.raise_for_status()
             conteudo = resposta.content
             if conteudo[:2] == b"PK":
