@@ -1086,6 +1086,183 @@ def test_revisada_so_com_valor_numerico_parseavel_dos_dois_lados() -> None:
     assert statuses["2024T2"] == "pendente"
 
 
+def _call_completa(
+    sessao: Session,
+    company_id: int,
+    titulo: str,
+    url: str,
+    speakers: list[tuple[str, int]],
+    metricas: list[str],
+    versao_fonte: str,
+) -> int:
+    """Asset + transcript + tone_scores + extraction de call (payload mínimo real)."""
+    from core.models import Extraction, ToneScore
+    from extraction.call import derivar_event_type
+
+    tid = _evento_de_call(sessao, url)
+    sessao.execute(
+        sa.text(
+            "UPDATE media_assets SET titulo = :t WHERE id ="
+            " (SELECT media_asset_id FROM transcripts WHERE id = :tid)"
+        ),
+        {"t": titulo, "tid": tid},
+    )
+    event_type = derivar_event_type(titulo)
+    for nome, confianca in speakers:
+        sessao.add(
+            ToneScore(
+                company_id=company_id,
+                transcript_id=tid,
+                speaker=nome,
+                event_type=event_type,
+                dim_confianca=confianca,
+                dim_hedging=2,
+                dim_evasao=2,
+                dim_especificidade=4,
+                incerto=False,
+                fonte_degradada=False,
+                versao_pipeline=versao_fonte,
+                data_evento=None,
+                data_entrega=date(2026, 7, 14),
+                criado_em=datetime.now(tz=UTC),
+            )
+        )
+    payload = {
+        "participantes": [],
+        "guidances": [
+            {
+                "metrica": m,
+                "valor": "40%",
+                "prazo": None,
+                "trecho": {"texto": f"guidance de {m} de 40%", "timestamp_inicio_seg": 60.0},
+            }
+            for m in metricas
+        ],
+        "qa": [],
+        "tom_por_speaker": [],
+        "mencoes_alavancagem": [],
+        "red_flags_candidatas": [],
+    }
+    sessao.add(
+        Extraction(
+            transcript_id=tid,
+            schema_type="call",
+            schema_versao=1,
+            versao_pipeline=versao_fonte,
+            passada=1,
+            payload=payload,
+            divergencia=False,
+            criado_em=datetime.now(tz=UTC),
+        )
+    )
+    return tid
+
+
+@pytest.mark.integration
+def test_job_sinais_recompute_idempotente_soft_supersede_e_versao_nova(banco: sa.Engine) -> None:
+    """O job recomputa tudo, é idempotente (2 runs = mesmas linhas), inativa o
+    que deixou de ser gerado (soft-supersede — nada é deletado) e versão nova
+    de régua convive; pipeline_runs registrado com custo_llm=0 e a fila de
+    curadoria (speakers não-mapeados) em erros."""
+    from decimal import Decimal
+
+    from core.models import PipelineRun, Promise, RedFlag, SpeakerAlias, ToneDrift
+    from signals.computar_sinais import executar_sinais, versao_pipeline_sinais
+
+    fonte = "call-v1/claude-sonnet-5"
+    versao = versao_pipeline_sinais(fonte, "v1")
+    assert versao == "sinais-v1+seed-v1+call-v1/claude-sonnet-5"
+
+    # série real-mínima: 6 trimestres, VSO citada 3x e depois some (abandono),
+    # queda de confiança no último ponto (candidato a drift)
+    with Session(banco) as sessao, sessao.begin():
+        from core.models import Company
+
+        sessao.add(
+            Company(
+                codigo_cvm=21350,
+                cnpj="0" * 14,
+                nome_pregao="DIRECIONAL",
+                situacao="ATIVO",
+            )
+        )
+        titulos = ["1T24", "2T24", "3T24", "4T24", "1T25", "2T25"]
+        notas = [4, 4, 4, 4, 4, 3]
+        for i, (t, nota) in enumerate(zip(titulos, notas, strict=True)):
+            metricas = ["VSO"] if i < 3 else []
+            _call_completa(
+                sessao,
+                1,
+                f"Resultados {t} Petro",
+                f"https://youtu.be/sinais-job-{i}",
+                [("Alice Prado", nota)],
+                metricas,
+                fonte,
+            )
+
+    resultado = executar_sinais(banco, versao_fonte=fonte)
+    assert resultado.empresas == 1
+    assert resultado.drifts == 24  # 6 eventos x 4 dimensões
+    assert resultado.drifts_candidatos >= 1
+    assert resultado.promessas == 1
+    assert resultado.flags == 1
+
+    with Session(banco) as sessao:
+        # o seed materializa só p/ empresas presentes no banco (Direcional);
+        # os 4 códigos ausentes ficam listados em erros
+        assert sessao.query(SpeakerAlias).count() == 13
+        drifts = sessao.query(ToneDrift).filter_by(versao_pipeline=versao, vigente=True)
+        assert drifts.count() == 24
+        (flag,) = sessao.query(RedFlag).filter_by(versao_pipeline=versao).all()
+        assert flag.tipo == "promessa_abandonada"
+        assert flag.ativa is True
+        # 4T24 é ANUAL e a métrica só foi citada em tri: não conta ausência
+        assert flag.periodo_abertura == "2025T2"
+        run = (
+            sessao.query(PipelineRun)
+            .filter_by(job="computar_sinais", status="sucesso")
+            .order_by(PipelineRun.id.desc())
+            .first()
+        )
+        assert run is not None
+        assert run.custo_llm == Decimal(0)
+        assert run.erros is not None
+        assert "Alice Prado" in str(run.erros.get("speakers_nao_mapeados", ""))
+        # os 4 códigos do seed sem empresa no banco de teste ficam listados
+        assert sorted(run.erros.get("seed_sem_empresa", [])) == [4170, 5410, 8672, 25186]
+
+    # idempotência: rodar de novo não duplica nada
+    executar_sinais(banco, versao_fonte=fonte)
+    with Session(banco) as sessao:
+        assert sessao.query(ToneDrift).filter_by(versao_pipeline=versao).count() == 24
+        assert sessao.query(Promise).filter_by(versao_pipeline=versao).count() == 1
+
+    # soft-supersede: a métrica muda de nome no payload -> a promessa antiga
+    # não é regenerada e vira NÃO-vigente (linha fica; nada é deletado)
+    with Session(banco) as sessao, sessao.begin():
+        sessao.execute(
+            sa.text(
+                "UPDATE extractions SET payload ="
+                " replace(payload::text, '\"VSO\"', '\"capex\"')::jsonb"
+                " WHERE schema_type = 'call'"
+            )
+        )
+    resultado = executar_sinais(banco, versao_fonte=fonte)
+    assert resultado.superseded >= 1
+    with Session(banco) as sessao:
+        antiga = sessao.query(Promise).filter_by(metrica="VSO", versao_pipeline=versao).one()
+        assert antiga.vigente is False
+        assert antiga.superseded_em is not None
+        nova = sessao.query(Promise).filter_by(metrica="capex", versao_pipeline=versao).one()
+        assert nova.vigente is True
+
+    # régua nova convive: rodar com outra versão de fonte não toca as linhas antigas
+    resultado = executar_sinais(banco, versao_fonte="call-v2/claude-sonnet-5")
+    assert resultado.empresas == 0
+    with Session(banco) as sessao:
+        assert sessao.query(Promise).filter_by(metrica="capex", vigente=True).count() == 1
+
+
 def test_retirada_geral_agrega_em_um_evento() -> None:
     """>=3 promessas abandonadas no MESMO período = UM corporate_event
     agregador (a taxonomia §13.1 é fechada; as flags individuais continuam)."""
