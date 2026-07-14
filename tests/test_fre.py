@@ -13,6 +13,8 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
+from signals.diff_fre import FatorEntrada
+
 FIXTURES = Path(__file__).parent / "fixtures"
 
 # ---------------------------------------------------------------- migração
@@ -535,9 +537,8 @@ def _fator_entrada(
     ordem: int,
     categoria: str = "a) Emissor",
     id_: int | None = None,
-) -> object:
+) -> FatorEntrada:
     from parsing.parse_fre import hash_do_corpo, hash_mascarado_do_corpo
-    from signals.diff_fre import FatorEntrada
 
     return FatorEntrada(
         id=id_,
