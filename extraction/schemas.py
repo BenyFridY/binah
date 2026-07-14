@@ -44,6 +44,20 @@ class _Contrato(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ClassificacaoMudanca(StrEnum):
+    """Ciclo 9.2 (§14): o LLM só CLASSIFICA a mudança que o diff já detectou."""
+
+    MATERIAL = "material"
+    REDACIONAL = "redacional"
+
+
+class ClassificacaoMudancaFator(_Contrato):
+    """Veredito sobre UM fator alterado (hunks calculados por código)."""
+
+    classificacao: ClassificacaoMudanca
+    justificativa: str
+
+
 class Materialidade(_Contrato):
     nivel: NivelMaterialidade
     justificativa: str

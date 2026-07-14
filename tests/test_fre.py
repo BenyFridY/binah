@@ -6,6 +6,7 @@ recortes de bytes reais dos DOIS contêineres (novo: XML plano com PDF base64;
 antigo: .fre aninhado com AnexoDocumento, quadro 805 = seção 4.1).
 """
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -683,3 +684,228 @@ def test_casamento_do_par_real_2024_2025() -> None:
     assert contagem.get("novo", 0) + contagem.get("removido", 0) <= 10
     total_b = sum(1 for c in casamentos if c.fator_b is not None and c.status != "fundido")
     assert total_b == 64  # todo fator de 2025 aparece exatamente uma vez
+
+
+# ------------------------------------ job do diff + classificação + flags
+
+
+def _gravar_fatores(
+    sessao: Session, fre_doc_id: int, fatores: list[FatorEntrada], parser_versao: str
+) -> None:
+    from core.models import FreFator
+
+    for f in fatores:
+        sessao.add(
+            FreFator(
+                fre_doc_id=fre_doc_id,
+                secao="4.1",
+                bucket="fator",
+                categoria=f.categoria,
+                titulo=f.titulo,
+                corpo=f.corpo,
+                hash=f.hash,
+                hash_mascarado=f.hash_mascarado,
+                ordem=f.ordem,
+                offset_inicio=0,
+                offset_fim=len(f.corpo),
+                parser_versao=parser_versao,
+                criado_em=datetime.now(tz=UTC),
+            )
+        )
+
+
+@pytest.mark.integration
+def test_job_diff_fre_classifica_e_abre_flags_por_regra(banco: sa.Engine) -> None:
+    """O job casa o par, chama o LLM SÓ no alterado-textual (com cache por
+    hashes — recompute não re-paga), abre red flag POR REGRA para novo e
+    removido e por materialidade para alterado; tudo idempotente."""
+    from decimal import Decimal
+
+    from core.models import (
+        Company,
+        FreDoc,
+        FreFator,
+        FreFatorCasamento,
+        FreParDiff,
+        PipelineRun,
+        RedFlag,
+    )
+    from extraction.schemas import ClassificacaoMudancaFator
+    from parsing.parse_fre import VERSAO_SEGMENTADOR
+    from parsing.pdf import versao_parser
+    from signals.computar_diff_fre import executar_diff_fre, versao_pipeline_diff
+
+    parser_versao = f"{versao_parser('pymupdf4llm')}+{VERSAO_SEGMENTADOR}"
+    corpo_igual = (
+        "A Companhia está sujeita a riscos regulatórios do setor de construção "
+        "civil que podem alterar as condições dos programas habitacionais."
+    )
+    corpo_num_a = "Em 2024, a carteira era de R$ 1,2 bilhão com inadimplência de 2,5%."
+    corpo_num_b = "Em 2025, a carteira era de R$ 1,4 bilhão com inadimplência de 2,8%."
+    corpo_alt_a = (
+        "Nossos sistemas de tecnologia podem sofrer indisponibilidade. "
+        "Mantemos planos de contingência para os sistemas críticos."
+    )
+    corpo_alt_b = (
+        "Nossos sistemas de tecnologia podem sofrer indisponibilidade. "
+        "Mantemos planos de contingência para os sistemas críticos. "
+        "Fomos alvo de ataque cibernético que comprometeu dados de clientes."
+    )
+    corpo_removido = (
+        "A saída do Reino Unido da União Europeia pode afetar nossas captações "
+        "externas e o custo de instrumentos de dívida no mercado internacional."
+    )
+    corpo_novo = (
+        "Mudanças climáticas podem elevar o custo de seguros e atrasar obras "
+        "em regiões litorâneas onde a Companhia mantém empreendimentos."
+    )
+
+    lado_a = [
+        _fator_entrada("Risco regulatório do setor.", corpo_igual, 0),
+        _fator_entrada("Risco de crédito da carteira.", corpo_num_a, 1),
+        _fator_entrada("Risco de tecnologia e sistemas.", corpo_alt_a, 2),
+        _fator_entrada("Risco de Brexit nas captações.", corpo_removido, 3),
+    ]
+    lado_b = [
+        _fator_entrada("Risco regulatório do setor.", corpo_igual, 0),
+        _fator_entrada("Risco de crédito da carteira.", corpo_num_b, 1),
+        _fator_entrada("Risco de tecnologia e sistemas.", corpo_alt_b, 2),
+        _fator_entrada("Risco climático nas obras.", corpo_novo, 3),
+    ]
+
+    with Session(banco) as sessao, sessao.begin():
+        direcional = Company(
+            codigo_cvm=21350, cnpj="0" * 14, nome_pregao="DIRECIONAL", situacao="ATIVO"
+        )
+        sessao.add(direcional)
+        sessao.flush()
+        doc_a = _fre_doc(sessao, id_doc=146908, ano=2024, versao=6, company_id=direcional.id)
+        doc_b = _fre_doc(sessao, id_doc=151529, ano=2025, versao=3, company_id=direcional.id)
+        sessao.execute(
+            sa.update(FreDoc).where(FreDoc.id.in_([doc_a, doc_b])).values(status="parseado")
+        )
+        _gravar_fatores(sessao, doc_a, lado_a, parser_versao)
+        _gravar_fatores(sessao, doc_b, lado_b, parser_versao)
+
+    chamadas: list[str] = []
+
+    from signals.computar_diff_fre import RespostaClassificacaoComUso
+
+    def fabrica(chave: str, prompt: str) -> Callable[[], RespostaClassificacaoComUso]:
+        def chamada() -> RespostaClassificacaoComUso:
+            chamadas.append(chave)
+            return RespostaClassificacaoComUso(
+                resposta=ClassificacaoMudancaFator(
+                    classificacao="material",
+                    justificativa=(
+                        "Ataque cibernético com dados de clientes é evento novo relevante."
+                    ),
+                ),
+                tokens_entrada=800,
+                tokens_saida=90,
+            )
+
+        return chamada
+
+    resultado = executar_diff_fre(banco, modelo="claude-sonnet-5", fabrica_chamador=fabrica)
+    assert resultado.pares == 1
+    assert resultado.casamentos == 5
+    assert resultado.chamadas_llm == 1
+    assert len(chamadas) == 1  # SÓ o alterado-textual vai ao LLM
+
+    versao = versao_pipeline_diff("claude-sonnet-5")
+    with Session(banco) as sessao:
+        par = sessao.query(FreParDiff).one()
+        assert (par.ano_a, par.ano_b, par.status, par.vigente) == (2024, 2025, "ok", True)
+        assert par.versao_pipeline == versao
+        por_status: dict[str, int] = {}
+        for c in sessao.query(FreFatorCasamento).all():
+            por_status[c.status] = por_status.get(c.status, 0) + 1
+        assert por_status == {
+            "inalterado": 1,
+            "alterado_numerico": 1,
+            "alterado": 1,
+            "novo": 1,
+            "removido": 1,
+        }
+        alterado = sessao.query(FreFatorCasamento).filter_by(status="alterado").one()
+        assert alterado.classificacao == "material"
+        assert alterado.llm_prompt_versao is not None
+        assert alterado.hunks is not None
+
+        flags = sessao.query(RedFlag).filter_by(tipo="mudanca_fator_risco").all()
+        assert len(flags) == 3  # novo + removido (por REGRA) + alterado material
+        assert all(f.fre_doc_origem_id is not None for f in flags)
+        assert all(f.trecho for f in flags)
+        assert all(f.referencia.startswith("2024->2025:") for f in flags)
+
+        run = (
+            sessao.query(PipelineRun)
+            .filter_by(job="diff_fre", status="sucesso")
+            .order_by(PipelineRun.id.desc())
+            .first()
+        )
+        assert run is not None
+        assert run.custo_llm is not None
+        assert run.custo_llm > Decimal(0)
+
+    # re-run: par vigente com as MESMAS versões -> nada a fazer, LLM não re-paga
+    resultado = executar_diff_fre(banco, modelo="claude-sonnet-5", fabrica_chamador=fabrica)
+    assert resultado.pares == 0
+    assert len(chamadas) == 1
+
+    # chega a v7 de 2025 (mesmos fatores): o par re-executa pela chave de
+    # versões, e o CACHE por (hash_a, hash_b, prompt) evita nova chamada LLM
+    with Session(banco) as sessao, sessao.begin():
+        company_id = sessao.query(Company).filter_by(codigo_cvm=21350).one().id
+        doc_b7 = _fre_doc(sessao, id_doc=158000, ano=2025, versao=7, company_id=company_id)
+        sessao.execute(sa.update(FreDoc).where(FreDoc.id == doc_b7).values(status="parseado"))
+        _gravar_fatores(sessao, doc_b7, lado_b, parser_versao)
+    resultado = executar_diff_fre(banco, modelo="claude-sonnet-5", fabrica_chamador=fabrica)
+    assert resultado.pares == 1
+    assert len(chamadas) == 1  # cache: a mesma mudança não é re-classificada
+    with Session(banco) as sessao:
+        par = sessao.query(FreParDiff).filter_by(vigente=True).one()
+        assert par.versao_b == 7
+        assert sessao.query(FreFator).count() == 12  # nada foi deletado
+
+
+@pytest.mark.integration
+def test_job_diff_fre_quarentena_sem_flags(banco: sa.Engine) -> None:
+    """Par com um lado sem fatores (quarentena de segmentação a montante) NÃO
+    gera casamentos nem flags — nunca red flag fantasma."""
+    from core.models import Company, FreDoc, RedFlag
+    from parsing.parse_fre import VERSAO_SEGMENTADOR
+    from parsing.pdf import versao_parser
+    from signals.computar_diff_fre import executar_diff_fre
+
+    parser_versao = f"{versao_parser('pymupdf4llm')}+{VERSAO_SEGMENTADOR}"
+    with Session(banco) as sessao, sessao.begin():
+        direcional = Company(
+            codigo_cvm=21350, cnpj="0" * 14, nome_pregao="DIRECIONAL", situacao="ATIVO"
+        )
+        sessao.add(direcional)
+        sessao.flush()
+        doc_a = _fre_doc(sessao, id_doc=200001, ano=2024, versao=1, company_id=direcional.id)
+        doc_b = _fre_doc(sessao, id_doc=200002, ano=2025, versao=1, company_id=direcional.id)
+        sessao.execute(
+            sa.update(FreDoc).where(FreDoc.id.in_([doc_a, doc_b])).values(status="parseado")
+        )
+        _gravar_fatores(
+            sessao,
+            doc_a,
+            [_fator_entrada("Título qualquer de fator de risco longo.", "Corpo " * 20, 0)],
+            parser_versao,
+        )
+        # doc_b parseado mas SEM fatores (quarentena a montante)
+
+    from signals.computar_diff_fre import RespostaClassificacaoComUso
+
+    def fabrica(chave: str, prompt: str) -> Callable[[], RespostaClassificacaoComUso]:
+        raise AssertionError("LLM não deve ser chamado em quarentena")
+
+    resultado = executar_diff_fre(banco, modelo="claude-sonnet-5", fabrica_chamador=fabrica)
+    assert resultado.pares == 1
+    assert resultado.quarentenas == 1
+    with Session(banco) as sessao:
+        assert sessao.query(RedFlag).count() == 0
