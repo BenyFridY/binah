@@ -18,11 +18,13 @@ FIXTURES = Path(__file__).parent / "fixtures"
 # ---------------------------------------------------------------- migração
 
 
-def _fre_doc(sessao: Session, id_doc: int, ano: int = 2025, versao: int = 3) -> int:
+def _fre_doc(
+    sessao: Session, id_doc: int, ano: int = 2025, versao: int = 3, company_id: int = 1
+) -> int:
     from core.models import FreDoc
 
     doc = FreDoc(
-        company_id=1,
+        company_id=company_id,
         dt_refer=date(ano, 12, 31),
         versao=versao,
         id_doc=id_doc,
@@ -244,3 +246,115 @@ def test_casamento_enum_fechado_e_uma_ponta(banco: sa.Engine) -> None:
             ),
             {"par": par_id},
         )
+
+
+# ------------------------------------------------------- carga e download
+
+
+def test_parse_csv_fre_real() -> None:
+    """CSV oficial (latin-1, ';'): colunas point-in-time + ID_DOC coerente com
+    o link; as 3 versões reais da Direcional 2025 aparecem."""
+    from datetime import date as date_
+
+    from ingestion.carga_fre import parse_fre_meta
+
+    linhas = parse_fre_meta((FIXTURES / "fre_cia_aberta_2025_amostra.csv").read_bytes())
+    assert len(linhas) == 73
+
+    dire = sorted((x for x in linhas if x.codigo_cvm == 21350), key=lambda x: x.versao)
+    # 6 reapresentações REAIS do FRE 2025 da Direcional — a última versão é a v6
+    assert len(dire) == 6
+    assert [(x.versao, x.id_doc) for x in dire[:3]] == [
+        (1, 149125),
+        (2, 150095),
+        (3, 151529),
+    ]
+    assert dire[0].denominacao == "DIRECIONAL ENGENHARIA S.A."
+    assert dire[0].dt_refer == date_(2025, 12, 31)
+    assert all(str(x.id_doc) in x.link for x in linhas)
+
+
+@pytest.mark.integration
+def test_carga_fre_upsert_idempotente_e_preserva_progresso(banco: sa.Engine) -> None:
+    """Re-carga não duplica (chave id_doc) e NUNCA desfaz progresso do
+    pipeline (status/raw_path intocados no upsert) — padrão da Etapa 2."""
+    from core.models import Company, FreDoc
+    from ingestion.carga_fre import carregar_fre_docs, parse_fre_meta
+
+    with Session(banco) as sessao, sessao.begin():
+        sessao.add(
+            Company(codigo_cvm=21350, cnpj="0" * 14, nome_pregao="DIRECIONAL", situacao="ATIVO")
+        )
+
+    linhas = parse_fre_meta((FIXTURES / "fre_cia_aberta_2025_amostra.csv").read_bytes())
+    novos, fora = carregar_fre_docs(banco, linhas)
+    assert novos == 6  # só a Direcional está no universo do banco de teste
+    assert fora == 67
+
+    with Session(banco) as sessao, sessao.begin():
+        doc = sessao.query(FreDoc).filter_by(id_doc=151529).one()
+        doc.status = "baixado"
+        doc.raw_path = "fre/2025/151529.zip"
+
+    carregar_fre_docs(banco, linhas)  # re-carga
+    with Session(banco) as sessao:
+        assert sessao.query(FreDoc).count() == 6
+        doc = sessao.query(FreDoc).filter_by(id_doc=151529).one()
+        assert doc.status == "baixado"
+        assert doc.raw_path == "fre/2025/151529.zip"
+
+
+@pytest.mark.integration
+def test_download_fre_por_magic_bytes_e_dlq(banco: sa.Engine, tmp_path: Path) -> None:
+    """content-type MENTE: ZIP identificado por bytes PK; página de erro HTTP
+    200 do rad vira falha + carta; re-run só pega pendentes."""
+    import httpx
+
+    from core.models import Company, DeadLetter, FreDoc
+    from ingestion.carga_fre import JOB_CARGA_FRE, baixar_pacotes_fre, chave_fre
+    from ingestion.download_pdfs import cliente_rad
+
+    assert chave_fre(2025, 151529) == "fre/2025/151529.zip"
+
+    zip_real = (FIXTURES / "fre_pacote_antigo_recorte_real_021350_2021.zip").read_bytes()
+    erro_real = (FIXTURES / "rad_erro_protocolo_inexistente.html").read_bytes()
+
+    with Session(banco) as sessao, sessao.begin():
+        direcional = Company(
+            codigo_cvm=21350, cnpj="0" * 14, nome_pregao="DIRECIONAL", situacao="ATIVO"
+        )
+        sessao.add(direcional)
+        sessao.flush()
+        _fre_doc(sessao, id_doc=151529, ano=2025, versao=3, company_id=direcional.id)
+        _fre_doc(sessao, id_doc=140000, ano=2024, versao=1, company_id=direcional.id)
+
+    def servidor(req: httpx.Request) -> httpx.Response:
+        if "151529" in str(req.url):
+            return httpx.Response(200, content=zip_real, headers={"content-type": "text/html"})
+        return httpx.Response(200, content=erro_real)
+
+    with cliente_rad(transport=httpx.MockTransport(servidor)) as cliente:
+        resultado = baixar_pacotes_fre(
+            banco, cliente, raiz=tmp_path, codigos_cvm=(21350,), espera=lambda _s: None
+        )
+    assert resultado.baixados == 1
+    assert resultado.falhas == 1
+
+    with Session(banco) as sessao:
+        ok = sessao.query(FreDoc).filter_by(id_doc=151529).one()
+        assert ok.status == "baixado"
+        assert ok.raw_path == "fre/2025/151529.zip"
+        assert ok.sha256 is not None
+        assert (tmp_path / "fre/2025/151529.zip").read_bytes() == zip_real
+        falho = sessao.query(FreDoc).filter_by(id_doc=140000).one()
+        assert falho.status == "falha"
+        carta = sessao.query(DeadLetter).filter_by(job=JOB_CARGA_FRE, referencia="140000").one()
+        assert carta.resolvido_em is None
+
+    # re-run: nada pendente (o falho tem carta aberta e fica p/ --reprocessar)
+    with cliente_rad(transport=httpx.MockTransport(servidor)) as cliente:
+        resultado = baixar_pacotes_fre(
+            banco, cliente, raiz=tmp_path, codigos_cvm=(21350,), espera=lambda _s: None
+        )
+    assert resultado.baixados == 0
+    assert resultado.falhas == 0
