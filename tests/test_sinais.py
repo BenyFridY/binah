@@ -518,6 +518,7 @@ def _p(
     incerto: bool = False,
     degradado: bool = False,
     notas_extra: dict[str, int] | None = None,
+    idioma: str | None = None,
 ) -> PontoTom:
     from signals.periodo import Periodo
 
@@ -533,6 +534,7 @@ def _p(
         notas=notas,
         incerto=incerto,
         degradado=degradado,
+        idioma=idioma,
     )
 
 
@@ -578,6 +580,7 @@ def _pontos_reais(empresa: str) -> list[PontoTom]:
                 },
                 incerto=bool(t["incerto"]),
                 degradado=bool(t["fonte_degradada"]),
+                idioma=idioma if isinstance(idioma := t.get("idioma"), str) else None,
             )
         )
     return pontos
@@ -600,17 +603,22 @@ def test_dedup_dois_speakers_no_mesmo_evento_e_um_ponto_por_periodo() -> None:
     assert ponto.notas["hedging"] == 3  # média 2,5 idem
     assert ponto.dedup_speakers is True
 
-    # mesma call 2x no período -> fica o não-degradado; empate -> menor id
+    # mesma call 2x no período -> não-degradado > PT > menor id (§4.4.4:
+    # a fonte do tom não muda silenciosamente — caso real Iguatemi 1T26,
+    # captura EN t145 vs áudio PT do RI t234)
     dois_transcripts = [
         _p(20, (2025, 2), confianca=4, degradado=True),
         _p(21, (2025, 2), confianca=5),
         _p(30, (2025, 3), confianca=4),
         _p(31, (2025, 3), confianca=5),
+        _p(40, (2025, 4), confianca=4, idioma="en"),
+        _p(41, (2025, 4), confianca=5, idioma="pt"),
     ]
     preparados = preparar_pontos(dois_transcripts)
     assert [(p.transcript_id, p.periodo.label) for p in preparados] == [
         (21, "2025T2"),
         (30, "2025T3"),
+        (41, "2025T4"),
     ]
 
 

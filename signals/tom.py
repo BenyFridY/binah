@@ -72,6 +72,7 @@ class PontoTom:
     incerto: bool
     degradado: bool
     dedup_speakers: bool = False
+    idioma: str | None = None  # p/ preferência de captura (§4.4.4); None = pt
 
 
 @dataclass(frozen=True)
@@ -145,12 +146,17 @@ def preparar_pontos(pontos: list[PontoTom]) -> list[PontoTom]:
         )
 
     # 2) a MESMA call capturada 2x no período -> um ponto por (speaker, período):
-    #    preferir o não-degradado, depois o menor transcript_id (determinístico)
+    #    não-degradado > captura PT > menor transcript_id. A preferência por PT
+    #    evita troca silenciosa de fonte na série (§4.4.4 — caso real Iguatemi
+    #    1T26: a captura EN deu hedging 4 e o áudio PT do RI deu 3); empresa de
+    #    call original EN (Vale) não é afetada: lá o PT é tradução simultânea e
+    #    já perde na chave `degradado`.
     por_periodo: dict[tuple[str, int], list[PontoTom]] = {}
     for ponto in deduplicados:
         por_periodo.setdefault((ponto.speaker, ponto.periodo.ordinal), []).append(ponto)
     escolhidos = [
-        min(grupo, key=lambda p: (p.degradado, p.transcript_id)) for grupo in por_periodo.values()
+        min(grupo, key=lambda p: (p.degradado, (p.idioma or "pt") != "pt", p.transcript_id))
+        for grupo in por_periodo.values()
     ]
     escolhidos.sort(key=lambda p: (p.speaker, p.periodo.ordinal, p.transcript_id))
     return escolhidos

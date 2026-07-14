@@ -127,7 +127,7 @@ def _carregar_empresas(
 ) -> list[_DadosEmpresa]:
     with Session(engine) as sessao:
         linhas_tom = sessao.execute(
-            sa.select(ToneScore, MediaAsset.titulo, MediaAsset.event_date)
+            sa.select(ToneScore, MediaAsset.titulo, MediaAsset.event_date, MediaAsset.idioma)
             .join(Transcript, Transcript.id == ToneScore.transcript_id)
             .join(MediaAsset, MediaAsset.id == Transcript.media_asset_id)
             .where(ToneScore.versao_pipeline == versao_fonte)
@@ -159,22 +159,22 @@ def _carregar_empresas(
 
     # tom degradado por transcript (a flag final da Etapa 8 mora em tone_scores)
     degradado_por_transcript: dict[int, bool] = {}
-    for score, _titulo, _data in linhas_tom:
+    for score, _titulo, _data, _idioma in linhas_tom:
         anterior = degradado_por_transcript.get(score.transcript_id, False)
         degradado_por_transcript[score.transcript_id] = anterior or score.fonte_degradada
     event_type_por_transcript = {
-        score.transcript_id: score.event_type for score, _t, _d in linhas_tom
+        score.transcript_id: score.event_type for score, _t, _d, _i in linhas_tom
     }
 
     dados: list[_DadosEmpresa] = []
     for company_id, company in sorted(companies.items()):
         tone_da_empresa = [
-            (score, titulo, data)
-            for score, titulo, data in linhas_tom
+            (score, titulo, data, idioma)
+            for score, titulo, data, idioma in linhas_tom
             if score.company_id == company_id
         ]
         identidades = canonicalizar(
-            sorted({score.speaker for score, _t, _d in tone_da_empresa}),
+            sorted({score.speaker for score, _t, _d, _i in tone_da_empresa}),
             seed_speakers.get(company.codigo_cvm, {}),
         )
         nao_mapeados = sorted(
@@ -184,7 +184,7 @@ def _carregar_empresas(
         pontos: list[PontoTom] = []
         quarentenas: list[int] = []
         discrepancias: list[int] = []
-        for score, titulo, data in tone_da_empresa:
+        for score, titulo, data, idioma in tone_da_empresa:
             periodo, discrepante = _periodo_do_evento(titulo, data)
             if periodo is None:
                 quarentenas.append(score.transcript_id)
@@ -207,6 +207,7 @@ def _carregar_empresas(
                     },
                     incerto=score.incerto,
                     degradado=score.fonte_degradada,
+                    idioma=idioma,
                 )
             )
 
