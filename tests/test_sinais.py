@@ -230,3 +230,166 @@ def test_promise_status_enum_fechado_e_recompute_nao_duplica(banco: sa.Engine) -
         sessao.begin(),
     ):
         sessao.add(_status(promise_id))  # mesmo (promise_id, periodo)
+
+
+# ---------------------------------------------------------------- período
+
+
+def _tone_scores_reais() -> list[dict[str, object]]:
+    import json
+
+    return json.loads((FIXTURES / "sinais_tone_scores.json").read_text(encoding="utf-8"))
+
+
+def test_periodo_da_call_cobre_formatos_reais() -> None:
+    """Os 4 formatos reais de trimestre no título (achado da Etapa 7: `1T25`,
+    `1Q26`, `Q1 26`, `Q1 2026`) → (ano, trimestre); os 54 títulos reais do
+    corpus parseiam TODOS; título sem trimestre → None (quarentena explícita,
+    nunca chute)."""
+    from signals.periodo import Periodo, periodo_da_call
+
+    assert periodo_da_call("Apresentação de Resultados ● DIRECIONAL 1T21") == Periodo(2021, 1)
+    assert periodo_da_call("GRUPO MATEUS - Q1 2026 EARNINGS CONFERENCE CALL (GMAT3)") == Periodo(
+        2026, 1
+    )
+    assert periodo_da_call("WEG - 4Q25 Results Conference Call") == Periodo(2025, 4)
+    assert periodo_da_call("Resultados Q3 24") == Periodo(2024, 3)
+    assert periodo_da_call("Teleconferência anual da companhia") is None
+    assert periodo_da_call(None) is None
+
+    titulos = {str(t["titulo"]) for t in _tone_scores_reais()}
+    parseados = {t: periodo_da_call(t) for t in titulos}
+    assert len(titulos) == 54
+    assert all(p is not None for p in parseados.values()), [
+        t for t, p in parseados.items() if p is None
+    ]
+    anos = {p.ano for p in parseados.values() if p is not None}
+    assert anos <= set(range(2020, 2027))
+
+    # ordinal ordena a série (4T25 vem antes de 1T26)
+    assert Periodo(2025, 4).ordinal < Periodo(2026, 1).ordinal
+    assert Periodo(2025, 4).label == "2025T4"
+
+
+def test_periodo_fallback_por_data_e_discrepancia_titulo_data() -> None:
+    """Sem trimestre no título o fallback é a data; quando há os DOIS, a
+    coerência é auditada: a call acontece 0-2 trimestres após o período do
+    título (4T25 → call em fev/2026 é coerente); re-upload com anos de
+    diferença (caso real Direcional 3T20 datado 2022) → discrepante."""
+    from signals.periodo import Periodo, discrepancia_titulo_data, periodo_da_data
+
+    assert periodo_da_data(date(2026, 2, 15)) == Periodo(2026, 1)
+    assert periodo_da_data(date(2021, 12, 31)) == Periodo(2021, 4)
+
+    assert not discrepancia_titulo_data(Periodo(2025, 4), date(2026, 2, 15))
+    assert not discrepancia_titulo_data(Periodo(2026, 1), date(2026, 3, 1))
+    assert not discrepancia_titulo_data(Periodo(2025, 4), None)
+    assert discrepancia_titulo_data(Periodo(2020, 3), date(2022, 5, 10))
+    assert discrepancia_titulo_data(Periodo(2026, 1), date(2025, 1, 1))  # data ANTES do período
+
+
+# ---------------------------------------------------------------- identidade
+
+
+def test_identidade_seed_mapeia_variantes_reais() -> None:
+    """O seed curado resolve o caso-bandeira que string matching não resolve
+    (revisão adversarial): as 5 variantes reais do CEO da Direcional viram UM
+    canônico com cargo; Paulo↔Paim continuam pessoas distintas."""
+    from signals.identidade import canonicalizar, carregar_seed_speakers
+
+    versao, seed = carregar_seed_speakers()
+    assert versao == "v1"
+
+    nomes_direcional = [
+        "Ricardo", "Ricardo Ribeiro", "Ricardo Gontijo", "Ricardo Gontígio",
+        "Ricardo Ribeiro Valadares", "Henrique Paim", "Paim", "Paulo", "Paulo Souza",
+    ]
+    ids = canonicalizar(nomes_direcional, seed[21350])
+    ricardos = {n for n in nomes_direcional if n.startswith("Ricardo")}
+    assert {ids[n].canonico for n in ricardos} == {"Ricardo Ribeiro Valadares Gontijo"}
+    assert ids["Ricardo"].cargo == "CEO"
+    assert ids["Ricardo"].origem == "seed"
+    assert ids["Paim"].canonico == "Henrique Paim"
+    assert ids["Paulo"].canonico == "Paulo Souza"
+    assert ids["Paulo"].canonico != ids["Paim"].canonico
+
+    # os 2 Andrés da WEG são pessoas DIFERENTES — o seed preserva
+    ids_weg = canonicalizar(
+        ["André Luiz Rodrigues", "André Menegheti Salgueiro", "André Meneghet Salgueiro"],
+        seed[5410],
+    )
+    assert ids_weg["André Luiz Rodrigues"].canonico == "André Luiz Rodrigues"
+    assert ids_weg["André Menegheti Salgueiro"].canonico == "André Menegueti Salgueiro"
+    assert ids_weg["André Meneghet Salgueiro"].canonico == "André Menegueti Salgueiro"
+
+
+def test_identidade_fallback_e_conservador() -> None:
+    """Sem seed, o fallback só mescla o que é seguro: subset de tokens com
+    token exato compartilhado; fuzzy NUNCA em token único nem em flip de
+    gênero (Fernanda↔Fernando — armadilha apontada na revisão adversarial);
+    ambiguidade não mescla; SPEAKER_XX e desconhecidos ficam não-mapeados."""
+    from signals.identidade import canonicalizar
+
+    # typo de ASR real: mescla via token exato compartilhado ("ricardo")
+    ids = canonicalizar(["Ricardo Gontijo", "Ricardo Gontígio"], {})
+    assert ids["Ricardo Gontijo"].canonico == ids["Ricardo Gontígio"].canonico
+    assert ids["Ricardo Gontijo"].origem == "fallback"
+
+    # subset exato ("Paim" cabe só em "Henrique Paim")
+    ids = canonicalizar(["Paim", "Henrique Paim"], {})
+    assert ids["Paim"].canonico == "Henrique Paim"
+
+    # flip de gênero NÃO mescla, mesmo com sobrenome exato compartilhado
+    ids = canonicalizar(["Fernanda Lima", "Fernando Lima"], {})
+    assert ids["Fernanda Lima"].canonico != ids["Fernando Lima"].canonico
+
+    # token único nunca é fuzzy
+    ids = canonicalizar(["Fernanda", "Fernando"], {})
+    assert ids["Fernanda"].canonico != ids["Fernando"].canonico
+
+    # ambíguo ("André" caberia em dois) não mescla com ninguém
+    ids = canonicalizar(["André", "André Luiz Rodrigues", "André Menegheti Salgueiro"], {})
+    assert ids["André"].canonico == "André"
+    assert ids["André Luiz Rodrigues"].canonico != ids["André Menegheti Salgueiro"].canonico
+
+    # rótulo de diarização e desconhecido: não-mapeados, listáveis p/ curadoria
+    ids = canonicalizar(["SPEAKER_01", "Charles Marr"], {})
+    assert ids["SPEAKER_01"].origem == "nao_mapeado"
+    assert ids["Charles Marr"].origem == "nao_mapeado"
+
+
+def test_identidade_seed_real_cobre_os_120_scores() -> None:
+    """Cobertura medida no corpus inteiro: com o seed v1, os únicos speakers
+    não-mapeados dos 120 tone_scores são os rótulos SPEAKER_XX das 2 calls
+    degradadas (Iguatemi 4T24 EN e Vale)."""
+    from collections import defaultdict
+
+    from signals.identidade import canonicalizar, carregar_seed_speakers
+
+    _, seed = carregar_seed_speakers()
+    codigo_por_empresa = {
+        "DIRECIONAL": 21350, "IGUATEMI S.A": 8672, "GRUPO MATEUS": 25186,
+        "VALE": 4170, "WEG": 5410,
+    }
+    por_empresa: dict[str, set[str]] = defaultdict(set)
+    for t in _tone_scores_reais():
+        por_empresa[str(t["empresa"])].add(str(t["speaker"]))
+
+    nao_mapeados: set[str] = set()
+    canonicos: dict[str, set[str]] = {}
+    for empresa, speakers in por_empresa.items():
+        ids = canonicalizar(sorted(speakers), seed[codigo_por_empresa[empresa]])
+        nao_mapeados |= {n for n, i in ids.items() if i.origem == "nao_mapeado"}
+        canonicos[empresa] = {i.canonico for i in ids.values()}
+
+    assert nao_mapeados == {"SPEAKER_01"}
+    assert canonicos["DIRECIONAL"] == {
+        "Ricardo Ribeiro Valadares Gontijo", "Henrique Paim", "Paulo Souza", "André Damião",
+    }
+    assert canonicos["IGUATEMI S.A"] == {
+        "Cristina Betts", "Ciro Neto", "Guido Oliveira", "SPEAKER_01",
+    }
+    assert canonicos["WEG"] == {"André Luiz Rodrigues", "André Menegueti Salgueiro"}
+    assert canonicos["GRUPO MATEUS"] == {
+        "Ilson Mateus", "Jesuíno Martins", "Túlio Queiroz", "Sandra Oliveira",
+    }
