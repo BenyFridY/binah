@@ -524,3 +524,161 @@ def test_job_parse_fre_idempotente_e_quarentena(banco: sa.Engine, tmp_path: Path
     assert resultado.parseados == 0
     with Session(banco) as sessao:
         assert sessao.query(FreFator).count() == n_fatores
+
+
+# ------------------------------------------------------ casamento (matcher)
+
+
+def _fator_entrada(
+    titulo: str,
+    corpo: str,
+    ordem: int,
+    categoria: str = "a) Emissor",
+    id_: int | None = None,
+) -> object:
+    from parsing.parse_fre import hash_do_corpo, hash_mascarado_do_corpo
+    from signals.diff_fre import FatorEntrada
+
+    return FatorEntrada(
+        id=id_,
+        categoria=categoria,
+        titulo=titulo,
+        corpo=corpo,
+        hash=hash_do_corpo(corpo),
+        hash_mascarado=hash_mascarado_do_corpo(corpo),
+        ordem=ordem,
+    )
+
+
+def test_casamento_por_titulo_e_corpo_com_margem() -> None:
+    """Camadas do matcher: título idêntico decide por hash; título reescrito
+    casa pelo CORPO (identidade do fator) com atribuição global e margem."""
+    from signals.diff_fre import casar_fatores
+
+    corpo_a = (
+        "A Companhia depende da disponibilidade de financiamento bancário para "
+        "capital de giro e aquisição de terrenos. A escassez de crédito pode "
+        "elevar custos e reduzir lançamentos futuros da Companhia."
+    )
+    lado_a = [
+        _fator_entrada("Dependemos de financiamento para nossas operações.", corpo_a, 0),
+        _fator_entrada(
+            "O custo dos terrenos interfere na sustentabilidade dos resultados.",
+            "Um aumento no custo dos terrenos poderá afetar negativamente a nossa "
+            "capacidade de manter o ciclo operacional e as margens da Companhia.",
+            1,
+        ),
+    ]
+    lado_b = [
+        # título REESCRITO, corpo quase igual (uma vírgula) -> casa pelo corpo
+        _fator_entrada(
+            "A disponibilidade de financiamento é essencial às nossas operações.",
+            corpo_a.replace("elevar custos e", "elevar custos, e"),
+            0,
+        ),
+        # título idêntico, corpo idêntico -> inalterado
+        _fator_entrada(
+            "O custo dos terrenos interfere na sustentabilidade dos resultados.",
+            "Um aumento no custo dos terrenos poderá afetar negativamente a nossa "
+            "capacidade de manter o ciclo operacional e as margens da Companhia.",
+            1,
+        ),
+    ]
+    casamentos = casar_fatores(lado_a, lado_b)
+    por_status = {c.status: c for c in casamentos}
+    assert set(por_status) == {"inalterado", "alterado"}
+    assert por_status["alterado"].metodo == "corpo"
+    assert por_status["alterado"].score is not None
+    assert por_status["inalterado"].metodo == "titulo"
+
+
+def test_degrau_numerico_e_diff_de_sentencas() -> None:
+    """Troca de número/data = alterado_numerico (nunca vai ao LLM); sentença
+    ADICIONADA = alterado com hunks dos DOIS lados."""
+    from signals.diff_fre import casar_fatores
+
+    titulo = "Estamos expostos a riscos de crédito no repasse bancário."
+    corpo_2024 = (
+        "Em 31 de dezembro de 2024, a exposição era de R$ 1,2 bilhão. "
+        "A inadimplência histórica é de 2,5% da carteira."
+    )
+    corpo_2025_numerico = (
+        "Em 31 de dezembro de 2025, a exposição era de R$ 1,4 bilhão. "
+        "A inadimplência histórica é de 2,8% da carteira."
+    )
+    casamentos = casar_fatores(
+        [_fator_entrada(titulo, corpo_2024, 0)],
+        [_fator_entrada(titulo, corpo_2025_numerico, 0)],
+    )
+    (unico,) = casamentos
+    assert unico.status == "alterado_numerico"
+
+    corpo_2025_textual = (
+        corpo_2025_numerico + " Fomos citados em investigação sobre práticas de repasse."
+    )
+    casamentos = casar_fatores(
+        [_fator_entrada(titulo, corpo_2024, 0)],
+        [_fator_entrada(titulo, corpo_2025_textual, 0)],
+    )
+    (unico,) = casamentos
+    assert unico.status == "alterado"
+    assert unico.hunks is not None
+    assert any("investigação" in s for s in unico.hunks["adicionadas"])
+
+
+def test_fusao_divisao_por_contencao() -> None:
+    """Fusão 2→1 e divisão 1→2 NÃO viram novo/removido (red flag falsa)."""
+    from signals.diff_fre import casar_fatores
+
+    parte_1 = (
+        "Nossas apólices de seguro podem ser insuficientes para cobrir perdas "
+        "substanciais decorrentes de sinistros em nossos empreendimentos."
+    )
+    parte_2 = (
+        "A contratação de resseguro pode se tornar mais cara em cenários de "
+        "catástrofes climáticas, elevando os custos operacionais da Companhia."
+    )
+    fundido = parte_1 + " " + parte_2
+
+    # 2 fatores de 2024 viram 1 em 2025 (fusão)
+    casamentos = casar_fatores(
+        [
+            _fator_entrada("Seguros podem ser insuficientes.", parte_1, 0),
+            _fator_entrada("Resseguro pode encarecer com o clima.", parte_2, 1),
+        ],
+        [_fator_entrada("Seguros e resseguros podem nos custar caro.", fundido, 0)],
+    )
+    statuses = sorted(c.status for c in casamentos)
+    assert "removido" not in statuses
+    assert statuses.count("fundido") >= 1
+
+    # 1 fator de 2024 vira 2 em 2025 (divisão)
+    casamentos = casar_fatores(
+        [_fator_entrada("Seguros e resseguros podem nos custar caro.", fundido, 0)],
+        [
+            _fator_entrada("Seguros podem ser insuficientes.", parte_1, 0),
+            _fator_entrada("Resseguro pode encarecer com o clima.", parte_2, 1),
+        ],
+    )
+    statuses = sorted(c.status for c in casamentos)
+    assert "novo" not in statuses
+    assert statuses.count("dividido") >= 1
+
+
+def test_casamento_do_par_real_2024_2025() -> None:
+    """O par real da Direcional: a maioria casa como inalterado/numérico, sem
+    explosão de novo/removido (o que sobra é mudança de verdade p/ o LLM)."""
+    from parsing.parse_fre import parsear_secao_41
+    from signals.diff_fre import casar_fatores, fatores_de_parse
+
+    a = parsear_secao_41((FIXTURES / "fre_41_direcional_2024.pdf").read_bytes())
+    b = parsear_secao_41((FIXTURES / "fre_41_direcional_2025v3.pdf").read_bytes())
+    casamentos = casar_fatores(fatores_de_parse(a), fatores_de_parse(b))
+
+    contagem: dict[str, int] = {}
+    for c in casamentos:
+        contagem[c.status] = contagem.get(c.status, 0) + 1
+    assert contagem.get("inalterado", 0) >= 45
+    assert contagem.get("novo", 0) + contagem.get("removido", 0) <= 10
+    total_b = sum(1 for c in casamentos if c.fator_b is not None and c.status != "fundido")
+    assert total_b == 64  # todo fator de 2025 aparece exatamente uma vez
