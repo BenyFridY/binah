@@ -820,6 +820,68 @@ def test_preco_mais_liquido_escolhe_por_volume(banco: sa.Engine) -> None:
     assert preco.fechamento == Decimal("40.23")
 
 
+def test_endpoint_numeros(banco: sa.Engine) -> None:
+    """GET /api/empresas/{codigo}/numeros — o contrato que a UI espelha."""
+    from fastapi.testclient import TestClient
+
+    from api.app import criar_app
+    from core.config import Settings
+    from core.models import Company
+
+    with Session(banco) as sessao, sessao.begin():
+        empresa = sessao.execute(sa.select(Company).order_by(Company.id)).scalars().first()
+        assert empresa is not None
+        company_id, codigo_cvm = empresa.id, empresa.codigo_cvm
+        _semear_tier2(sessao, company_id)
+        _preco(sessao, company_id, simbolo="DIRR3", fechamento="12.39", volume=5887400)
+
+    cliente = TestClient(criar_app(banco, settings=Settings()))
+    resposta = cliente.get(f"/api/empresas/{codigo_cvm}/numeros")
+    assert resposta.status_code == 200
+    corpo = resposta.json()
+
+    indicadores = {item["chave"]: item for item in corpo["indicadores"]}
+    assert indicadores["receita_ltm"]["valor"] == 4613403000.0
+    assert indicadores["receita_ltm"]["metodo"] is None  # oficial direto
+    assert indicadores["receita_ltm"]["rotulo"]
+    assert indicadores["ebitda_ltm"]["valor"] == 1184591000.0
+    assert indicadores["ebitda_ltm"]["metodo"] is not None
+    assert indicadores["p_l"]["valor"] == pytest.approx(7.687, abs=0.01)
+    # ordem de exibição: começa na receita
+    assert corpo["indicadores"][0]["chave"] == "receita_ltm"
+
+    series = {s["metrica"]: s for s in corpo["series"]}
+    assert series["receita"]["pontos"][-1] == {"periodo": "2026T1", "valor": 1164527000.0}
+    assert len(series["receita"]["pontos"]) == 5
+    margem = series["margem_liquida"]["pontos"][-1]
+    assert margem["periodo"] == "2026T1"
+    assert margem["valor"] == pytest.approx(22.97, abs=0.01)  # 267534/1164527
+    assert corpo["nota"]  # explicador global do método
+
+
+def test_endpoint_numeros_empresa_vazia(banco: sa.Engine) -> None:
+    """Empresa sem financials: endpoint responde com n/d rotulado, nunca 500."""
+    from fastapi.testclient import TestClient
+
+    from api.app import criar_app
+    from core.config import Settings
+    from core.models import Company
+
+    with Session(banco) as sessao:
+        empresa = sessao.execute(sa.select(Company).order_by(Company.id)).scalars().first()
+        assert empresa is not None
+        codigo_cvm = empresa.codigo_cvm
+
+    cliente = TestClient(criar_app(banco, settings=Settings()))
+    resposta = cliente.get(f"/api/empresas/{codigo_cvm}/numeros")
+    assert resposta.status_code == 200
+    corpo = resposta.json()
+    assert corpo["series"] == []
+    indicadores = {item["chave"]: item for item in corpo["indicadores"]}
+    assert indicadores["receita_ltm"]["valor"] is None
+    assert indicadores["receita_ltm"]["motivo_nd"]
+
+
 def test_individual_nao_contamina_consolidado(banco: sa.Engine) -> None:
     from api.numeros import coletar_series
 

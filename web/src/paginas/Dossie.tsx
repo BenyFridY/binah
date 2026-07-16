@@ -4,6 +4,7 @@ import {
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -14,7 +15,9 @@ import {
   buscar,
   type Cabecalho,
   type DetalheTom,
+  type IndicadorNumero,
   type InsidersResposta,
+  type NumerosResposta,
   type PaginaDocumentos,
   type Promessa,
   type RedFlagItem,
@@ -37,6 +40,50 @@ const FONTES = [
   { chave: "red_flags", rotulo: "red flags" },
 ] as const;
 
+// heros de números: destaque + par de apoio (rótulo curto)
+const HEROS: { chave: string; sub?: { chave: string; rotulo: string } }[] = [
+  { chave: "receita_ltm", sub: { chave: "receita_yoy", rotulo: "a/a" } },
+  { chave: "ebitda_ltm", sub: { chave: "margem_ebitda_ltm", rotulo: "margem" } },
+  { chave: "lucro_liquido_ltm", sub: { chave: "lpa_ltm", rotulo: "LPA" } },
+  { chave: "roe", sub: { chave: "margem_liquida_ltm", rotulo: "margem líq." } },
+  { chave: "net_debt_ebitda", sub: { chave: "divida_liquida", rotulo: "dívida líq." } },
+  { chave: "p_l", sub: { chave: "p_vp", rotulo: "P/VP" } },
+  { chave: "ev_ebitda", sub: { chave: "market_cap", rotulo: "valor de mercado" } },
+  { chave: "dividend_yield", sub: { chave: "payout", rotulo: "payout" } },
+  { chave: "fcf_yield", sub: { chave: "fcf_ltm", rotulo: "FCF 12m" } },
+];
+
+function fmtNumero(ind: IndicadorNumero | undefined, comSinal = false): string {
+  if (!ind || ind.valor == null) return "n/d";
+  const v = ind.valor;
+  const sinal = comSinal && v > 0 ? "+" : "";
+  if (ind.unidade === "R$") {
+    const abs = Math.abs(v);
+    if (abs >= 1e9)
+      return `R$ ${(v / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} bi`;
+    if (abs >= 1e6)
+      return `R$ ${(v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mi`;
+    return `R$ ${v.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`;
+  }
+  if (ind.unidade === "%")
+    return `${sinal}${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+  if (ind.unidade === "x")
+    return `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}x`;
+  if (ind.unidade === "R$/ação")
+    return `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (ind.unidade === "ações")
+    return `${(v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mi`;
+  return v.toLocaleString("pt-BR");
+}
+
+function fmtPonto(valor: number, unidade: string): string {
+  if (unidade === "%") return `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+  const abs = Math.abs(valor);
+  if (abs >= 1e9) return `R$ ${(valor / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} bi`;
+  if (abs >= 1e6) return `R$ ${(valor / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mi`;
+  return valor.toLocaleString("pt-BR");
+}
+
 export function Dossie() {
   const { codigoCvm } = useParams();
   const [cab, setCab] = useState<Cabecalho | null>(null);
@@ -44,6 +91,7 @@ export function Dossie() {
   const [promessas, setPromessas] = useState<Promessa[]>([]);
   const [flags, setFlags] = useState<RedFlagItem[]>([]);
   const [insiders, setInsiders] = useState<InsidersResposta | null>(null);
+  const [nums, setNums] = useState<NumerosResposta | null>(null);
   const [docs, setDocs] = useState<PaginaDocumentos | null>(null);
   const [filtroDoc, setFiltroDoc] = useState({ categoria: "", q: "", ano: "", pagina: 1 });
   const [filtroFlag, setFiltroFlag] = useState("recentes");
@@ -58,6 +106,7 @@ export function Dossie() {
     void buscar<Promessa[]>(`/api/empresas/${codigoCvm}/promessas`).then(setPromessas);
     void buscar<RedFlagItem[]>(`/api/empresas/${codigoCvm}/red-flags`).then(setFlags);
     void buscar<InsidersResposta>(`/api/empresas/${codigoCvm}/insiders`).then(setInsiders);
+    void buscar<NumerosResposta>(`/api/empresas/${codigoCvm}/numeros`).then(setNums);
   }, [codigoCvm]);
   useEffect(() => {
     if (!codigoCvm) return;
@@ -106,6 +155,12 @@ export function Dossie() {
     { length: new Date().getFullYear() - 2022 },
     (_, i) => String(new Date().getFullYear() - i),
   );
+  const numeroPorChave = useMemo(() => {
+    const mapa = new Map<string, IndicadorNumero>();
+    for (const item of nums?.indicadores ?? []) mapa.set(item.chave, item);
+    return mapa;
+  }, [nums]);
+  const temNumeros = (nums?.indicadores ?? []).some((i) => i.valor != null);
 
   function abrirDetalhe(transcriptId: number, quem: string) {
     if (!codigoCvm) return;
@@ -210,6 +265,129 @@ export function Dossie() {
               <span className="ok">Nada fora do padrão nos últimos 12 meses.</span>
             </p>
           )}
+      </section>
+
+      <section className="secao">
+        <div className="eyebrow">números</div>
+        <h2>Os números da empresa</h2>
+        <p className="explica">
+          Resultado, caixa, balanço e valuation — direto dos ITR/DFP oficiais da CVM,
+          com o preço da ação por cima. Passe o mouse em qualquer número para ver o
+          período e <strong>como ele foi calculado</strong>; o que não dá para derivar
+          com honestidade aparece como “n/d” com o motivo, nunca um número inventado.
+        </p>
+        {!nums ? (
+          <p className="nota">carregando números…</p>
+        ) : !temNumeros ? (
+          <p className="nota">
+            Sem demonstrações estruturadas para esta empresa — a cobertura de números
+            depende dos ITR/DFP no plano de contas padrão da CVM.
+          </p>
+        ) : (
+          <>
+            <div className="heros">
+              {HEROS.map(({ chave, sub }) => {
+                const ind = numeroPorChave.get(chave);
+                if (!ind) return null;
+                const apoio = sub ? numeroPorChave.get(sub.chave) : undefined;
+                const dica = [ind.periodo, ind.metodo ?? "oficial CVM", ind.motivo_nd]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <div key={chave} className="hero" title={dica}>
+                    <div className={`valor ${ind.valor == null ? "vazio" : ""}`}>
+                      {fmtNumero(ind, chave.endsWith("_yoy"))}
+                      {ind.metodo && <span className="deriv">≈</span>}
+                    </div>
+                    <div className="rotulo">{ind.rotulo}</div>
+                    {apoio && apoio.valor != null && (
+                      <div className="sub">
+                        {sub!.rotulo} {fmtNumero(apoio, sub!.chave.endsWith("_yoy"))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {(nums.series.length ?? 0) > 0 && (
+              <div className="grade-numeros">
+                {nums.series.map((s) => {
+                  const ultimo = s.pontos[s.pontos.length - 1];
+                  return (
+                    <div key={s.metrica} className="painel-tom">
+                      <h3>
+                        {s.rotulo}{" "}
+                        <span className="direcao">
+                          · {ultimo.periodo}: {fmtPonto(ultimo.valor, s.unidade)}
+                        </span>
+                      </h3>
+                      <ResponsiveContainer width="100%" height={84}>
+                        <LineChart data={s.pontos} margin={{ top: 8, right: 12, bottom: 0, left: 12 }}>
+                          <XAxis dataKey="periodo" hide />
+                          <YAxis hide domain={["auto", "auto"]} />
+                          <Tooltip
+                            formatter={(v) => [fmtPonto(Number(v), s.unidade), s.rotulo]}
+                            labelFormatter={(p) => String(p)}
+                          />
+                          <Line
+                            dataKey="valor"
+                            stroke="#24406e"
+                            strokeWidth={2}
+                            dot={false}
+                            activeDot={{ r: 5 }}
+                            isAnimationActive={false}
+                          />
+                          <ReferenceDot
+                            x={ultimo.periodo}
+                            y={ultimo.valor}
+                            r={4}
+                            fill="#e08a00"
+                            stroke="#fffdf9"
+                            strokeWidth={1.5}
+                          />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <details className="tabela-numeros">
+              <summary>
+                todos os {nums.indicadores.length} indicadores — com período e método
+              </summary>
+              <table className="lista">
+                <thead>
+                  <tr>
+                    <th>indicador</th>
+                    <th>valor</th>
+                    <th>período</th>
+                    <th>como foi calculado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {nums.indicadores.map((i) => (
+                    <tr key={i.chave} style={i.valor == null ? { opacity: 0.6 } : undefined}>
+                      <td>{i.rotulo}</td>
+                      <td style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                        {fmtNumero(i, i.chave.endsWith("_yoy"))}
+                      </td>
+                      <td className="nota" style={{ whiteSpace: "nowrap" }}>
+                        {i.periodo ?? "—"}
+                      </td>
+                      <td className="nota">
+                        {i.valor == null ? (i.motivo_nd ?? "") : (i.metodo ?? "oficial CVM")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+            <p className="nota" style={{ marginTop: "0.9rem" }}>
+              {nums.nota}
+            </p>
+          </>
+        )}
       </section>
 
       <section className="secao">

@@ -33,7 +33,8 @@ from statistics import median
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from core.models import Financial, FinancialDerived, Price
+from api import esquemas
+from core.models import Company, Financial, FinancialDerived, Price
 
 Tri = tuple[int, int]
 Serie = dict[Tri, Decimal]
@@ -814,3 +815,113 @@ def indicadores_tier2(
         nd("fcf_yield", "%", _SEM_BASE)
 
     return indicadores
+
+
+# ---------------------------------------------------------------------------
+# montagem para a API (§16.1) — ordem de exibição e rótulos humanos
+# ---------------------------------------------------------------------------
+
+_ROTULOS: dict[str, str] = {
+    "receita_ltm": "Receita (12m)",
+    "receita_yoy": "Crescimento da receita (a/a)",
+    "lucro_bruto_ltm": "Lucro bruto (12m)",
+    "margem_bruta_ltm": "Margem bruta",
+    "ebitda_ltm": "EBITDA (12m)",
+    "margem_ebitda_ltm": "Margem EBITDA",
+    "ebit_ltm": "EBIT (12m)",
+    "margem_ebit_ltm": "Margem EBIT",
+    "lucro_liquido_ltm": "Lucro líquido (12m)",
+    "margem_liquida_ltm": "Margem líquida",
+    "lucro_yoy": "Crescimento do lucro (a/a)",
+    "lpa_ltm": "LPA (12m)",
+    "ocf_ltm": "Caixa operacional (12m)",
+    "capex_ltm": "Capex (12m)",
+    "fcf_ltm": "Fluxo de caixa livre (12m)",
+    "dividendos_ltm": "Dividendos pagos (12m)",
+    "payout": "Payout",
+    "pl": "Patrimônio líquido",
+    "divida_bruta": "Dívida bruta",
+    "divida_liquida": "Dívida líquida",
+    "liquidez_corrente": "Liquidez corrente",
+    "net_debt_ebitda": "Dívida líquida / EBITDA",
+    "cobertura_juros": "Cobertura de juros",
+    "roe": "ROE",
+    "roa": "ROA",
+    "market_cap": "Valor de mercado",
+    "ev": "Enterprise value",
+    "p_l": "P/L",
+    "p_vp": "P/VP",
+    "p_s": "P/Receita",
+    "ev_ebitda": "EV/EBITDA",
+    "dividend_yield": "Dividend yield",
+    "fcf_yield": "FCF yield",
+    "bvps": "Valor patrimonial por ação",
+    "acoes_estimadas": "Ações em circulação (estimadas)",
+}
+# ordem de exibição da tabela (resultado → caixa → balanço → mercado)
+_ORDEM = tuple(_ROTULOS)
+
+_SERIES_UI = (
+    ("receita", "Receita", "R$"),
+    ("lucro_liquido", "Lucro líquido", "R$"),
+    ("margem_liquida", "Margem líquida", "%"),
+    ("ocf", "Caixa operacional", "R$"),
+)
+_TRIS_NA_SERIE = 12
+
+NOTA_NUMEROS = (
+    "Números oficiais dos ITR/DFP da CVM (consolidado, última reapresentação); "
+    "4º tri derivado de DFP - 9M. Indicadores com método marcado são derivações "
+    "da Binah — em especial, o EBITDA aqui é o contábil (EBIT + D&A do fluxo de "
+    "caixa): o 'ajustado' que a empresa divulga pode diferir (ex.: IFRS-16). "
+    "Valores de mercado usam ações estimadas por lucro÷LPA (aprox.)."
+)
+
+
+def montar_numeros(sessao: Session, company: Company) -> esquemas.NumerosResposta:
+    """Resposta completa do endpoint de números: indicadores + séries p/ gráfico."""
+    series = coletar_series(sessao, company.id)
+    preco = preco_mais_liquido(sessao, company.id)
+    indicadores = indicadores_tier1(series)
+    indicadores.update(indicadores_tier2(series, indicadores, preco))
+
+    lista = [
+        esquemas.IndicadorNumero(
+            chave=chave,
+            rotulo=_ROTULOS[chave],
+            valor=float(ind.valor) if ind.valor is not None else None,
+            unidade=ind.unidade,
+            periodo=ind.periodo,
+            metodo=ind.metodo,
+            motivo_nd=ind.motivo_nd,
+        )
+        for chave in _ORDEM
+        if (ind := indicadores.get(chave)) is not None
+    ]
+
+    series_ui: list[esquemas.SerieNumeros] = []
+    margem: Serie = {}
+    receita = series.get("receita", {})
+    lucro = series.get("lucro_liquido", {})
+    for tri in receita.keys() & lucro.keys():
+        if receita[tri] > 0:
+            margem[tri] = _pct(lucro[tri], receita[tri])
+    completas = {**series, "margem_liquida": margem}
+    for metrica, rotulo, unidade in _SERIES_UI:
+        pontos = completas.get(metrica, {})
+        if not pontos:
+            continue
+        ultimos = sorted(pontos)[-_TRIS_NA_SERIE:]
+        series_ui.append(
+            esquemas.SerieNumeros(
+                metrica=metrica,
+                rotulo=rotulo,
+                unidade=unidade,
+                pontos=[
+                    esquemas.PontoNumero(periodo=_rotulo(tri), valor=float(pontos[tri]))
+                    for tri in ultimos
+                ],
+            )
+        )
+
+    return esquemas.NumerosResposta(indicadores=lista, series=series_ui, nota=NOTA_NUMEROS)

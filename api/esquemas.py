@@ -150,6 +150,34 @@ class InsidersResposta(BaseModel):
     dizer_fazer: list[AchadoDizerFazer]
 
 
+class IndicadorNumero(BaseModel):
+    chave: str
+    rotulo: str
+    valor: float | None  # None = n/d (motivo_nd explica)
+    unidade: str  # "R$" | "R$/ação" | "%" | "x" | "ações"
+    periodo: str | None
+    metodo: str | None  # None = oficial direto da CVM; senão, a derivação
+    motivo_nd: str | None
+
+
+class PontoNumero(BaseModel):
+    periodo: str  # "2025T4"
+    valor: float
+
+
+class SerieNumeros(BaseModel):
+    metrica: str
+    rotulo: str
+    unidade: str
+    pontos: list[PontoNumero]
+
+
+class NumerosResposta(BaseModel):
+    indicadores: list[IndicadorNumero]  # em ordem de exibição
+    series: list[SerieNumeros]  # últimos trimestres, p/ sparklines
+    nota: str  # explicador global: fonte oficial + aviso sobre derivados
+
+
 class EventoBriefing(BaseModel):
     codigo_cvm: int
     nome_empresa: str

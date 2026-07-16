@@ -124,6 +124,30 @@ export interface InsidersResposta {
   meses: InsiderMes[];
   dizer_fazer: AchadoDizerFazer[];
 }
+export interface IndicadorNumero {
+  chave: string;
+  rotulo: string;
+  valor: number | null;
+  unidade: string;
+  periodo: string | null;
+  metodo: string | null;
+  motivo_nd: string | null;
+}
+export interface PontoNumero {
+  periodo: string;
+  valor: number;
+}
+export interface SerieNumeros {
+  metrica: string;
+  rotulo: string;
+  unidade: string;
+  pontos: PontoNumero[];
+}
+export interface NumerosResposta {
+  indicadores: IndicadorNumero[];
+  series: SerieNumeros[];
+  nota: string;
+}
 export interface CarteiraResumo {
   id: number;
   nome: string;

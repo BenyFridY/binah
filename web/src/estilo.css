@@ -159,6 +159,59 @@ ol.passos li strong { color: var(--tinta); }
 .chip.neutro { background: transparent; color: var(--tinta-2); border: 1px solid #cfccc4; }
 .chip.completa { background: transparent; color: var(--ok); border: 1px solid #a8cdb7; }
 
+/* números: heros de indicadores (valor grande + apoio) */
+.heros {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.9rem;
+  margin-top: 1.1rem;
+}
+@media (max-width: 760px) { .heros { grid-template-columns: 1fr 1fr; } }
+.hero {
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: #fbf9f3;
+  padding: 0.75rem 1rem 0.7rem;
+  cursor: help;
+}
+.hero .valor {
+  font-size: 1.45rem;
+  font-weight: 650;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hero .valor.vazio { color: var(--tinta-3); font-weight: 500; }
+.hero .valor .deriv {
+  color: var(--ambar-texto);
+  font-size: 0.8rem;
+  font-weight: 500;
+  vertical-align: super;
+  margin-left: 0.15rem;
+}
+.hero .rotulo {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--tinta-3);
+  margin-top: 0.1rem;
+}
+.hero .sub { font-size: 0.82rem; color: var(--tinta-2); margin-top: 0.2rem; }
+
+/* números: sparklines trimestrais (o ponto âmbar marca o último tri) */
+.grade-numeros { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; margin-top: 1.1rem; }
+@media (max-width: 760px) { .grade-numeros { grid-template-columns: 1fr; } }
+
+/* números: tabela completa recolhida por padrão */
+details.tabela-numeros { margin-top: 1.1rem; }
+details.tabela-numeros summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: var(--acento);
+  padding: 0.3rem 0;
+}
+details.tabela-numeros summary:hover { text-decoration: underline; }
+
 /* gráficos: small multiples em painéis levemente rebaixados dentro do cartão */
 .grade-tom { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; margin-top: 1rem; }
 @media (max-width: 760px) { .grade-tom { grid-template-columns: 1fr; } }

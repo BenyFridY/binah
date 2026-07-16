@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from alerts.gerar_alertas import versoes_padrao
-from api import dossie, esquemas
+from api import dossie, esquemas, numeros
 from api.carteira import rotas_carteira
 from api.feedback import rotas_feedback
 from core.config import Settings
@@ -117,6 +117,11 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
     def insiders(codigo_cvm: int, meses: int = 24) -> esquemas.InsidersResposta:
         with Session(engine) as sessao:
             return dossie.insiders(sessao, _empresa(codigo_cvm, sessao), versoes, seed, meses=meses)
+
+    @app.get("/api/empresas/{codigo_cvm}/numeros")
+    def numeros_empresa(codigo_cvm: int) -> esquemas.NumerosResposta:
+        with Session(engine) as sessao:
+            return numeros.montar_numeros(sessao, _empresa(codigo_cvm, sessao))
 
     @app.get("/api/empresas/{codigo_cvm}/promessas")
     def promessas(codigo_cvm: int) -> list[esquemas.Promessa]:
