@@ -13,7 +13,7 @@ export function Marca() {
         />
         <circle cx="102" cy="48" r="14" fill="#e08a00" />
       </svg>
-      binah
+      b<span style={{ color: "var(--ambar-texto)" }}>i</span>nah
     </span>
   );
 }

@@ -2,14 +2,17 @@
    seção num cartão branco de borda visível (feedback: filete só não separava).
    Um acento; cores fortes reservadas a severidade e à paleta de dados validada. */
 :root {
-  --canvas: #f3f2ee;
-  --cartao: #ffffff;
+  /* paleta Binah (direção A): papel + tinta + índigo + âmbar-sinal */
+  --canvas: #f6f3ed;
+  --cartao: #fffdf9;
   --tinta: #1a1d21;
   --tinta-2: #4c5560;
   --tinta-3: #8a93a0;
-  --linha: #e3e1da;
+  --linha: #e6e0d3;
   --linha-forte: #1a1d21;
-  --acento: #1f6fd0;
+  --acento: #24406e;
+  --ambar: #e08a00;
+  --ambar-texto: #9a5b00;
   --critico: #b00020;
   --critico-fundo: #fbf1f1;
   --alerta: #9a5b00;
@@ -71,7 +74,7 @@ h1 {
   flex-wrap: wrap;
   background: var(--cartao);
   border: 1px solid var(--linha);
-  border-top: 3px solid var(--linha-forte);
+  border-top: 3px solid var(--ambar);
   border-radius: 10px;
   box-shadow: var(--sombra);
   margin: 1.2rem 0 0;
@@ -102,6 +105,14 @@ section.secao {
   padding: 1.7rem 2rem 1.9rem;
   margin-top: 1.6rem;
 }
+/* o "ponto que acende" da marca pontua cada seção */
+section.secao > .eyebrow::before {
+  content: "●";
+  color: var(--ambar);
+  font-size: 0.55rem;
+  margin-right: 0.5rem;
+  vertical-align: 2px;
+}
 section.secao > h2 {
   font-family: var(--serif);
   font-size: 1.35rem;
@@ -121,7 +132,7 @@ ol.passos li strong { color: var(--tinta); }
 .achado {
   border-left: 3px solid var(--tinta-3);
   border-radius: 0 8px 8px 0;
-  background: #f7f6f3;
+  background: #f7f4ec;
   padding: 0.6rem 1.1rem;
   margin: 0.9rem 0;
   max-width: 78ch;
@@ -155,7 +166,7 @@ ol.passos li strong { color: var(--tinta); }
   border: 1px solid var(--linha);
   border-radius: 8px;
   padding: 0.9rem 0.9rem 0.2rem;
-  background: #fbfaf8;
+  background: #fbf9f3;
 }
 .painel-tom h3 { margin: 0 0 0.2rem; font-size: 0.95rem; font-weight: 650; }
 .painel-tom .direcao { color: var(--tinta-3); font-size: 0.78rem; font-weight: 400; }
@@ -169,7 +180,7 @@ table.lista th {
   letter-spacing: 0.09em;
   color: var(--tinta-3);
   font-weight: 600;
-  background: #f7f6f3;
+  background: #f5f1e8;
   border-bottom: 1px solid var(--linha);
   padding: 0.5rem 0.7rem;
 }
@@ -179,16 +190,16 @@ table.lista td {
   vertical-align: top;
 }
 table.lista tr:last-child td { border-bottom: none; }
-table.lista tbody tr:hover td { background: #fbfaf8; }
+table.lista tbody tr:hover td { background: #faf7f0; }
 
 /* evidência (citação da call) */
 .evidencia-detalhe {
   border: 1px solid var(--linha);
-  border-left: 3px solid var(--acento);
+  border-left: 3px solid var(--ambar);
   border-radius: 8px;
   padding: 1.1rem 1.3rem;
   margin-top: 1.2rem;
-  background: #f7f6f3;
+  background: #f7f4ec;
 }
 .evidencia-detalhe blockquote { margin: 0.3rem 0; font-family: var(--serif); font-style: italic; font-size: 1.02rem; }
 
@@ -205,7 +216,7 @@ button, select, input {
 }
 button:hover { border-color: var(--acento); color: var(--acento); }
 button.primario { background: var(--acento); border-color: var(--acento); color: #fff; }
-button.primario:hover { background: #185ba8; color: #fff; }
+button.primario:hover { background: #1a3054; color: #fff; }
 button:disabled { opacity: 0.4; cursor: default; }
 input { cursor: text; min-width: 240px; }
 a { color: var(--acento); text-decoration-thickness: 1px; text-underline-offset: 2px; }

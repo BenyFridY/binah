@@ -6,8 +6,10 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 132'%3E%3Crect width='132' height='132' rx='26' fill='%231a1d21'/%3E%3Cpolyline points='24,92 52,88 74,80' fill='none' stroke='%23f6f3ed' stroke-width='11' stroke-linecap='round'/%3E%3Ccircle cx='100' cy='46' r='15' fill='%23e08a00'/%3E%3C/svg%3E">
   <style>
     :root {
-      --canvas: #f3f2ee; --cartao: #fff; --tinta: #1a1d21; --tinta-2: #4c5560;
-      --tinta-3: #8a93a0; --linha: #e3e1da; --acento: #1f6fd0;
+      /* paleta Binah (direção A) */
+      --canvas: #f6f3ed; --cartao: #fffdf9; --tinta: #1a1d21; --tinta-2: #4c5560;
+      --tinta-3: #8a93a0; --linha: #e6e0d3; --acento: #24406e;
+      --ambar: #e08a00; --ambar-texto: #9a5b00;
       --critico: #b00020; --alerta: #9a5b00; --ok: #1c7a44;
       --serif: Georgia, "Times New Roman", serif;
       --sombra: 0 1px 2px rgba(26, 29, 33, .05);
@@ -38,8 +40,8 @@
     .sev-media_alta { background: #b4530a; }
     .sev-media { background: var(--alerta); }
     .sev-baixa { background: var(--tinta-3); }
-    .evidencia { border: 1px solid var(--linha); border-left: 3px solid var(--acento);
-                 border-radius: 8px; background: #f7f7f5; padding: .8rem 1.1rem; margin: .7rem 0; }
+    .evidencia { border: 1px solid var(--linha); border-left: 3px solid var(--ambar);
+                 border-radius: 8px; background: #f7f4ec; padding: .8rem 1.1rem; margin: .7rem 0; }
     blockquote { margin: .3rem 0; font-family: var(--serif); font-style: italic; font-size: 1rem; }
     .botoes { margin-top: .9rem; display: flex; gap: .6rem; align-items: center; }
     button { font: inherit; font-size: .9rem; padding: .4rem 1rem; border-radius: 6px;
@@ -63,7 +65,7 @@
                   stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="102" cy="48" r="14" fill="#e08a00"/>
       </svg>
-      binah
+      b<span style="color:var(--ambar-texto)">i</span>nah
     </span>
     <div class="eyebrow" style="margin-top:.7rem">revisão humana (§7.6)</div>
     <h1>Fila de revisão de alertas</h1>
