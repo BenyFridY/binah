@@ -118,3 +118,128 @@ def test_migracao_cria_tabela_alerts(banco: sa.Engine) -> None:
                 " 'pendente_revisao', now(), 'alertas-v1', 'talvez')"
             )
         )
+
+
+# ---------------------------------------------------------------------------
+# Textos §16.2 (puros — título de 1 linha com direção; corpo de 2-3 frases
+# com o contexto longitudinal). O LLM não escreve alerta: é tudo template.
+# ---------------------------------------------------------------------------
+
+
+def _frases(corpo: str) -> int:
+    return len([f for f in corpo.split(". ") if f.strip()])
+
+
+def test_textos_seguem_formato_16_2() -> None:
+    from alerts.textos import (
+        texto_fato_relevante,
+        texto_promessa_abandonada,
+        texto_red_flag_nova,
+        texto_tom_drift,
+        DriftSpeaker,
+    )
+
+    # TOM_DRIFT — valores no formato real da série (tone_drifts da Etapa 9).
+    titulo, corpo = texto_tom_drift(
+        empresa="DIRECIONAL ENGENHARIA S.A.",
+        periodo="2026T1",
+        dimensao="hedging",
+        speakers=[
+            DriftSpeaker(
+                speaker="Paulo Sousa",
+                cargo="Diretor Presidente",
+                nota=4,
+                media_baseline=2.1,
+                sigma=0.6,
+                n_baseline=8,
+                tier_baseline="mesmo_tipo",
+                z=3.2,
+                periodo_anterior="2025T4",
+                degradado=False,
+            )
+        ],
+    )
+    assert "\n" not in titulo and len(titulo) < 140
+    assert "em alta" in titulo  # direção: hedging piora SUBINDO
+    assert "2026T1" in titulo
+    assert 2 <= _frases(corpo) <= 4
+    for pedaco in ("Paulo Sousa", "2,1", "0,6", "8 eventos", "3,2σ", "2025T4"):
+        assert pedaco in corpo, pedaco
+    assert "degradada" not in corpo
+
+    # fonte degradada e dimensão que piora CAINDO mudam direção e adicionam aviso
+    titulo2, corpo2 = texto_tom_drift(
+        empresa="VALE S.A.",
+        periodo="2025T2",
+        dimensao="confianca",
+        speakers=[
+            DriftSpeaker(
+                speaker="Gustavo Pimenta",
+                cargo=None,
+                nota=2,
+                media_baseline=4.0,
+                sigma=0.5,
+                n_baseline=6,
+                tier_baseline="todos",
+                z=4.0,
+                periodo_anterior="2025T1",
+                degradado=True,
+            )
+        ],
+    )
+    assert "em queda" in titulo2
+    assert "degradada" in corpo2
+
+    # PROMESSA_ABANDONADA — contexto longitudinal completo no corpo.
+    titulo3, corpo3 = texto_promessa_abandonada(
+        empresa="DIRECIONAL ENGENHARIA S.A.",
+        metrica="entregas",
+        texto_original="devemos entregar 12 mil unidades no ano",
+        periodo_origem="2024T2",
+        periodos_citados=4,
+        ausencias=2,
+        ultima_citacao="2025T3",
+    )
+    assert "\n" not in titulo3 and "entregas" in titulo3
+    assert 2 <= _frases(corpo3) <= 4
+    for pedaco in ("4 períodos", "2 calls", "2025T3", "2024T2"):
+        assert pedaco in corpo3, pedaco
+
+    # RED_FLAG_NOVA (mudanca_fator_risco) — anos extraídos da referência.
+    titulo4, corpo4 = texto_red_flag_nova(
+        empresa="WEG S.A.",
+        tipo_flag="mudanca_fator_risco",
+        periodo_abertura="2023",
+        referencia_flag="2022->2023:a1b2c3d4e5f60718",
+    )
+    assert "FRE" in titulo4 and "\n" not in titulo4
+    assert "2022" in corpo4 and "2023" in corpo4
+    assert 2 <= _frases(corpo4) <= 4
+
+    # FATO_RELEVANTE_MATERIAL — resumo truncado no título; divergência declarada.
+    resumo = (
+        "A Petróleo Brasileiro S.A. comunica a assinatura de contrato de compra e "
+        "venda para aquisição da totalidade das ações de refino da unidade X por "
+        "US$ 1,8 bilhão, sujeita às condições precedentes usuais."
+    )
+    titulo5, corpo5 = texto_fato_relevante(
+        empresa="PETRÓLEO BRASILEIRO S.A.",
+        tipo_evento="ma",
+        resumo=resumo,
+        justificativa_materialidade="aquisição relevante frente ao porte da companhia",
+        divergencia=False,
+        data_entrega="2026-07-15",
+    )
+    assert "\n" not in titulo5 and len(titulo5) <= 160
+    assert "M&A" in titulo5
+    assert "divergem" not in corpo5
+
+    _, corpo6 = texto_fato_relevante(
+        empresa="PETRÓLEO BRASILEIRO S.A.",
+        tipo_evento="rj",
+        resumo="Pedido de recuperação judicial da controlada.",
+        justificativa_materialidade="evento de crédito",
+        divergencia=True,
+        data_entrega="2026-07-15",
+    )
+    assert "divergem" in corpo6  # §7.1: divergência entre passadas é declarada
