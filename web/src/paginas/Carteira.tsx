@@ -26,56 +26,88 @@ export function Carteira() {
   }, []);
 
   if (!carteira)
-    return <main style={{ maxWidth: 900, margin: "2rem auto" }}>Rode o seed do piloto: <code>uv run python -m api.seed_piloto</code></main>;
+    return (
+      <main className="pagina">
+        <p className="nota">
+          Rode o seed do piloto: <code>uv run python -m api.seed_piloto</code>
+        </p>
+      </main>
+    );
 
   const fora = empresas.filter((e) => !posicoes.some((p) => p.codigo_cvm === e.codigo_cvm));
   return (
-    <main style={{ maxWidth: 900, margin: "2rem auto", padding: "0 1rem" }}>
-      <h1>Carteira “{carteira.nome}” — {posicoes.length} posições</h1>
-      <table cellPadding={6} style={{ borderCollapse: "collapse", width: "100%" }}>
-        <thead>
-          <tr style={{ textAlign: "left", borderBottom: "2px solid #ccc" }}>
-            <th>Empresa</th><th>Código CVM</th><th>Desde</th><th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {posicoes.map((p) => (
-            <tr key={p.codigo_cvm} style={{ borderBottom: "1px solid #eee" }}>
-              <td><Link to={`/empresas/${p.codigo_cvm}`}>{p.nome_pregao}</Link></td>
-              <td>{p.codigo_cvm}</td>
-              <td>{p.adicionado_em.slice(0, 10)}</td>
-              <td>
-                <button
-                  onClick={async () => {
-                    await mutar(`/api/carteiras/${carteira.id}/posicoes/${p.codigo_cvm}`, "DELETE");
-                    void carregar();
-                  }}
-                >
-                  remover
-                </button>
-              </td>
+    <main className="pagina">
+      <div className="topo">
+        <span style={{ fontSize: "0.85rem", color: "#b7d3f6" }}>Analista B3 — piloto</span>
+        <h1>Carteira “{carteira.nome}”</h1>
+        <div className="meta">
+          <strong>{posicoes.length}</strong> posições acompanhadas · clique na empresa para
+          abrir o dossiê
+        </div>
+      </div>
+
+      <section className="bloco">
+        <h2>Posições</h2>
+        <table className="lista">
+          <thead>
+            <tr>
+              <th>empresa</th>
+              <th>código CVM</th>
+              <th>desde</th>
+              <th></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>
-        <select value={novo} onChange={(e) => setNovo(e.target.value)}>
-          <option value="">adicionar empresa…</option>
-          {fora.map((e) => (
-            <option key={e.codigo_cvm} value={e.codigo_cvm}>{e.nome_pregao}</option>
-          ))}
-        </select>{" "}
-        <button
-          disabled={!novo}
-          onClick={async () => {
-            await mutar(`/api/carteiras/${carteira.id}/posicoes`, "POST", { codigo_cvm: Number(novo) });
-            setNovo("");
-            void carregar();
-          }}
-        >
-          adicionar
-        </button>
-      </p>
+          </thead>
+          <tbody>
+            {posicoes.map((p) => (
+              <tr key={p.codigo_cvm}>
+                <td>
+                  <Link to={`/empresas/${p.codigo_cvm}`}>
+                    <strong>{p.nome_pregao}</strong>
+                  </Link>
+                </td>
+                <td>{p.codigo_cvm}</td>
+                <td>{p.adicionado_em.slice(0, 10)}</td>
+                <td>
+                  <button
+                    onClick={async () => {
+                      await mutar(
+                        `/api/carteiras/${carteira.id}/posicoes/${p.codigo_cvm}`,
+                        "DELETE",
+                      );
+                      void carregar();
+                    }}
+                  >
+                    remover
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>
+          <select value={novo} onChange={(e) => setNovo(e.target.value)}>
+            <option value="">adicionar empresa…</option>
+            {fora.map((e) => (
+              <option key={e.codigo_cvm} value={e.codigo_cvm}>
+                {e.nome_pregao}
+              </option>
+            ))}
+          </select>{" "}
+          <button
+            className="primario"
+            disabled={!novo}
+            onClick={async () => {
+              await mutar(`/api/carteiras/${carteira.id}/posicoes`, "POST", {
+                codigo_cvm: Number(novo),
+              });
+              setNovo("");
+              void carregar();
+            }}
+          >
+            adicionar
+          </button>
+        </p>
+      </section>
     </main>
   );
 }
