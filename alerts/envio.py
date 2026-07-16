@@ -122,5 +122,8 @@ class EnviadorResend:
                 "html": email.html,
             },
         )
-        resposta.raise_for_status()
+        if resposta.is_error:
+            # o corpo do Resend explica o motivo (ex.: free tier só envia ao
+            # dono da conta) — sem ele a carta DLQ vira só "403"
+            raise RuntimeError(f"resend {resposta.status_code}: {resposta.text[:300]}")
         return str(resposta.json()["id"])
