@@ -889,6 +889,94 @@ class FreFatorCasamento(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class Alert(Base):
+    """Alerta da taxonomia FECHADA §13.2 — fila de revisão humana (Etapa 10).
+
+    O motor (alerts/gerar_alertas.py) é 100% determinístico e SÓ INSERE:
+    alerta é artefato point-in-time de saída, nunca atualizado/deletado pelo
+    recompute — o desvio DELIBERADO do padrão soft-supersede do repo. Por isso
+    a UNIQUE (company_id, tipo, referencia) NÃO inclui versao_pipeline:
+    re-régua dos sinais não re-alerta o mesmo fato do mundo (cooldown §13.2).
+    Piloto (§7.6): todo alerta nasce `pendente_revisao`; o painel transiciona
+    para aprovado/morto e o job de envio para enviado — únicos mutadores.
+    Desvios do §12.2 registrados: +referencia (chave natural do cooldown),
+    +detalhe (ponteiros de auditoria ao sinal; divergencia; historico),
+    +data_evento (tempo-de-mundo, para corte e ordenação), +revisado_em,
+    +enviado_em, +versao_pipeline (auditoria da régua que criou o alerta).
+    `evidencias` (§13.2: todo alerta carrega ≥1) = lista de
+    {rotulo, trecho, link, pagina | timestamp_inicio_seg}.
+    """
+
+    __tablename__ = "alerts"
+    __table_args__ = (
+        UniqueConstraint("company_id", "tipo", "referencia"),
+        Index("ix_alerts_status_criado_em", "status", "criado_em"),
+        Index("ix_alerts_company_id_criado_em", "company_id", "criado_em"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    tipo: Mapped[str] = mapped_column(
+        Enum(
+            "tom_drift",
+            "promessa_abandonada",
+            "divergencia_call_filing",
+            "red_flag_nova",
+            "fato_relevante_material",
+            "atraso_documento",
+            name="alert_tipo",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    severidade: Mapped[str] = mapped_column(
+        Enum(
+            "alta",
+            "media_alta",
+            "media",
+            "baixa",
+            name="alert_severidade",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    titulo: Mapped[str]
+    corpo: Mapped[str] = mapped_column(Text)
+    evidencias: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    referencia: Mapped[str]
+    status: Mapped[str] = mapped_column(
+        Enum(
+            "pendente_revisao",
+            "aprovado",
+            "enviado",
+            "morto",
+            name="alert_status",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    detalhe: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    data_evento: Mapped[date | None] = mapped_column(Date)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revisado_por: Mapped[str | None]
+    revisado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    enviado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    feedback: Mapped[str | None] = mapped_column(
+        Enum(
+            "util",
+            "inutil",
+            name="alert_feedback",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    versao_pipeline: Mapped[str]
+
+
 class DeadLetter(Base):
     """Fila de mortos genérica (§18: todo job tem DLQ) — uma carta por (job, referencia).
 
