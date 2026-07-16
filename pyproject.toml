@@ -71,6 +71,9 @@ select = [
     "SIM", # simplify
     "RUF", # regras do ruff
 ]
+# σ é a notação do produto para desvio-padrão (§7.3 "drift de 1,5σ") e aparece
+# em texto de alerta voltado ao usuário — não é confusável acidental.
+allowed-confusables = ["σ"]
 
 [tool.mypy]
 strict = true

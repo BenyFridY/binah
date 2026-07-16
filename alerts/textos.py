@@ -102,7 +102,10 @@ def texto_tom_drift(
             f"de {_num(s.media_baseline)}±{_num(s.sigma)} em {s.n_baseline} eventos "
             f"{TIER_HUMANO[s.tier_baseline]}, piora de {_num(s.z)}σ{consecutivo}"
         )
-    corpo = ". ".join(frases) + ". O drift é medido contra a variância histórica da própria empresa (§7.3), por porta-voz."
+    corpo = (
+        ". ".join(frases) + ". O drift é medido contra a variância histórica da própria empresa "
+        "(§7.3), por porta-voz."
+    )
     if any(s.degradado for s in speakers):
         corpo += (
             " Atenção: a fonte deste período é degradada (transcrição oficial/"
@@ -140,7 +143,9 @@ def texto_red_flag_nova(
     if tipo_flag == "mudanca_fator_risco" and "->" in referencia_flag:
         anos = referencia_flag.split(":", 1)[0]
         ano_a, ano_b = anos.split("->", 1)
-        titulo = f"Fator de risco novo ou materialmente alterado no FRE — {empresa}, {ano_a}→{ano_b}"
+        titulo = (
+            f"Fator de risco novo ou materialmente alterado no FRE — {empresa}, {ano_a}→{ano_b}"
+        )
         corpo = (
             f"O diff determinístico da seção 4.1 entre os FREs de {ano_a} e {ano_b} "
             f"detectou mudança material neste fator. A evidência anexa traz o trecho "
