@@ -1,0 +1,169 @@
+"""P1.2 pós-§17 — estudo de evento: os sinais da Binah precedem retorno anormal?
+
+Matemática (AR market-adjusted, CAR por janela de pregões) conferida à mão;
+o calendário de pregões vem da própria série (fixture REAL do Yahoo — P1.1);
+a integração reusa o gerador de candidatos da Etapa 10 (FR material) e a
+carga de preços do P1.1 — nada recalculado de um jeito só do teste.
+"""
+
+import json
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+pytestmark = pytest.mark.integration
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _payload() -> dict[str, Any]:
+    corpo: dict[str, Any] = json.loads(
+        (FIXTURES / "yahoo_chart_dirr3.json").read_text(encoding="utf-8")
+    )
+    return corpo
+
+
+def _serie_fixture() -> Any:
+    from ingestion.carga_precos import linhas_do_payload
+    from signals.estudo_evento import Serie
+
+    linhas, _ = linhas_do_payload(_payload())
+    return Serie(
+        datas=[linha.data for linha in linhas],
+        fechamentos=[linha.fechamento_ajustado for linha in linhas],
+        volumes=[linha.volume for linha in linhas],
+    )
+
+
+def test_car_market_adjusted_conferido_a_mao() -> None:
+    from signals.estudo_evento import Serie, calcular_janela, retornos_por_data
+
+    dias = [date(2026, 1, 5), date(2026, 1, 6), date(2026, 1, 7)]
+    ativo = Serie(
+        datas=dias,
+        fechamentos=[Decimal("100"), Decimal("110"), Decimal("121")],
+        volumes=[None, None, None],
+    )
+    ibov = Serie(
+        datas=dias,
+        fechamentos=[Decimal("100"), Decimal("100"), Decimal("110")],
+        volumes=[None, None, None],
+    )
+    janela = calcular_janela(ativo, retornos_por_data(ibov), ancora=dias[0], de=1, ate=2)
+    # dia +1: 10% - 0% = 10%; dia +2: 10% - 10% = 0% → CAR = 10%
+    assert janela is not None
+    assert janela.car == pytest.approx(0.10)
+    assert janela.dias == 2 and janela.parcial is False
+
+
+def test_janela_conta_pregoes_da_serie_nao_dias_corridos() -> None:
+    """Âncora num sábado: o pregão zero é a segunda-feira seguinte; a janela
+    anda em pregões REAIS da fixture (16/06 a 06/07/2026, 15 pregões)."""
+    from signals.estudo_evento import calcular_janela, retornos_por_data
+
+    serie = _serie_fixture()
+    assert date(2026, 6, 20) not in serie.datas  # sábado
+    janela = calcular_janela(serie, retornos_por_data(serie), ancora=date(2026, 6, 20), de=1, ate=3)
+    # série contra ela mesma: AR = 0 em todo dia — o que se testa é o calendário
+    assert janela is not None
+    assert janela.car == pytest.approx(0.0)
+    assert janela.dias == 3 and janela.parcial is False
+
+
+def test_janela_parcial_no_fim_da_serie_e_evento_fora_dela() -> None:
+    from signals.estudo_evento import calcular_janela, retornos_por_data
+
+    serie = _serie_fixture()
+    retornos = retornos_por_data(serie)
+    parcial = calcular_janela(serie, retornos, ancora=date(2026, 7, 3), de=1, ate=5)
+    assert parcial is not None
+    assert parcial.dias == 1 and parcial.parcial is True  # só 06/07 existe após 03/07
+
+    assert calcular_janela(serie, retornos, ancora=date(2026, 8, 1), de=1, ate=5) is None
+
+
+def test_escolha_de_classe_por_liquidez() -> None:
+    from signals.estudo_evento import Serie, escolher_simbolo
+
+    dias = [date(2026, 1, 5), date(2026, 1, 6), date(2026, 1, 7)]
+    precos = [Decimal("10"), Decimal("11"), Decimal("12")]
+    ilíquida = Serie(datas=dias, fechamentos=precos, volumes=[100, 200, 100])
+    liquida = Serie(datas=dias, fechamentos=precos, volumes=[9000, 11000, 10000])
+    assert escolher_simbolo({"BBDC3": ilíquida, "BBDC4": liquida}) == "BBDC4"
+
+
+def test_estudo_integrado_fr_material_com_series_reais(banco: sa.Engine) -> None:
+    """FR material da Petrobras em 17/06 + séries reais idênticas (PETR4 e
+    IBOV da mesma fixture) → o evento entra, CAR ≡ 0, janela longa parcial."""
+    from extraction.fato_relevante import SCHEMA_TYPE_FR, SCHEMA_VERSAO_FR
+    from extraction.fato_relevante import versao_pipeline as versao_pipeline_fr
+    from extraction.schemas import ExtracaoFatoRelevante, Materialidade, Trecho
+    from ingestion.carga_precos import executar_carga_precos
+    from signals.estudo_evento import executar_estudo
+
+    payload = _payload()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=payload)
+
+    executar_carga_precos(
+        banco,
+        cliente=httpx.Client(transport=httpx.MockTransport(handler)),
+        simbolos=["PETR4", "^BVSP"],
+        pausa_seg=0.0,
+    )
+    with Session(banco) as sessao, sessao.begin():
+        from core.models import Company, Document, Extraction
+
+        company = (
+            sessao.execute(sa.select(Company).where(Company.nome_pregao.ilike("%PETR%")))
+            .scalars()
+            .first()
+        )
+        assert company is not None
+        doc = Document(
+            company_id=company.id,
+            protocolo_enet=930001,
+            categoria="Fato Relevante",
+            data_entrega=datetime(2026, 6, 17, 12, 0, tzinfo=UTC),
+            versao=1,
+            link_download="https://www.rad.cvm.gov.br/doc?p=930001",
+            status="extraido",
+        )
+        sessao.add(doc)
+        sessao.flush()
+        extracao = ExtracaoFatoRelevante(
+            tipo_evento="ma",
+            resumo="Aquisição de participação societária relevante.",
+            materialidade=Materialidade(nivel="alta", justificativa="porte relevante"),
+            entidades=["Contraparte S.A."],
+            trecho_chave=Trecho(texto="celebrou contrato de compra e venda", pagina=1),
+        )
+        sessao.add(
+            Extraction(
+                document_id=doc.id,
+                schema_type=SCHEMA_TYPE_FR,
+                schema_versao=SCHEMA_VERSAO_FR,
+                versao_pipeline=versao_pipeline_fr("claude-sonnet-5"),
+                passada=1,
+                payload=extracao.model_dump(mode="json"),
+                divergencia=False,
+                criado_em=datetime.now(tz=UTC),
+            )
+        )
+
+    relatorio = executar_estudo(banco)
+    (linha,) = relatorio.linhas
+    assert linha.tipo == "fato_relevante_material"
+    assert linha.simbolo == "PETR4"
+    assert linha.ancora == date(2026, 6, 17)
+    curta = linha.janelas["+1..+5"]
+    assert curta is not None and curta.car == pytest.approx(0.0) and curta.parcial is False
+    longa = linha.janelas["+1..+60"]
+    assert longa is not None and longa.parcial is True  # a série da fixture tem 15 pregões
