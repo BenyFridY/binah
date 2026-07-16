@@ -7,17 +7,21 @@ dependencies = [
     "alembic>=1.16",
     "anthropic>=0.116.0",
     "docling>=2.111.0",
+    "fastapi>=0.139.1",
     "httpx>=0.28",
+    "jinja2>=3.1.6",
     "langfuse>=4.14.0",
     "psycopg[binary]>=3.2",
     "pydantic>=2.11",
     "pydantic-settings>=2.10",
     "pymupdf4llm>=1.28.0",
+    "python-multipart>=0.0.32",
     "sqlalchemy>=2.0",
     # diretas p/ o tool.uv.sources poder trocá-las pela wheel CUDA no Windows
     # (sources não se aplicam a dependências transitivas)
     "torch>=2.13",
     "torchvision>=0.28",
+    "uvicorn>=0.51.0",
     "yt-dlp>=2026.7.4",
 ]
 
