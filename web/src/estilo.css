@@ -1,12 +1,13 @@
-/* v3 — "relatório de análise": papel claro, títulos serifados, seções por
-   filete, explicação visível em cada bloco. Um acento só; cores fortes ficam
-   reservadas a severidade e à paleta de dados validada (dataviz). */
+/* v3.1 — relatório de análise com contenção clara: canvas cinza-quente e cada
+   seção num cartão branco de borda visível (feedback: filete só não separava).
+   Um acento; cores fortes reservadas a severidade e à paleta de dados validada. */
 :root {
-  --papel: #fcfcfb;
+  --canvas: #f3f2ee;
+  --cartao: #ffffff;
   --tinta: #1a1d21;
   --tinta-2: #4c5560;
   --tinta-3: #8a93a0;
-  --linha: #e6e4df;
+  --linha: #e3e1da;
   --linha-forte: #1a1d21;
   --acento: #1f6fd0;
   --critico: #b00020;
@@ -15,6 +16,7 @@
   --alerta-fundo: #fbf6ec;
   --ok: #1c7a44;
   --serif: Georgia, "Times New Roman", serif;
+  --sombra: 0 1px 2px rgba(26, 29, 33, 0.05);
 }
 * { box-sizing: border-box; }
 html { font-size: 16px; }
@@ -22,14 +24,14 @@ body {
   margin: 0;
   font-family: "Segoe UI", system-ui, sans-serif;
   color: var(--tinta);
-  background: var(--papel);
+  background: var(--canvas);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
-main.pagina { max-width: 960px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
+main.pagina { max-width: 980px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
 
-/* cabeçalho da página */
-.cabecalho { padding-bottom: 1.6rem; }
+/* cabeçalho da página — direto no canvas, sem caixa */
+.cabecalho { padding-bottom: 0.4rem; }
 .cabecalho .volta { font-size: 0.9rem; }
 h1 {
   font-family: var(--serif);
@@ -53,18 +55,21 @@ h1 {
   margin: 0.4rem 0 1rem;
 }
 
-/* faixa de fatos (números-chave em linha, sem caixas) */
+/* faixa de fatos — cartão próprio, com divisórias verticais entre os números */
 .fatos {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 2.6rem;
-  border-top: 2px solid var(--linha-forte);
-  border-bottom: 1px solid var(--linha);
-  padding: 0.9rem 0;
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-top: 3px solid var(--linha-forte);
+  border-radius: 10px;
+  box-shadow: var(--sombra);
   margin: 1.2rem 0 0;
 }
+.fato { padding: 0.9rem 1.6rem; border-left: 1px solid var(--linha); flex: 1 1 auto; }
+.fato:first-child { border-left: none; }
 .fato .valor {
-  font-size: 1.6rem;
+  font-size: 1.7rem;
   font-weight: 650;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
@@ -75,31 +80,44 @@ h1 {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--tinta-3);
+  white-space: nowrap;
 }
 
-/* seções separadas por filete, cada uma com título serifado + explicação */
-section.secao { border-top: 1px solid var(--linha); margin-top: 2.6rem; padding-top: 1.5rem; }
+/* seções = cartões brancos bem delimitados no canvas */
+section.secao {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  box-shadow: var(--sombra);
+  padding: 1.7rem 2rem 1.9rem;
+  margin-top: 1.6rem;
+}
 section.secao > h2 {
   font-family: var(--serif);
   font-size: 1.35rem;
   font-weight: 500;
   margin: 0.15rem 0 0;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--linha);
 }
+section.secao > .explica { margin-top: 0.7rem; }
 
 /* passos numerados (como usar) */
 ol.passos { margin: 0.6rem 0 0; padding-left: 1.2rem; max-width: 68ch; }
 ol.passos li { margin: 0.5rem 0; color: var(--tinta-2); }
 ol.passos li strong { color: var(--tinta); }
 
-/* achados (resultado): filete de severidade, sem caixa nem emoji */
+/* achados (resultado): filete de severidade + fundo suave da severidade */
 .achado {
   border-left: 3px solid var(--tinta-3);
-  padding: 0.35rem 0 0.35rem 1.1rem;
+  border-radius: 0 8px 8px 0;
+  background: #f7f6f3;
+  padding: 0.6rem 1.1rem;
   margin: 0.9rem 0;
-  max-width: 75ch;
+  max-width: 78ch;
 }
-.achado.critico { border-left-color: var(--critico); }
-.achado.alerta { border-left-color: var(--alerta); }
+.achado.critico { border-left-color: var(--critico); background: var(--critico-fundo); }
+.achado.alerta { border-left-color: var(--alerta); background: var(--alerta-fundo); }
 .achado .ok { color: var(--ok); font-weight: 600; }
 
 /* chips — apenas severidade/status */
@@ -117,13 +135,18 @@ ol.passos li strong { color: var(--tinta); }
 .chip.media_alta { background: #b4530a; }
 .chip.media { background: var(--alerta); }
 .chip.baixa { background: var(--tinta-3); }
-.chip.neutro { background: transparent; color: var(--tinta-2); border: 1px solid var(--linha); }
-.chip.completa { background: transparent; color: var(--ok); border: 1px solid #bcd9c8; }
+.chip.neutro { background: transparent; color: var(--tinta-2); border: 1px solid #cfccc4; }
+.chip.completa { background: transparent; color: var(--ok); border: 1px solid #a8cdb7; }
 
-/* gráficos: small multiples com moldura fina */
+/* gráficos: small multiples em painéis levemente rebaixados dentro do cartão */
 .grade-tom { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; margin-top: 1rem; }
 @media (max-width: 760px) { .grade-tom { grid-template-columns: 1fr; } }
-.painel-tom { border: 1px solid var(--linha); border-radius: 8px; padding: 0.9rem 0.9rem 0.2rem; }
+.painel-tom {
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  padding: 0.9rem 0.9rem 0.2rem;
+  background: #fbfaf8;
+}
 .painel-tom h3 { margin: 0 0 0.2rem; font-size: 0.95rem; font-weight: 650; }
 .painel-tom .direcao { color: var(--tinta-3); font-size: 0.78rem; font-weight: 400; }
 
@@ -136,11 +159,17 @@ table.lista th {
   letter-spacing: 0.09em;
   color: var(--tinta-3);
   font-weight: 600;
-  border-bottom: 2px solid var(--linha-forte);
-  padding: 0.45rem 0.7rem 0.45rem 0;
+  background: #f7f6f3;
+  border-bottom: 1px solid var(--linha);
+  padding: 0.5rem 0.7rem;
 }
-table.lista td { border-bottom: 1px solid var(--linha); padding: 0.65rem 0.7rem 0.65rem 0; vertical-align: top; }
+table.lista td {
+  border-bottom: 1px solid var(--linha);
+  padding: 0.65rem 0.7rem;
+  vertical-align: top;
+}
 table.lista tr:last-child td { border-bottom: none; }
+table.lista tbody tr:hover td { background: #fbfaf8; }
 
 /* evidência (citação da call) */
 .evidencia-detalhe {
@@ -149,7 +178,7 @@ table.lista tr:last-child td { border-bottom: none; }
   border-radius: 8px;
   padding: 1.1rem 1.3rem;
   margin-top: 1.2rem;
-  background: #f7f7f5;
+  background: #f7f6f3;
 }
 .evidencia-detalhe blockquote { margin: 0.3rem 0; font-family: var(--serif); font-style: italic; font-size: 1.02rem; }
 
@@ -172,10 +201,4 @@ input { cursor: text; min-width: 240px; }
 a { color: var(--acento); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 
 .nota { color: var(--tinta-2); font-size: 0.88rem; }
-footer.rodape {
-  margin-top: 3.5rem;
-  border-top: 1px solid var(--linha);
-  padding-top: 1rem;
-  color: var(--tinta-3);
-  font-size: 0.82rem;
-}
+footer.rodape { margin-top: 2rem; color: var(--tinta-3); font-size: 0.82rem; text-align: center; }
