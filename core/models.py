@@ -1089,6 +1089,45 @@ class DeadLetter(Base):
     resolvido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class InsiderMove(Base):
+    """Movimentação mensal de administradores e vinculados — CVM 44 (P2 pós-§17).
+
+    Desvio §12.2 registrado (tabela pós-MVP): o CSV consolidado do VLMO não
+    tem chave de linha (mesmo achado do IPE §15.11) — idempotência por
+    CONTEÚDO via `hash_linha`; reapresentações CONVIVEM por `versao` (padrão
+    financials §12.3) e a LEITURA usa a última por (empresa, mês). Quantidade
+    pode ser NEGATIVA (posição vendida em opções — dado real da amostra).
+    `data_entrega`/`protocolo_enet` vêm do arquivo individual (a ENTREGA do
+    formulário = quando o mercado soube; point-in-time §15 do sinal; o
+    protocolo confiável é o numProtocolo do link, nunca Protocolo_Entrega).
+    """
+
+    __tablename__ = "insider_moves"
+    __table_args__ = (
+        UniqueConstraint("company_id", "data_referencia", "versao", "hash_linha"),
+        Index("ix_insider_moves_company_id_data_referencia", "company_id", "data_referencia"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    data_referencia: Mapped[date] = mapped_column(Date)
+    versao: Mapped[int]
+    data_entrega: Mapped[date | None] = mapped_column(Date)
+    protocolo_enet: Mapped[int | None] = mapped_column(BigInteger)
+    tipo_cargo: Mapped[str]
+    tipo_movimentacao: Mapped[str]
+    tipo_operacao: Mapped[str | None]
+    tipo_ativo: Mapped[str | None]
+    caracteristica: Mapped[str | None]
+    intermediario: Mapped[str | None]
+    data_movimentacao: Mapped[date | None] = mapped_column(Date)
+    quantidade: Mapped[Decimal] = mapped_column(Numeric(24, 4))
+    preco_unitario: Mapped[Decimal | None] = mapped_column(Numeric(20, 10))
+    volume: Mapped[Decimal | None] = mapped_column(Numeric(24, 6))
+    hash_linha: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Price(Base):
     """Cotação diária ajustada (pós-§17, trabalho P1 — preço-validador).
 
