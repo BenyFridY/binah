@@ -75,6 +75,10 @@ _CONTAS_DRE = (
     _Conta("lucro_liquido", "3.11", re.compile(r"lucro|preju", re.IGNORECASE)),
     _Conta("lucro_controladores", "3.11.01", re.compile(r"controladora", re.IGNORECASE)),
     _Conta("despesas_financeiras", "3.06.02", re.compile(r"despesas financeiras", re.IGNORECASE)),
+    # P3.3: alíquota efetiva do confronto guidancexrealizado (validado 2026-07-16:
+    # 88 empresas casam; bancos têm outra semântica nesses códigos → guarda).
+    _Conta("resultado_antes_tributos", "3.07", re.compile(r"antes dos tributos", re.IGNORECASE)),
+    _Conta("impostos", "3.08", re.compile(r"imposto de renda", re.IGNORECASE)),
 )
 
 # BP — posição (estoque, sem dt_ini_exerc).

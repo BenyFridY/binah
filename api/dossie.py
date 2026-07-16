@@ -26,13 +26,16 @@ from core.models import (
     MediaAsset,
     Promise,
     PromiseStatus,
+    PromiseTarget,
     RedFlag,
     ToneDrift,
     ToneScore,
     Transcript,
 )
 from core.textos import DISCLAIMER
+from extraction.guidance import SCHEMA_VERSAO_GUIDANCE
 from signals.computar_sinais import montar_pontos_tom
+from signals.guidance import Alvo, confrontar, formatar_alvo
 from signals.identidade import canonicalizar
 from signals.tom import estado_da_serie, preparar_pontos
 
@@ -284,19 +287,66 @@ def _corte_dormencia(mencoes: dict[int, str]) -> Tri | None:
     return _recua_tris(max(_tri_de_quando(m) for m in mencoes.values()), TRIMESTRES_VIVOS - 1)
 
 
-def promessas(sessao: Session, company: Company, versoes: Versoes) -> list[esquemas.Promessa]:
+def _confrontos_por_promessa(
+    sessao: Session, company: Company, versoes: Versoes, promise_ids: list[int]
+) -> dict[int, esquemas.ConfrontoPromessa]:
+    """Prometido x entregue (P3.3): alvo estruturado (passada 1) confrontado com as
+    séries do read-model de números. Determinístico; divergência não vira número."""
+    from api.numeros import coletar_series  # import local: evita ciclo em import-time
+
+    if not versoes.guidance or not promise_ids:
+        return {}
+    alvos = sessao.execute(
+        sa.select(PromiseTarget).where(
+            PromiseTarget.promise_id.in_(promise_ids),
+            PromiseTarget.schema_versao == SCHEMA_VERSAO_GUIDANCE,
+            PromiseTarget.versao_pipeline == versoes.guidance,
+            PromiseTarget.passada == 1,
+        )
+    ).scalars().all()
+    if not alvos:
+        return {}
+    series = coletar_series(sessao, company.id)
+    hoje = date.today()
+    confrontos: dict[int, esquemas.ConfrontoPromessa] = {}
+    for alvo_linha in alvos:
+        alvo = Alvo.do_payload(alvo_linha.payload)
+        confronto = confrontar(alvo, series, hoje, divergente=alvo_linha.divergencia)
+        confrontos[alvo_linha.promise_id] = esquemas.ConfrontoPromessa(
+            status=confronto.status,
+            alvo=formatar_alvo(alvo) if alvo.conta != "nao_mapeavel" else None,
+            realizado=None if confronto.realizado is None else float(confronto.realizado),
+            unidade=confronto.unidade,
+            periodo=confronto.periodo,
+            metodo=confronto.metodo,
+            motivo=confronto.motivo,
+        )
+    return confrontos
+
+
+def promessas(
+    sessao: Session, company: Company, versoes: Versoes, com_confronto: bool = False
+) -> list[esquemas.Promessa]:
     mencoes = _ultimas_mencoes(sessao, company.id, versoes)
     corte = _corte_dormencia(mencoes)
     itens: list[esquemas.Promessa] = []
-    for promessa in sessao.execute(
-        sa.select(Promise)
-        .where(
-            Promise.company_id == company.id,
-            Promise.vigente.is_(True),
-            Promise.versao_pipeline == versoes.sinais,
-        )
-        .order_by(Promise.metrica)
-    ).scalars():
+    linhas = list(
+        sessao.execute(
+            sa.select(Promise)
+            .where(
+                Promise.company_id == company.id,
+                Promise.vigente.is_(True),
+                Promise.versao_pipeline == versoes.sinais,
+            )
+            .order_by(Promise.metrica)
+        ).scalars()
+    )
+    confrontos = (
+        _confrontos_por_promessa(sessao, company, versoes, [p.id for p in linhas])
+        if com_confronto
+        else {}
+    )
+    for promessa in linhas:
         statuses = list(
             sessao.execute(
                 sa.select(PromiseStatus)
@@ -334,6 +384,7 @@ def promessas(sessao: Session, company: Company, versoes: Versoes) -> list[esque
                     pagina=promessa.pagina,
                     timestamp_inicio_seg=promessa.timestamp_inicio_seg,
                 ),
+                confronto=confrontos.get(promessa.id),
             )
         )
     return itens

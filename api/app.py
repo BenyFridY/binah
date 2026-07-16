@@ -136,7 +136,9 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
     @app.get("/api/empresas/{codigo_cvm}/promessas")
     def promessas(codigo_cvm: int) -> list[esquemas.Promessa]:
         with Session(engine) as sessao:
-            return dossie.promessas(sessao, _empresa(codigo_cvm, sessao), versoes)
+            return dossie.promessas(
+                sessao, _empresa(codigo_cvm, sessao), versoes, com_confronto=True
+            )
 
     @app.get("/api/empresas/{codigo_cvm}/red-flags")
     def red_flags(codigo_cvm: int, ativas: int = 0) -> list[esquemas.RedFlagItem]:

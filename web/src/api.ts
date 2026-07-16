@@ -70,6 +70,15 @@ export interface StatusPeriodo {
   status: string;
   valor: string | null;
 }
+export interface ConfrontoPromessa {
+  status: string; // cumprida | estourada | no_prazo | venceu_sem_dado | nao_confrontavel
+  alvo: string | null;
+  realizado: number | null;
+  unidade: string | null;
+  periodo: string | null;
+  metodo: string | null;
+  motivo: string | null;
+}
 export interface Promessa {
   metrica: string;
   texto_original: string;
@@ -79,6 +88,7 @@ export interface Promessa {
   dormente: boolean;
   historico: StatusPeriodo[];
   evidencia: Evidencia;
+  confronto: ConfrontoPromessa | null;
 }
 export interface RedFlagItem {
   tipo: string;

@@ -67,6 +67,7 @@ class Versoes:
     fonte: str  # extração de call de onde sai a citação do tom (Etapa 8)
     diff: str  # red_flags de mudanca_fator_risco (Etapa 9.2)
     fr: str  # extração de fato relevante (Etapa 6)
+    guidance: str = ""  # alvos estruturados de promessa (P3.3); "" = sem confronto
 
 
 class EloQuebrado(Exception):

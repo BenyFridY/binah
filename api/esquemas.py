@@ -89,6 +89,18 @@ class StatusPeriodo(BaseModel):
     valor: str | None
 
 
+class ConfrontoPromessa(BaseModel):
+    """Prometido x entregue (P3.3): veredito determinístico sobre o alvo estruturado."""
+
+    status: str  # cumprida | estourada | no_prazo | venceu_sem_dado | nao_confrontavel
+    alvo: str | None  # o prometido em uma linha humana; None quando não mapeável
+    realizado: float | None
+    unidade: str | None
+    periodo: str | None
+    metodo: str | None
+    motivo: str | None
+
+
 class Promessa(BaseModel):
     metrica: str
     texto_original: str
@@ -98,6 +110,7 @@ class Promessa(BaseModel):
     dormente: bool  # sem menção nos últimos 4 trimestres da própria empresa
     historico: list[StatusPeriodo]
     evidencia: Evidencia
+    confronto: ConfrontoPromessa | None = None  # só quando o alvo foi estruturado (P3.3)
 
 
 class RedFlagItem(BaseModel):

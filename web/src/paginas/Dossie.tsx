@@ -14,6 +14,7 @@ import {
 import {
   buscar,
   type Cabecalho,
+  type ConfrontoPromessa,
   type DetalheTom,
   type IndicadorNumero,
   type InsidersResposta,
@@ -83,6 +84,38 @@ function fmtPonto(valor: number, unidade: string): string {
   if (abs >= 1e9) return `R$ ${(valor / 1e9).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} bi`;
   if (abs >= 1e6) return `R$ ${(valor / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 0 })} mi`;
   return valor.toLocaleString("pt-BR");
+}
+
+// prometido × entregue (P3.3): realizado na unidade do alvo estruturado
+function fmtRealizado(valor: number, unidade: string | null): string {
+  const num = valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  if (unidade === "pct") return `${num}%`;
+  if (unidade === "brl_milhoes") return `R$ ${num} mi`;
+  if (unidade === "x") return `${num}x`;
+  return num;
+}
+
+const CHIP_CONFRONTO: Record<string, { classe: string; rotulo: string }> = {
+  cumprida: { classe: "completa", rotulo: "cumpriu" },
+  estourada: { classe: "media", rotulo: "estourou" },
+  no_prazo: { classe: "neutro", rotulo: "no prazo" },
+  venceu_sem_dado: { classe: "baixa", rotulo: "venceu sem dado" },
+};
+
+function renderConfronto(c: ConfrontoPromessa | null) {
+  if (!c || c.status === "nao_confrontavel" || !c.alvo) {
+    return <span className="nota" title={c?.motivo ?? undefined}>—</span>;
+  }
+  const chip = CHIP_CONFRONTO[c.status] ?? { classe: "neutro", rotulo: c.status };
+  return (
+    <span title={c.metodo ?? c.motivo ?? undefined}>
+      <span className={`chip ${chip.classe}`}>{chip.rotulo}</span>{" "}
+      <span className="nota">
+        {c.alvo}
+        {c.realizado != null && <> → entregue {fmtRealizado(c.realizado, c.unidade)}</>}
+      </span>
+    </span>
+  );
 }
 
 export function Dossie() {
@@ -562,6 +595,7 @@ export function Dossie() {
                   <th>promessa</th>
                   <th>feita em</th>
                   <th>status</th>
+                  <th>prometido × entregue</th>
                   <th>evidência</th>
                 </tr>
               </thead>
@@ -582,6 +616,7 @@ export function Dossie() {
                         {p.historico.map((h) => h.periodo).join(" → ")}
                       </span>
                     </td>
+                    <td>{renderConfronto(p.confronto)}</td>
                     <td>
                       {p.evidencia.link && (
                         <a href={p.evidencia.link} target="_blank" rel="noopener noreferrer">

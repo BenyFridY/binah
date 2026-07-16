@@ -38,6 +38,7 @@ from alerts.regras import (
 from core.config import Settings
 from core.models import Alert
 from extraction.fato_relevante import versao_pipeline as versao_pipeline_fr
+from extraction.guidance import versao_pipeline_guidance
 from ingestion.pipeline import registrar_carta_dlq, registrar_execucao, resolver_carta_dlq
 from signals.computar_diff_fre import versao_pipeline_diff
 from signals.computar_sinais import VERSAO_FONTE_PADRAO, versao_pipeline_sinais
@@ -72,6 +73,7 @@ def versoes_padrao(modelo: str) -> Versoes:
         fonte=VERSAO_FONTE_PADRAO,
         diff=versao_pipeline_diff(modelo),
         fr=versao_pipeline_fr(modelo),
+        guidance=versao_pipeline_guidance(modelo),
     )
 
 

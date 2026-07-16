@@ -630,6 +630,34 @@ class PromiseStatus(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class PromiseTarget(Base):
+    """Alvo estruturado de uma promessa (P3.3) — o LLM estrutura, o código confronta.
+
+    Mesma arquitetura de `extractions` (dupla passada §6.5, versao_pipeline
+    §7.4, payload = contrato Pydantic validado), mas com a PROMESSA como
+    origem — `extractions` exige documento|transcrição e aqui a unidade de
+    trabalho é a promessa já consolidada pela Etapa 9. Reprocessar com
+    prompt/modelo novo CONVIVE com o antigo; nada é deletado. O confronto
+    determinístico (signals/guidance.py) lê a passada 1 e trata divergência
+    como "aguarda revisão" — leitura instável não vira número publicado.
+    """
+
+    __tablename__ = "promise_targets"
+    __table_args__ = (
+        UniqueConstraint("promise_id", "schema_versao", "versao_pipeline", "passada"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    promise_id: Mapped[int] = mapped_column(ForeignKey("promises.id"))
+    schema_versao: Mapped[int]
+    versao_pipeline: Mapped[str]
+    passada: Mapped[int]
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    divergencia: Mapped[bool]
+    revisado_por: Mapped[str | None]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ToneDrift(Base):
     """Drift de tom por (evento, speaker canônico, dimensão) — Etapa 9 (desvio registrado).
 
