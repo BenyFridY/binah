@@ -207,6 +207,23 @@ def _eventos_dos_sinais(sessao: Session, versoes: Versoes) -> tuple[list[_Evento
             )
         )
 
+    from signals.insiders import eventos_insider
+
+    eventos_de_insider, sem_entrega = eventos_insider(sessao)
+    if sem_entrega:
+        excluidos["insider_venda_relevante:sem_data_entrega"] = sem_entrega
+    for insider in eventos_de_insider:
+        eventos.append(
+            _Evento(
+                tipo="insider_venda_relevante",
+                severidade="regua-v0",
+                company_id=insider.company_id,
+                codigo_cvm=insider.codigo_cvm,
+                empresa="",
+                ancora=insider.ancora,
+            )
+        )
+
     data_por_transcript = {
         transcript_id: event_date
         for transcript_id, event_date in sessao.execute(

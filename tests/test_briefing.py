@@ -301,6 +301,46 @@ def test_falha_de_provedor_vira_carta_dlq_e_rerun_resolve(banco: sa.Engine) -> N
         assert carta.resolvido_em is not None
 
 
+def test_venda_relevante_de_insider_entra_no_briefing_pela_entrega(banco: sa.Engine) -> None:
+    """CVM 44 (P2.2): formulário com venda relevante entregue ONTEM vira
+    evento do dia — âncora é a ENTREGA (quando o mercado soube), não o mês."""
+    from decimal import Decimal
+
+    from alerts.briefing import montar_briefing
+    from core.models import InsiderMove
+
+    ontem = HOJE - timedelta(days=1)
+    with Session(banco) as sessao, sessao.begin():
+        a, _b = _empresas(sessao)
+        carteira_id = _carteira(sessao, vivas=[a.id])
+        for tipo, quantidade, hash_linha in (
+            ("Saldo Inicial", "1000", "ins-1"),
+            ("Venda à vista", "400", "ins-2"),  # 40% do saldo — relevante (>= 20%)
+        ):
+            sessao.add(
+                InsiderMove(
+                    company_id=a.id,
+                    data_referencia=date(HOJE.year, HOJE.month, 1),
+                    versao=1,
+                    data_entrega=ontem,
+                    tipo_cargo="Diretor ou Vinculado",
+                    tipo_movimentacao=tipo,
+                    tipo_operacao=None,
+                    tipo_ativo="Ações",
+                    caracteristica="ON",
+                    quantidade=Decimal(quantidade),
+                    hash_linha=hash_linha,
+                    criado_em=AGORA,
+                )
+            )
+
+    briefing = montar_briefing(banco, data=HOJE, portfolio_id=carteira_id, base_url=BASE_URL)
+    assert briefing is not None
+    (evento,) = briefing.eventos
+    assert evento.categoria == "insider"
+    assert "40%" in evento.linha and "CVM 44" in evento.linha
+
+
 def test_preview_da_api_espelha_o_job(banco: sa.Engine) -> None:
     from fastapi.testclient import TestClient
 

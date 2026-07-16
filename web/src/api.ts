@@ -103,6 +103,27 @@ export interface PaginaDocumentos {
   pagina: number;
   itens: DocumentoItem[];
 }
+export interface InsiderMes {
+  mes: string;
+  cargo: string;
+  comprado: number;
+  vendido: number;
+  saldo_inicial: number | null;
+  pct_saldo_vendido: number | null;
+  data_entrega: string | null;
+  relevante: boolean;
+}
+export interface AchadoDizerFazer {
+  trimestre: string;
+  mes: string;
+  cargo: string;
+  pct_saldo_vendido: number;
+  confianca_media: number;
+}
+export interface InsidersResposta {
+  meses: InsiderMes[];
+  dizer_fazer: AchadoDizerFazer[];
+}
 export interface CarteiraResumo {
   id: number;
   nome: string;

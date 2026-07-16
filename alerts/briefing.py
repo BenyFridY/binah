@@ -176,6 +176,18 @@ def montar_briefing(
                 f"red flag nova: {flag.tipo.replace('_', ' ')} (severidade {flag.severidade})",
             )
 
+        from signals.insiders import eventos_insider
+
+        for insider in eventos_insider(sessao)[0]:
+            if insider.company_id in empresas and inicio.date() <= insider.ancora < fim.date():
+                _evento(
+                    insider.company_id,
+                    "insider",
+                    f"insiders: {insider.cargo} vendeu "
+                    f"{insider.pct_saldo_vendido * 100:.0f}% da posição no mês "
+                    f"(formulário CVM 44 entregue)",
+                )
+
         if not eventos:
             return None
         return Briefing(

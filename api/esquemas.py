@@ -126,6 +126,30 @@ class PaginaDocumentos(BaseModel):
     itens: list[DocumentoItem]
 
 
+class InsiderMes(BaseModel):
+    mes: str  # AAAA-MM-01
+    cargo: str
+    comprado: float
+    vendido: float
+    saldo_inicial: float | None
+    pct_saldo_vendido: float | None
+    data_entrega: str | None
+    relevante: bool  # régua v0: >= 20% do saldo no mês (≈P90 real)
+
+
+class AchadoDizerFazer(BaseModel):
+    trimestre: str
+    mes: str
+    cargo: str
+    pct_saldo_vendido: float
+    confianca_media: float  # tom da call do MESMO trimestre (régua vigente)
+
+
+class InsidersResposta(BaseModel):
+    meses: list[InsiderMes]
+    dizer_fazer: list[AchadoDizerFazer]
+
+
 class EventoBriefing(BaseModel):
     codigo_cvm: int
     nome_empresa: str

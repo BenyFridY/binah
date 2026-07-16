@@ -14,6 +14,7 @@ import {
   buscar,
   type Cabecalho,
   type DetalheTom,
+  type InsidersResposta,
   type PaginaDocumentos,
   type Promessa,
   type RedFlagItem,
@@ -42,6 +43,7 @@ export function Dossie() {
   const [tom, setTom] = useState<SerieTom | null>(null);
   const [promessas, setPromessas] = useState<Promessa[]>([]);
   const [flags, setFlags] = useState<RedFlagItem[]>([]);
+  const [insiders, setInsiders] = useState<InsidersResposta | null>(null);
   const [docs, setDocs] = useState<PaginaDocumentos | null>(null);
   const [filtroDoc, setFiltroDoc] = useState({ categoria: "", q: "", ano: "", pagina: 1 });
   const [filtroFlag, setFiltroFlag] = useState("recentes");
@@ -55,6 +57,7 @@ export function Dossie() {
     void buscar<SerieTom>(`/api/empresas/${codigoCvm}/tom`).then(setTom);
     void buscar<Promessa[]>(`/api/empresas/${codigoCvm}/promessas`).then(setPromessas);
     void buscar<RedFlagItem[]>(`/api/empresas/${codigoCvm}/red-flags`).then(setFlags);
+    void buscar<InsidersResposta>(`/api/empresas/${codigoCvm}/insiders`).then(setInsiders);
   }, [codigoCvm]);
   useEffect(() => {
     if (!codigoCvm) return;
@@ -183,6 +186,13 @@ export function Dossie() {
             desde {p.periodo_origem})
           </div>
         ))}
+        {(insiders?.dizer_fazer ?? []).map((a, i) => (
+          <div key={`i${i}`} className="achado critico">
+            <strong>Dizer vs fazer</strong> — no {a.trimestre}, o tom da call veio confiante
+            (média {a.confianca_media.toFixed(1)}) enquanto {a.cargo.toLowerCase()} vendia{" "}
+            {(a.pct_saldo_vendido * 100).toFixed(0)}% da própria posição no mês.
+          </div>
+        ))}
         {flagsRecentes.length > 0 && (
           <div className="achado alerta">
             <strong>
@@ -192,11 +202,14 @@ export function Dossie() {
             — detalhes na seção de red flags, abaixo.
           </div>
         )}
-        {drifts.length === 0 && trocas.length === 0 && flagsRecentes.length === 0 && (
-          <p className="achado">
-            <span className="ok">Nada fora do padrão nos últimos 12 meses.</span>
-          </p>
-        )}
+        {drifts.length === 0 &&
+          trocas.length === 0 &&
+          flagsRecentes.length === 0 &&
+          (insiders?.dizer_fazer ?? []).length === 0 && (
+            <p className="achado">
+              <span className="ok">Nada fora do padrão nos últimos 12 meses.</span>
+            </p>
+          )}
       </section>
 
       <section className="secao">
@@ -434,6 +447,53 @@ export function Dossie() {
               </div>
             ))}
           </>
+        )}
+      </section>
+
+      <section className="secao">
+        <div className="eyebrow">cvm 44 · dizer vs fazer</div>
+        <h2>O que os insiders fizeram</h2>
+        <p className="explica">
+          Todo mês a empresa reporta à CVM quanto a diretoria, os conselhos e o
+          controlador compraram e venderam das próprias ações (Resolução 44).{" "}
+          <strong>Relevante</strong> = o grupo vendeu 20% ou mais da posição no mês (topo
+          da distribuição histórica da B3). O cruzamento que importa: management confiante
+          na call enquanto vende a própria posição.
+        </p>
+        {(insiders?.meses ?? []).filter((m) => m.comprado > 0 || m.vendido > 0).length ===
+        0 ? (
+          <p className="nota">Nenhuma movimentação de insiders registrada no período.</p>
+        ) : (
+          <table className="lista">
+            <thead>
+              <tr>
+                <th>mês</th>
+                <th>grupo</th>
+                <th>comprado</th>
+                <th>vendido</th>
+                <th>% do saldo</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {(insiders?.meses ?? [])
+                .filter((m) => m.comprado > 0 || m.vendido > 0)
+                .map((m, i) => (
+                  <tr key={i}>
+                    <td style={{ whiteSpace: "nowrap" }}>{m.mes.slice(0, 7)}</td>
+                    <td>{m.cargo.replace(" ou Vinculado", "")}</td>
+                    <td>{m.comprado > 0 ? m.comprado.toLocaleString("pt-BR") : "—"}</td>
+                    <td>{m.vendido > 0 ? m.vendido.toLocaleString("pt-BR") : "—"}</td>
+                    <td>
+                      {m.pct_saldo_vendido != null
+                        ? `${(m.pct_saldo_vendido * 100).toFixed(1).replace(".", ",")}%`
+                        : "—"}
+                    </td>
+                    <td>{m.relevante && <span className="chip alta">relevante</span>}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
         )}
       </section>
 

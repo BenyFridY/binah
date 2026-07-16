@@ -437,6 +437,65 @@ def documentos(
     )
 
 
+LIMIAR_CONFIANCA_DIZER_FAZER = 4.0  # média de confiança na call do trimestre
+
+
+def insiders(
+    sessao: Session,
+    company: Company,
+    versoes: Versoes,
+    seed: SeedSpeakers,
+    *,
+    meses: int = 24,
+) -> esquemas.InsidersResposta:
+    """CVM 44 no dossiê + cruzamento "dizer vs fazer": venda relevante no MESMO
+    trimestre em que o tom da call veio confiante (reusa serie_de_tom — a
+    mesma régua vigente do resto do produto)."""
+    from signals.insiders import resumo_insiders
+
+    resumo = resumo_insiders(sessao, company.id, meses=meses)
+    serie = serie_de_tom(sessao, company, versoes, seed)
+    confianca_por_tri: dict[str, list[int]] = {}
+    for ponto in serie.serie:
+        confianca_por_tri.setdefault(ponto.periodo, []).append(ponto.confianca)
+
+    achados: list[esquemas.AchadoDizerFazer] = []
+    for mes_insider in resumo:
+        if not mes_insider.relevante:
+            continue
+        trimestre = f"{mes_insider.mes.year}T{(mes_insider.mes.month - 1) // 3 + 1}"
+        notas = confianca_por_tri.get(trimestre)
+        if not notas:
+            continue
+        media = sum(notas) / len(notas)
+        if media >= LIMIAR_CONFIANCA_DIZER_FAZER:
+            achados.append(
+                esquemas.AchadoDizerFazer(
+                    trimestre=trimestre,
+                    mes=mes_insider.mes.isoformat(),
+                    cargo=mes_insider.cargo,
+                    pct_saldo_vendido=mes_insider.pct_saldo_vendido or 0.0,
+                    confianca_media=media,
+                )
+            )
+    return esquemas.InsidersResposta(
+        meses=[
+            esquemas.InsiderMes(
+                mes=m.mes.isoformat(),
+                cargo=m.cargo,
+                comprado=float(m.comprado),
+                vendido=float(m.vendido),
+                saldo_inicial=float(m.saldo_inicial) if m.saldo_inicial is not None else None,
+                pct_saldo_vendido=m.pct_saldo_vendido,
+                data_entrega=m.data_entrega.isoformat() if m.data_entrega else None,
+                relevante=m.relevante,
+            )
+            for m in resumo
+        ],
+        dizer_fazer=achados,
+    )
+
+
 def cabecalho(
     sessao: Session, company: Company, versoes: Versoes, hoje: date | None = None
 ) -> esquemas.Cabecalho:

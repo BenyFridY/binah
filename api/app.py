@@ -113,6 +113,11 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
                 raise HTTPException(status_code=404, detail="tom sem payload para este speaker")
             return detalhe
 
+    @app.get("/api/empresas/{codigo_cvm}/insiders")
+    def insiders(codigo_cvm: int, meses: int = 24) -> esquemas.InsidersResposta:
+        with Session(engine) as sessao:
+            return dossie.insiders(sessao, _empresa(codigo_cvm, sessao), versoes, seed, meses=meses)
+
     @app.get("/api/empresas/{codigo_cvm}/promessas")
     def promessas(codigo_cvm: int) -> list[esquemas.Promessa]:
         with Session(engine) as sessao:
