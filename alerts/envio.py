@@ -18,6 +18,7 @@ from typing import Protocol
 import httpx
 
 from core.models import Alert
+from core.textos import DISCLAIMER
 
 _RESEND_URL = "https://api.resend.com/emails"
 
@@ -72,11 +73,8 @@ def render_email(
             f'<p><a href="{html.escape(url_util, quote=True)}">útil</a> · '
             f'<a href="{html.escape(url_inutil, quote=True)}">não útil</a></p>'
         )
-    blocos_html.append(
-        "<p style='color:#777;font-size:12px'>Este material é analítico e não "
-        "constitui recomendação de investimento.</p>"
-    )
-    linhas_texto.append("Este material é analítico e não constitui recomendação de investimento.")
+    blocos_html.append(f"<p style='color:#777;font-size:12px'>{html.escape(DISCLAIMER)}</p>")
+    linhas_texto.append(DISCLAIMER)
 
     return EmailAlerta(
         para=[],  # preenchido pelo job (destinatários são config, não conteúdo)

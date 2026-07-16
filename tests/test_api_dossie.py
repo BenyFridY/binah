@@ -1,0 +1,507 @@
+"""Etapa 11, ciclo 11.1 — read-model do dossiê §16.1 (API FastAPI).
+
+A API NUNCA recomputa sinal em request: serve as tabelas persistidas com as
+réguas vigentes (filtro duplo versao_pipeline + vigente). A série de tom reusa
+as MESMAS funções puras do job (preparar_pontos/estado_da_serie) — dedup e
+identidade nunca divergem do sinal. TestClient hermético.
+"""
+
+from datetime import UTC, date, datetime
+
+import pytest
+import sqlalchemy as sa
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from core.models import (
+    CorporateEvent,
+    Document,
+    Extraction,
+    FreDoc,
+    MediaAsset,
+    Promise,
+    PromiseStatus,
+    RedFlag,
+    ToneDrift,
+    ToneScore,
+    Transcript,
+)
+from extraction.schemas import (
+    AvaliacaoDimensaoLocalizada,
+    ExtracaoCall,
+    Participante,
+    TomSpeakerLocalizado,
+    TrechoCall,
+)
+from signals.computar_diff_fre import versao_pipeline_diff
+from signals.computar_sinais import VERSAO_FONTE_PADRAO, versao_pipeline_sinais
+from signals.identidade import carregar_seed_speakers
+
+pytestmark = pytest.mark.integration
+
+VERSAO_SINAIS_ATUAL = versao_pipeline_sinais(VERSAO_FONTE_PADRAO, carregar_seed_speakers()[0])
+VERSAO_DIFF_ATUAL = versao_pipeline_diff("claude-sonnet-5")
+AGORA = datetime(2026, 7, 16, 12, 0, tzinfo=UTC)
+
+
+def _cliente(banco: sa.Engine) -> TestClient:
+    from api.app import criar_app
+    from core.config import Settings
+
+    return TestClient(criar_app(banco, settings=Settings()))
+
+
+def _empresa(sessao: Session) -> tuple[int, int]:
+    from core.models import Company
+
+    c = sessao.execute(sa.select(Company).order_by(Company.id)).scalars().first()
+    assert c is not None
+    return c.id, c.codigo_cvm
+
+
+def _call(
+    sessao: Session,
+    company_id: int,
+    *,
+    titulo: str | None,
+    url: str,
+    fonte: str = "youtube",
+    idioma: str | None = "pt",
+    origem: str = "propria",
+    event_date: date | None = None,
+    degradada: bool = False,
+) -> int:
+    ma = MediaAsset(
+        company_id=company_id,
+        tipo="call_video",
+        fonte=fonte,
+        url_origem=url,
+        titulo=titulo,
+        idioma=idioma,
+        event_date=event_date,
+        status="transcrito",
+        criado_em=AGORA,
+    )
+    sessao.add(ma)
+    sessao.flush()
+    t = Transcript(
+        media_asset_id=ma.id,
+        origem=origem,
+        modelo_transcricao="whisperx-large-v3",
+        versao_pipeline="asr-v1",
+        texto="t",
+        segments=[],
+        diarizado=True,
+        fonte_degradada=degradada,
+        criado_em=AGORA,
+    )
+    sessao.add(t)
+    sessao.flush()
+    return t.id
+
+
+def _tone(
+    sessao: Session,
+    company_id: int,
+    transcript_id: int,
+    speaker: str,
+    *,
+    versao: str = VERSAO_FONTE_PADRAO,
+    degradado: bool = False,
+) -> None:
+    sessao.add(
+        ToneScore(
+            company_id=company_id,
+            transcript_id=transcript_id,
+            speaker=speaker,
+            event_type="tri",
+            dim_confianca=4,
+            dim_hedging=2,
+            dim_evasao=2,
+            dim_especificidade=4,
+            incerto=False,
+            fonte_degradada=degradado,
+            versao_pipeline=versao,
+            data_evento=None,
+            data_entrega=AGORA,
+            criado_em=AGORA,
+        )
+    )
+
+
+def test_saude_lista_reguas_e_empresas_do_universo(banco: sa.Engine) -> None:
+    cliente = _cliente(banco)
+    saude = cliente.get("/api/saude").json()
+    assert saude["ok"] is True
+    assert set(saude["versoes"]) == {"sinais", "fonte", "diff", "fr"}
+
+    empresas = cliente.get("/api/empresas").json()
+    nomes = {e["nome_pregao"] for e in empresas}
+    assert any("PETRO" in n or "PETRÓLEO" in n for n in nomes)
+    assert {"codigo_cvm", "setor", "situacao", "na_carteira"} <= set(empresas[0])
+
+
+def test_dossie_cabecalho_com_situacao_ultima_atualizacao_e_disclaimer(
+    banco: sa.Engine,
+) -> None:
+    """§16.1(1): situação cadastral da CVM + última atualização por fonte +
+    o disclaimer FIXO (a MESMA string do e-mail — core/textos.py)."""
+    from core.textos import DISCLAIMER
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        sessao.add(
+            Document(
+                company_id=company_id,
+                protocolo_enet=900101,
+                categoria="Fato Relevante",
+                data_entrega=datetime(2026, 7, 15, 3, 0, tzinfo=UTC),
+                versao=1,
+                link_download="https://www.rad.cvm.gov.br/doc?p=900101",
+                status="descoberto",
+            )
+        )
+
+    resposta = _cliente(banco).get(f"/api/empresas/{codigo}/dossie")
+    assert resposta.status_code == 200
+    corpo = resposta.json()
+    assert corpo["situacao"]
+    assert corpo["ultima_atualizacao"]["documentos"] is not None
+    assert corpo["disclaimer"] == DISCLAIMER
+
+    assert _cliente(banco).get("/api/empresas/999999/dossie").status_code == 404
+
+
+def test_tom_serie_dedup_por_periodo_regua_vigente_e_quarentena_contada(
+    banco: sa.Engine,
+) -> None:
+    """Captura dupla do MESMO trimestre (EN + PT) vira UM ponto (preferência
+    PT — dedup do job via preparar_pontos); régua antiga não entra; transcript
+    sem período vira contagem de quarentena, nunca silêncio."""
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        t_en = _call(sessao, company_id, titulo="1Q26 Earnings Call", url="https://y/en1", idioma="en")
+        t_pt = _call(sessao, company_id, titulo="Teleconferência 1T26", url="https://y/pt1")
+        t_old = _call(sessao, company_id, titulo="Teleconferência 4T25", url="https://y/pt0")
+        t_sem = _call(sessao, company_id, titulo="Áudio sem trimestre", url="https://y/x")
+        for t in (t_en, t_pt, t_old):
+            _tone(sessao, company_id, t, "Paulo Sousa")
+        _tone(sessao, company_id, t_sem, "Paulo Sousa")
+        # régua antiga convive no banco e NÃO pode aparecer
+        _tone(sessao, company_id, t_pt, "Fantasma", versao="call-v0/antigo")
+
+    corpo = _cliente(banco).get(f"/api/empresas/{codigo}/tom").json()
+    periodos = [p["periodo"] for p in corpo["serie"]]
+    assert periodos == ["2025T4", "2026T1"]  # ordenado; 1 ponto por período
+    ponto_2026 = corpo["serie"][-1]
+    assert ponto_2026["idioma"] == "pt"  # PT venceu o dedup
+    assert ponto_2026["speaker"] == "Paulo Sousa"
+    assert {"confianca", "hedging", "evasao", "especificidade"} <= set(ponto_2026)
+    assert corpo["quarentenas"] == 1
+    assert "Fantasma" not in {p["speaker"] for p in corpo["serie"]}
+    assert corpo["estado"] in {"ok", "em_formacao", "degradado"}
+
+
+def test_tom_marcadores_troca_speaker_troca_fonte_e_drift_confirmado(
+    banco: sa.Engine,
+) -> None:
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        t1 = _call(sessao, company_id, titulo="3T25", url="https://y/a")
+        t2 = _call(
+            sessao,
+            company_id,
+            titulo="4T25",
+            url="https://y/b",
+            origem="mz",
+            degradada=True,
+        )
+        _tone(sessao, company_id, t1, "Paulo Sousa")
+        _tone(sessao, company_id, t2, "Paulo Sousa", degradado=True)
+        sessao.add(
+            CorporateEvent(
+                company_id=company_id,
+                tipo="troca_porta_voz_saida",
+                periodo="4T25",
+                descricao="Carlos Mendes deixou a série",
+                referencia="saida:carlos mendes",
+                status="detectado",
+                vigente=True,
+                versao_pipeline=VERSAO_SINAIS_ATUAL,
+                criado_em=AGORA,
+            )
+        )
+        sessao.add(
+            ToneDrift(
+                company_id=company_id,
+                transcript_id=t2,
+                speaker="Paulo Sousa",
+                cargo=None,
+                dimensao="hedging",
+                periodo="2025T4",
+                event_type="tri",
+                nota=4,
+                media_baseline=2.0,
+                sigma=0.5,
+                n_baseline=8,
+                tier_baseline="mesmo_tipo",
+                z=4.0,
+                threshold=2.0,
+                drift=True,
+                confirmado=True,
+                prev_transcript_id=t1,
+                ponto_incerto=False,
+                ponto_degradado=True,
+                dedup_speakers=False,
+                vigente=True,
+                versao_pipeline=VERSAO_SINAIS_ATUAL,
+                criado_em=AGORA,
+            )
+        )
+
+    corpo = _cliente(banco).get(f"/api/empresas/{codigo}/tom").json()
+    tipos = {m["tipo"] for m in corpo["marcadores"]}
+    assert tipos == {"troca_speaker", "troca_fonte", "drift_confirmado"}
+    drift = next(m for m in corpo["marcadores"] if m["tipo"] == "drift_confirmado")
+    assert "hedging" in drift["descricao"] and "Paulo Sousa" in drift["descricao"]
+
+
+def test_tom_detalhe_clicavel_traz_trecho_por_dimensao_e_link_com_timestamp(
+    banco: sa.Engine,
+) -> None:
+    """§16.1: todo insight clicável abre o trecho na fonte — a citação mora no
+    payload da extração; link de YouTube ganha âncora &t=."""
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        t1 = _call(
+            sessao, company_id, titulo="1T26", url="https://www.youtube.com/watch?v=q1"
+        )
+        _tone(sessao, company_id, t1, "Paulo Sousa")
+
+        def dim(nota: int, ts: float) -> AvaliacaoDimensaoLocalizada:
+            return AvaliacaoDimensaoLocalizada(
+                justificativa="densidade de qualificadores",
+                trecho=TrechoCall(texto="esperamos, se o mercado permitir", timestamp_inicio_seg=ts),
+                nota=nota,
+            )
+
+        extracao = ExtracaoCall(
+            participantes=[Participante(nome="Paulo Sousa", cargo="DP", speaker_label="SPEAKER_00")],
+            guidances=[],
+            qa=[],
+            tom_por_speaker=[
+                TomSpeakerLocalizado(
+                    speaker_label="SPEAKER_00",
+                    confianca=dim(4, 100.0),
+                    hedging=dim(2, 734.0),
+                    evasao=dim(2, 200.0),
+                    especificidade=dim(4, 300.0),
+                )
+            ],
+            mencoes_alavancagem=[],
+            red_flags_candidatas=[],
+        )
+        sessao.add(
+            Extraction(
+                transcript_id=t1,
+                schema_type="call",
+                schema_versao=1,
+                versao_pipeline=VERSAO_FONTE_PADRAO,
+                passada=1,
+                payload=extracao.model_dump(mode="json"),
+                divergencia=False,
+                criado_em=AGORA,
+            )
+        )
+
+    corpo = _cliente(banco).get(
+        f"/api/empresas/{codigo}/tom/{t1}/speakers/Paulo Sousa"
+    ).json()
+    assert corpo["dimensoes"]["hedging"]["trecho"] == "esperamos, se o mercado permitir"
+    assert corpo["dimensoes"]["hedging"]["timestamp_inicio_seg"] == 734.0
+    assert corpo["link"] == "https://www.youtube.com/watch?v=q1"
+
+
+def test_empresa_sem_calls_devolve_serie_vazia_sem_erro(banco: sa.Engine) -> None:
+    """91/96 empresas não têm cobertura de calls — o dossiê declara, não quebra."""
+    from core.models import Company
+
+    with Session(banco) as sessao:
+        codigo = sessao.execute(
+            sa.select(Company.codigo_cvm).order_by(Company.id.desc())
+        ).scalars().first()
+    corpo = _cliente(banco).get(f"/api/empresas/{codigo}/tom").json()
+    assert corpo["serie"] == []
+    assert corpo["estado"] == "em_formacao"
+
+
+def test_promessas_com_status_atual_historico_e_evidencia_linkada(banco: sa.Engine) -> None:
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        t1 = _call(sessao, company_id, titulo="2T24", url="https://www.youtube.com/watch?v=pr1")
+        p = Promise(
+            company_id=company_id,
+            metrica="entregas",
+            texto_original="entregar 12 mil unidades",
+            transcript_origem_id=t1,
+            trecho="entregar 12 mil unidades",
+            timestamp_inicio_seg=90.0,
+            periodo_origem="2024T2",
+            vigente=True,
+            versao_pipeline=VERSAO_SINAIS_ATUAL,
+            criado_em=AGORA,
+        )
+        sessao.add(p)
+        sessao.flush()
+        for periodo, status in (("2024T3", "pendente"), ("2025T1", "abandonada_silenciosamente")):
+            sessao.add(
+                PromiseStatus(
+                    promise_id=p.id,
+                    periodo=periodo,
+                    status=status,
+                    detalhe=None,
+                    vigente=True,
+                    versao_pipeline=VERSAO_SINAIS_ATUAL,
+                    criado_em=AGORA,
+                )
+            )
+
+    corpo = _cliente(banco).get(f"/api/empresas/{codigo}/promessas").json()
+    (item,) = corpo
+    assert item["metrica"] == "entregas"
+    assert item["status_atual"] == "abandonada_silenciosamente"
+    assert [h["periodo"] for h in item["historico"]] == ["2024T3", "2025T1"]
+    assert item["evidencia"]["link"] == "https://www.youtube.com/watch?v=pr1&t=90s"
+
+
+def test_red_flags_ativas_com_fallback_de_periodo_e_link_por_origem(banco: sa.Engine) -> None:
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        fre = FreDoc(
+            company_id=company_id,
+            dt_refer=date(2024, 12, 31),
+            versao=1,
+            id_doc=888001,
+            dt_receb=datetime(2026, 7, 10, 12, 0, tzinfo=UTC),
+            link_download="https://www.rad.cvm.gov.br/fre?d=888001",
+            status="parseado",
+            criado_em=AGORA,
+        )
+        sessao.add(fre)
+        sessao.flush()
+        sessao.add(
+            RedFlag(
+                company_id=company_id,
+                tipo="mudanca_fator_risco",
+                severidade="media",
+                fre_doc_origem_id=fre.id,
+                trecho="[2025] risco novo…",
+                referencia="2024->2025:beef",
+                ativa=True,
+                periodo_abertura="2025",
+                vigente=True,
+                versao_pipeline=VERSAO_DIFF_ATUAL,
+                criado_em=AGORA,
+            )
+        )
+        sessao.add(
+            RedFlag(
+                company_id=company_id,
+                tipo="promessa_abandonada",
+                severidade="alta",
+                transcript_origem_id=_call(
+                    sessao, company_id, titulo="1T25", url="https://y/fr2"
+                ),
+                trecho="meta sumiu",
+                referencia="margem",
+                ativa=False,  # resolvida: só aparece sem ?ativas=1
+                periodo_abertura="2025T1",
+                periodo_resolucao="2025T3",
+                vigente=True,
+                versao_pipeline=VERSAO_SINAIS_ATUAL,
+                criado_em=AGORA,
+            )
+        )
+
+    cliente = _cliente(banco)
+    ativas = cliente.get(f"/api/empresas/{codigo}/red-flags", params={"ativas": 1}).json()
+    (flag,) = ativas
+    assert flag["tipo"] == "mudanca_fator_risco"
+    assert flag["quando"] == "2025"  # fallback: sem data_abertura, mostra período
+    assert flag["link"] == "https://www.rad.cvm.gov.br/fre?d=888001"
+
+    todas = cliente.get(f"/api/empresas/{codigo}/red-flags").json()
+    assert {f["tipo"] for f in todas} == {"mudanca_fator_risco", "promessa_abandonada"}
+
+
+def test_documentos_filtra_pagina_e_expoe_cadeia_de_versoes_e_fre(banco: sa.Engine) -> None:
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        docs = []
+        for i, (categoria, assunto) in enumerate(
+            [
+                ("Fato Relevante", "Aquisição da unidade X"),
+                ("Fato Relevante", "Guidance 2026"),
+                ("Comunicado ao Mercado", "Esclarecimento sobre notícia"),
+            ]
+        ):
+            d = Document(
+                company_id=company_id,
+                protocolo_enet=910000 + i,
+                categoria=categoria,
+                assunto=assunto,
+                data_entrega=datetime(2026, 7, 10 + i, 3, 0, tzinfo=UTC),
+                versao=1,
+                link_download=f"https://rad/doc{i}",
+                status="descoberto",
+            )
+            sessao.add(d)
+            docs.append(d)
+        sessao.flush()
+        docs[0].substituido_por_id = docs[1].id  # cadeia de versão visível
+        sessao.add(
+            FreDoc(
+                company_id=company_id,
+                dt_refer=date(2025, 12, 31),
+                versao=3,
+                id_doc=888002,
+                dt_receb=datetime(2026, 7, 14, 12, 0, tzinfo=UTC),
+                link_download="https://rad/fre2",
+                status="parseado",
+                criado_em=AGORA,
+            )
+        )
+
+    cliente = _cliente(banco)
+    pagina = cliente.get(f"/api/empresas/{codigo}/documentos").json()
+    assert pagina["total"] == 4  # 3 IPE + 1 FRE na mesma linha do tempo
+    categorias = {i["categoria"] for i in pagina["itens"]}
+    assert "FRE" in categorias
+    substituido = next(i for i in pagina["itens"] if i["assunto"] == "Aquisição da unidade X")
+    assert substituido["substituido"] is True
+
+    so_fr = cliente.get(
+        f"/api/empresas/{codigo}/documentos", params={"categoria": "Fato Relevante"}
+    ).json()
+    assert so_fr["total"] == 2
+    busca = cliente.get(f"/api/empresas/{codigo}/documentos", params={"q": "guidance"}).json()
+    assert busca["total"] == 1 and busca["itens"][0]["assunto"] == "Guidance 2026"
+
+
+def test_app_serve_spa_com_fallback_quando_dist_existe(
+    banco: sa.Engine, tmp_path: object
+) -> None:
+    """Build do web/ servido pelo próprio FastAPI: rota profunda desconhecida
+    devolve o index.html (SPA), mas /api continua API."""
+    from pathlib import Path
+
+    from api.app import criar_app
+    from core.config import Settings
+
+    dist = Path(str(tmp_path)) / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html><body>analista-spa</body></html>", encoding="utf-8")
+    app = criar_app(banco, settings=Settings(), dist_dir=dist)
+    cliente = TestClient(app)
+    assert "analista-spa" in cliente.get("/empresas/9512").text
+    assert cliente.get("/api/saude").json()["ok"] is True

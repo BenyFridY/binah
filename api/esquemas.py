@@ -1,0 +1,120 @@
+"""DTOs de resposta da API do dossiê (§16.1) — o contrato que o pytest congela.
+
+Frontend (web/) espelha estes shapes em src/tipos.ts; mudar aqui é mudar o
+contrato — os testes de tests/test_api_*.py existem para acusar.
+"""
+
+from pydantic import BaseModel
+
+
+class Saude(BaseModel):
+    ok: bool
+    versoes: dict[str, str]
+
+
+class EmpresaResumo(BaseModel):
+    codigo_cvm: int
+    nome_pregao: str
+    setor: str | None
+    situacao: str
+    na_carteira: bool
+
+
+class Cabecalho(BaseModel):
+    codigo_cvm: int
+    nome_pregao: str
+    setor: str | None
+    situacao: str
+    ultima_atualizacao: dict[str, str | None]  # por fonte (documentos, fre, tom, red_flags)
+    contagens: dict[str, int]
+    disclaimer: str
+
+
+class PontoSerie(BaseModel):
+    transcript_id: int
+    periodo: str
+    event_type: str
+    speaker: str
+    cargo: str | None
+    confianca: int
+    hedging: int
+    evasao: int
+    especificidade: int
+    incerto: bool
+    degradado: bool
+    origem: str | None  # propria | mz | ri | ipe (§4.4.4)
+    idioma: str | None
+
+
+class Marcador(BaseModel):
+    tipo: str  # troca_speaker | troca_fonte | drift_confirmado
+    periodo: str | None
+    descricao: str
+
+
+class SerieTom(BaseModel):
+    serie: list[PontoSerie]
+    marcadores: list[Marcador]
+    quarentenas: int  # transcripts sem período derivável — visíveis, nunca mudos
+    estado: str  # ok | em_formacao | degradado (§7.7)
+
+
+class DimensaoDetalhe(BaseModel):
+    nota: int
+    justificativa: str
+    trecho: str
+    timestamp_inicio_seg: float
+
+
+class DetalheTom(BaseModel):
+    speaker: str
+    link: str | None
+    dimensoes: dict[str, DimensaoDetalhe]
+
+
+class Evidencia(BaseModel):
+    trecho: str | None
+    link: str | None
+    pagina: int | None
+    timestamp_inicio_seg: float | None
+
+
+class StatusPeriodo(BaseModel):
+    periodo: str
+    status: str
+    valor: str | None
+
+
+class Promessa(BaseModel):
+    metrica: str
+    texto_original: str
+    prazo_declarado: str | None
+    periodo_origem: str
+    status_atual: str
+    historico: list[StatusPeriodo]
+    evidencia: Evidencia
+
+
+class RedFlagItem(BaseModel):
+    tipo: str
+    severidade: str
+    quando: str  # data_abertura ISO ou, sem data, o período de abertura
+    trecho: str | None
+    link: str | None
+    ativa: bool
+
+
+class DocumentoItem(BaseModel):
+    data_entrega: str
+    categoria: str
+    tipo: str | None
+    assunto: str | None
+    versao: int
+    substituido: bool
+    link: str
+
+
+class PaginaDocumentos(BaseModel):
+    total: int
+    pagina: int
+    itens: list[DocumentoItem]

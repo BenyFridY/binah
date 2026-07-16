@@ -26,6 +26,7 @@ Desenho (registrado no plano aprovado da etapa):
 """
 
 import argparse
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -52,6 +53,7 @@ from core.models import (
 from ingestion.pipeline import registrar_carta_dlq, registrar_execucao, resolver_carta_dlq
 from signals.identidade import (
     ORIGEM_NAO_MAPEADO,
+    Identidade,
     canonicalizar,
     carregar_seed_speakers,
 )
@@ -120,6 +122,50 @@ def _periodo_do_evento(titulo: str | None, data: Any) -> tuple[Periodo | None, b
     return None, False
 
 
+def montar_pontos_tom(
+    linhas: Iterable[tuple[ToneScore, str | None, Any, str | None]],
+    identidades: Mapping[str, Identidade],
+) -> tuple[list[PontoTom], list[int], list[int]]:
+    """(ToneScore, titulo, event_date, idioma) → série de PontoTom.
+
+    Compartilhado entre o job de sinais e o read-model do dossiê (§16.1):
+    período do título com fallback de data e identidade canônica IDÊNTICOS —
+    a tela nunca diverge do sinal. Retorna (pontos, quarentenas,
+    discrepancias) com transcript_ids possivelmente repetidos (chamador
+    deduplica como precisar).
+    """
+    pontos: list[PontoTom] = []
+    quarentenas: list[int] = []
+    discrepancias: list[int] = []
+    for score, titulo, data, idioma in linhas:
+        periodo, discrepante = _periodo_do_evento(titulo, data)
+        if periodo is None:
+            quarentenas.append(score.transcript_id)
+            continue
+        if discrepante:
+            discrepancias.append(score.transcript_id)
+        identidade = identidades[score.speaker]
+        pontos.append(
+            PontoTom(
+                transcript_id=score.transcript_id,
+                periodo=periodo,
+                event_type=score.event_type,
+                speaker=identidade.canonico,
+                cargo=identidade.cargo,
+                notas={
+                    "confianca": score.dim_confianca,
+                    "hedging": score.dim_hedging,
+                    "evasao": score.dim_evasao,
+                    "especificidade": score.dim_especificidade,
+                },
+                incerto=score.incerto,
+                degradado=score.fonte_degradada,
+                idioma=idioma,
+            )
+        )
+    return pontos, quarentenas, discrepancias
+
+
 def _carregar_empresas(
     engine: sa.Engine,
     versao_fonte: str,
@@ -181,35 +227,7 @@ def _carregar_empresas(
             {nome for nome, ident in identidades.items() if ident.origem == ORIGEM_NAO_MAPEADO}
         )
 
-        pontos: list[PontoTom] = []
-        quarentenas: list[int] = []
-        discrepancias: list[int] = []
-        for score, titulo, data, idioma in tone_da_empresa:
-            periodo, discrepante = _periodo_do_evento(titulo, data)
-            if periodo is None:
-                quarentenas.append(score.transcript_id)
-                continue
-            if discrepante:
-                discrepancias.append(score.transcript_id)
-            identidade = identidades[score.speaker]
-            pontos.append(
-                PontoTom(
-                    transcript_id=score.transcript_id,
-                    periodo=periodo,
-                    event_type=score.event_type,
-                    speaker=identidade.canonico,
-                    cargo=identidade.cargo,
-                    notas={
-                        "confianca": score.dim_confianca,
-                        "hedging": score.dim_hedging,
-                        "evasao": score.dim_evasao,
-                        "especificidade": score.dim_especificidade,
-                    },
-                    incerto=score.incerto,
-                    degradado=score.fonte_degradada,
-                    idioma=idioma,
-                )
-            )
+        pontos, quarentenas, discrepancias = montar_pontos_tom(tone_da_empresa, identidades)
 
         eventos: list[EventoCall] = []
         guidances: list[GuidanceObservada] = []

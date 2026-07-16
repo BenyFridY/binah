@@ -1,0 +1,160 @@
+"""App do produto (Etapa 11) — API do dossiê §16.1 + SPA (web/dist) + feedback.
+
+Piloto: uvicorn em 127.0.0.1, sem auth — auth/RLS/cifra de carteira são
+pendência pré-deploy registrada (§7.8). Factory testável (precedente
+alerts/painel.criar_painel).
+
+Uso: uv run python -m api.app  (http://127.0.0.1:8000)
+"""
+
+from pathlib import Path
+
+import sqlalchemy as sa
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
+
+from alerts.gerar_alertas import versoes_padrao
+from api import dossie, esquemas
+from core.config import Settings
+from core.models import Company, PortfolioPosition
+from signals.identidade import carregar_seed_speakers
+
+_DIST_PADRAO = Path(__file__).resolve().parent.parent / "web" / "dist"
+
+
+def criar_app(
+    engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = None
+) -> FastAPI:
+    app = FastAPI(title="Analista B3 — dossiê (piloto)")
+    versoes = versoes_padrao(settings.extraction_modelo)
+    seed = carregar_seed_speakers()[1]
+
+    def _empresa(codigo_cvm: int, sessao: Session) -> Company:
+        company = sessao.execute(
+            sa.select(Company).where(Company.codigo_cvm == codigo_cvm)
+        ).scalar_one_or_none()
+        if company is None:
+            raise HTTPException(status_code=404, detail="empresa fora do universo")
+        return company
+
+    @app.get("/api/saude")
+    def saude() -> esquemas.Saude:
+        return esquemas.Saude(
+            ok=True,
+            versoes={
+                "sinais": versoes.sinais,
+                "fonte": versoes.fonte,
+                "diff": versoes.diff,
+                "fr": versoes.fr,
+            },
+        )
+
+    @app.get("/api/empresas")
+    def empresas() -> list[esquemas.EmpresaResumo]:
+        with Session(engine) as sessao:
+            na_carteira = {
+                company_id
+                for (company_id,) in sessao.execute(
+                    sa.select(PortfolioPosition.company_id).where(
+                        PortfolioPosition.removido_em.is_(None)
+                    )
+                ).all()
+            }
+            return [
+                esquemas.EmpresaResumo(
+                    codigo_cvm=c.codigo_cvm,
+                    nome_pregao=c.nome_pregao,
+                    setor=c.setor,
+                    situacao=c.situacao,
+                    na_carteira=c.id in na_carteira,
+                )
+                for c in sessao.execute(
+                    sa.select(Company).order_by(Company.nome_pregao)
+                ).scalars()
+            ]
+
+    @app.get("/api/empresas/{codigo_cvm}/dossie")
+    def cabecalho(codigo_cvm: int) -> esquemas.Cabecalho:
+        with Session(engine) as sessao:
+            return dossie.cabecalho(sessao, _empresa(codigo_cvm, sessao), versoes)
+
+    @app.get("/api/empresas/{codigo_cvm}/tom")
+    def tom(codigo_cvm: int) -> esquemas.SerieTom:
+        with Session(engine) as sessao:
+            return dossie.serie_de_tom(sessao, _empresa(codigo_cvm, sessao), versoes, seed)
+
+    @app.get("/api/empresas/{codigo_cvm}/tom/{transcript_id}/speakers/{speaker}")
+    def tom_detalhe(codigo_cvm: int, transcript_id: int, speaker: str) -> esquemas.DetalheTom:
+        with Session(engine) as sessao:
+            detalhe = dossie.detalhe_tom(
+                sessao, _empresa(codigo_cvm, sessao), transcript_id, speaker, versoes, seed
+            )
+            if detalhe is None:
+                raise HTTPException(status_code=404, detail="tom sem payload para este speaker")
+            return detalhe
+
+    @app.get("/api/empresas/{codigo_cvm}/promessas")
+    def promessas(codigo_cvm: int) -> list[esquemas.Promessa]:
+        with Session(engine) as sessao:
+            return dossie.promessas(sessao, _empresa(codigo_cvm, sessao), versoes)
+
+    @app.get("/api/empresas/{codigo_cvm}/red-flags")
+    def red_flags(codigo_cvm: int, ativas: int = 0) -> list[esquemas.RedFlagItem]:
+        with Session(engine) as sessao:
+            return dossie.red_flags(
+                sessao, _empresa(codigo_cvm, sessao), versoes, apenas_ativas=bool(ativas)
+            )
+
+    @app.get("/api/empresas/{codigo_cvm}/documentos")
+    def documentos(
+        codigo_cvm: int,
+        categoria: str | None = None,
+        de: str | None = None,
+        ate: str | None = None,
+        q: str | None = None,
+        pagina: int = 1,
+    ) -> esquemas.PaginaDocumentos:
+        with Session(engine) as sessao:
+            return dossie.documentos(
+                sessao,
+                _empresa(codigo_cvm, sessao),
+                categoria=categoria,
+                de=de,
+                ate=ate,
+                q=q,
+                pagina=pagina,
+            )
+
+    # SPA (build do web/) — fallback: rota profunda devolve o index.html.
+    dist = dist_dir if dist_dir is not None else _DIST_PADRAO
+    indice = dist / "index.html"
+    if indice.exists():
+        pasta_assets = dist / "assets"
+        if pasta_assets.is_dir():
+            app.mount("/assets", StaticFiles(directory=pasta_assets), name="assets")
+
+        @app.get("/{caminho:path}", include_in_schema=False)
+        def spa(caminho: str) -> FileResponse:
+            arquivo = dist / caminho
+            if caminho and arquivo.is_file():
+                return FileResponse(arquivo)
+            return FileResponse(indice)
+
+    return app
+
+
+def main() -> int:
+    import uvicorn
+
+    settings = Settings()
+    engine = sa.create_engine(settings.database_url)
+    app = criar_app(engine, settings=settings)
+    # 127.0.0.1 de propósito: app sem auth NUNCA sai do laptop no piloto (§7.8).
+    uvicorn.run(app, host="127.0.0.1", port=8000)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,410 @@
+"""Read-model do dossiê §16.1 — consultas sobre as tabelas persistidas.
+
+NUNCA recomputa sinal em request: a série de tom usa as MESMAS funções puras
+do job (montar_pontos_tom / preparar_pontos / estado_da_serie) e as réguas
+vigentes vêm dos produtores (alerts.gerar_alertas.versoes_padrao) — filtro
+sempre duplo (versao_pipeline vigente E vigente=true).
+"""
+
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from alerts.regras import Versoes, _link_da_flag, _link_do_transcript
+from alerts.textos import DIMENSAO_HUMANA
+from api import esquemas
+from core.models import (
+    Company,
+    CorporateEvent,
+    Document,
+    Extraction,
+    FreDoc,
+    MediaAsset,
+    Promise,
+    PromiseStatus,
+    RedFlag,
+    ToneDrift,
+    ToneScore,
+    Transcript,
+)
+from core.textos import DISCLAIMER
+from signals.computar_sinais import montar_pontos_tom
+from signals.identidade import canonicalizar
+from signals.tom import estado_da_serie, preparar_pontos
+
+FUSO_SP = ZoneInfo("America/Sao_Paulo")
+DOCUMENTOS_POR_PAGINA = 50
+
+SeedSpeakers = dict[int, dict[str, tuple[str, str | None]]]
+
+
+def _num_pt(valor: float) -> str:
+    return f"{valor:.1f}".replace(".", ",")
+
+
+def _linhas_tom(
+    sessao: Session, company_id: int, versao_fonte: str
+) -> list[Any]:
+    return list(
+        sessao.execute(
+            sa.select(ToneScore, MediaAsset.titulo, MediaAsset.event_date, MediaAsset.idioma)
+            .join(Transcript, Transcript.id == ToneScore.transcript_id)
+            .join(MediaAsset, MediaAsset.id == Transcript.media_asset_id)
+            .where(
+                ToneScore.company_id == company_id,
+                ToneScore.versao_pipeline == versao_fonte,
+            )
+        ).all()
+    )
+
+
+def serie_de_tom(
+    sessao: Session, company: Company, versoes: Versoes, seed: SeedSpeakers
+) -> esquemas.SerieTom:
+    linhas = _linhas_tom(sessao, company.id, versoes.fonte)
+    identidades = canonicalizar(
+        sorted({linha[0].speaker for linha in linhas}), seed.get(company.codigo_cvm, {})
+    )
+    pontos, quarentenas, _discrepancias = montar_pontos_tom(linhas, identidades)
+    preparados = sorted(preparar_pontos(pontos), key=lambda p: (p.periodo.ordinal, p.speaker))
+
+    origem_por_transcript = dict(
+        sessao.execute(
+            sa.select(Transcript.id, Transcript.origem).where(
+                Transcript.id.in_({p.transcript_id for p in preparados} or {0})
+            )
+        ).all()
+    )
+    serie = [
+        esquemas.PontoSerie(
+            transcript_id=p.transcript_id,
+            periodo=p.periodo.label,
+            event_type=p.event_type,
+            speaker=p.speaker,
+            cargo=p.cargo,
+            confianca=p.notas["confianca"],
+            hedging=p.notas["hedging"],
+            evasao=p.notas["evasao"],
+            especificidade=p.notas["especificidade"],
+            incerto=p.incerto,
+            degradado=p.degradado,
+            origem=origem_por_transcript.get(p.transcript_id),
+            idioma=p.idioma,
+        )
+        for p in preparados
+    ]
+
+    marcadores: list[esquemas.Marcador] = []
+    # troca de porta-voz — evento registrado da série (§7.3)
+    for evento in sessao.execute(
+        sa.select(CorporateEvent).where(
+            CorporateEvent.company_id == company.id,
+            CorporateEvent.tipo.like("troca_porta_voz%"),
+            CorporateEvent.vigente.is_(True),
+            CorporateEvent.versao_pipeline == versoes.sinais,
+        )
+    ).scalars():
+        marcadores.append(
+            esquemas.Marcador(
+                tipo="troca_speaker", periodo=evento.periodo, descricao=evento.descricao
+            )
+        )
+    # drift confirmado — onde a régua acusou piora consistente (§7.3)
+    for drift in sessao.execute(
+        sa.select(ToneDrift).where(
+            ToneDrift.company_id == company.id,
+            ToneDrift.confirmado.is_(True),
+            ToneDrift.vigente.is_(True),
+            ToneDrift.versao_pipeline == versoes.sinais,
+        )
+    ).scalars():
+        marcadores.append(
+            esquemas.Marcador(
+                tipo="drift_confirmado",
+                periodo=drift.periodo,
+                descricao=(
+                    f"{drift.speaker}: {DIMENSAO_HUMANA[drift.dimensao]} piorou "
+                    f"({_num_pt(drift.z or 0.0)}σ, 2º evento consecutivo)"
+                ),
+            )
+        )
+    # troca de fonte — transição de (origem, idioma, degradado) entre períodos
+    # consecutivos da série preparada (derivada por código; §4.4.4)
+    fonte_por_periodo: dict[int, tuple[str, str | None, str | None, bool]] = {}
+    for p in preparados:
+        fonte_por_periodo.setdefault(
+            p.periodo.ordinal,
+            (p.periodo.label, origem_por_transcript.get(p.transcript_id), p.idioma, p.degradado),
+        )
+    ordenados = [fonte_por_periodo[k] for k in sorted(fonte_por_periodo)]
+    for anterior, atual in zip(ordenados, ordenados[1:], strict=False):
+        if anterior[1:] != atual[1:]:
+            marcadores.append(
+                esquemas.Marcador(
+                    tipo="troca_fonte",
+                    periodo=atual[0],
+                    descricao=(
+                        f"fonte mudou: {anterior[1]}/{anterior[2] or 'pt'}"
+                        f"{' degradada' if anterior[3] else ''} → "
+                        f"{atual[1]}/{atual[2] or 'pt'}{' degradada' if atual[3] else ''}"
+                    ),
+                )
+            )
+
+    return esquemas.SerieTom(
+        serie=serie,
+        marcadores=marcadores,
+        quarentenas=len(set(quarentenas)),
+        estado=estado_da_serie(pontos),
+    )
+
+
+def detalhe_tom(
+    sessao: Session,
+    company: Company,
+    transcript_id: int,
+    speaker: str,
+    versoes: Versoes,
+    seed: SeedSpeakers,
+) -> esquemas.DetalheTom | None:
+    """A citação por dimensão mora no payload da extração da call (§16.1:
+    todo insight clicável abre o trecho na fonte)."""
+    extracao = (
+        sessao.execute(
+            sa.select(Extraction).where(
+                Extraction.transcript_id == transcript_id,
+                Extraction.schema_type == "call",
+                Extraction.passada == 1,
+                Extraction.versao_pipeline == versoes.fonte,
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if extracao is None:
+        return None
+    payload = extracao.payload
+    nomes = {
+        p["speaker_label"]: p["nome"]
+        for p in payload.get("participantes", [])
+        if p.get("speaker_label")
+    }
+    derivados = [
+        (tom, nomes.get(tom["speaker_label"]) or tom["speaker_label"])
+        for tom in payload.get("tom_por_speaker", [])
+    ]
+    mapa = canonicalizar(
+        [nome for _t, nome in derivados], seed.get(company.codigo_cvm, {})
+    )
+    alvo = next((tom for tom, nome in derivados if mapa[nome].canonico == speaker), None)
+    if alvo is None:
+        return None
+    dimensoes = {
+        dim: esquemas.DimensaoDetalhe(
+            nota=alvo[dim]["nota"],
+            justificativa=alvo[dim]["justificativa"],
+            trecho=alvo[dim]["trecho"]["texto"],
+            timestamp_inicio_seg=alvo[dim]["trecho"]["timestamp_inicio_seg"],
+        )
+        for dim in ("confianca", "hedging", "evasao", "especificidade")
+    }
+    return esquemas.DetalheTom(
+        speaker=speaker,
+        link=_link_do_transcript(sessao, transcript_id, None),
+        dimensoes=dimensoes,
+    )
+
+
+def promessas(sessao: Session, company: Company, versoes: Versoes) -> list[esquemas.Promessa]:
+    itens: list[esquemas.Promessa] = []
+    for promessa in sessao.execute(
+        sa.select(Promise)
+        .where(
+            Promise.company_id == company.id,
+            Promise.vigente.is_(True),
+            Promise.versao_pipeline == versoes.sinais,
+        )
+        .order_by(Promise.metrica)
+    ).scalars():
+        statuses = list(
+            sessao.execute(
+                sa.select(PromiseStatus)
+                .where(
+                    PromiseStatus.promise_id == promessa.id,
+                    PromiseStatus.vigente.is_(True),
+                )
+                .order_by(PromiseStatus.periodo)
+            ).scalars()
+        )
+        link: str | None = None
+        if promessa.transcript_origem_id is not None:
+            link = _link_do_transcript(
+                sessao, promessa.transcript_origem_id, promessa.timestamp_inicio_seg
+            )
+        elif promessa.doc_origem_id is not None:
+            doc = sessao.get(Document, promessa.doc_origem_id)
+            link = doc.link_download if doc else None
+        itens.append(
+            esquemas.Promessa(
+                metrica=promessa.metrica,
+                texto_original=promessa.texto_original,
+                prazo_declarado=promessa.prazo_declarado,
+                periodo_origem=promessa.periodo_origem,
+                status_atual=statuses[-1].status if statuses else "pendente",
+                historico=[
+                    esquemas.StatusPeriodo(periodo=s.periodo, status=s.status, valor=s.valor)
+                    for s in statuses
+                ],
+                evidencia=esquemas.Evidencia(
+                    trecho=promessa.trecho,
+                    link=link,
+                    pagina=promessa.pagina,
+                    timestamp_inicio_seg=promessa.timestamp_inicio_seg,
+                ),
+            )
+        )
+    return itens
+
+
+def red_flags(
+    sessao: Session, company: Company, versoes: Versoes, apenas_ativas: bool
+) -> list[esquemas.RedFlagItem]:
+    consulta = (
+        sa.select(RedFlag)
+        .where(
+            RedFlag.company_id == company.id,
+            RedFlag.vigente.is_(True),
+            RedFlag.versao_pipeline.in_([versoes.sinais, versoes.diff]),
+        )
+        .order_by(RedFlag.tipo, RedFlag.referencia)
+    )
+    if apenas_ativas:
+        consulta = consulta.where(RedFlag.ativa.is_(True))
+    return [
+        esquemas.RedFlagItem(
+            tipo=flag.tipo,
+            severidade=flag.severidade,
+            quando=(
+                flag.data_abertura.isoformat() if flag.data_abertura else flag.periodo_abertura
+            ),
+            trecho=flag.trecho,
+            link=_link_da_flag(sessao, flag),
+            ativa=flag.ativa,
+        )
+        for flag in sessao.execute(consulta).scalars()
+    ]
+
+
+def documentos(
+    sessao: Session,
+    company: Company,
+    *,
+    categoria: str | None,
+    de: str | None,
+    ate: str | None,
+    q: str | None,
+    pagina: int,
+) -> esquemas.PaginaDocumentos:
+    """Linha do tempo §16.1(5): IPE + FRE juntos, filtrável, paginada.
+
+    Merge/ordenação em Python: o universo por empresa é de centenas a poucos
+    milhares de linhas (medir antes de indexar — plano da Etapa 11).
+    """
+    itens: list[esquemas.DocumentoItem] = []
+    if categoria is None or categoria != "FRE":
+        consulta = sa.select(Document).where(Document.company_id == company.id)
+        if categoria is not None:
+            consulta = consulta.where(Document.categoria == categoria)
+        if q:
+            consulta = consulta.where(Document.assunto.ilike(f"%{q}%"))
+        for doc in sessao.execute(consulta).scalars():
+            itens.append(
+                esquemas.DocumentoItem(
+                    data_entrega=doc.data_entrega.astimezone(FUSO_SP).date().isoformat(),
+                    categoria=doc.categoria,
+                    tipo=doc.tipo,
+                    assunto=doc.assunto,
+                    versao=doc.versao,
+                    substituido=doc.substituido_por_id is not None,
+                    link=doc.link_download,
+                )
+            )
+    if (categoria is None or categoria == "FRE") and not q:
+        for fre in sessao.execute(
+            sa.select(FreDoc).where(FreDoc.company_id == company.id)
+        ).scalars():
+            itens.append(
+                esquemas.DocumentoItem(
+                    data_entrega=fre.dt_receb.astimezone(FUSO_SP).date().isoformat(),
+                    categoria="FRE",
+                    tipo=None,
+                    assunto=f"Formulário de Referência {fre.dt_refer.year} v{fre.versao}",
+                    versao=fre.versao,
+                    substituido=False,
+                    link=fre.link_download,
+                )
+            )
+    if de:
+        itens = [i for i in itens if i.data_entrega >= de]
+    if ate:
+        itens = [i for i in itens if i.data_entrega <= ate]
+    itens.sort(key=lambda i: i.data_entrega, reverse=True)
+    inicio = (pagina - 1) * DOCUMENTOS_POR_PAGINA
+    return esquemas.PaginaDocumentos(
+        total=len(itens),
+        pagina=pagina,
+        itens=itens[inicio : inicio + DOCUMENTOS_POR_PAGINA],
+    )
+
+
+def cabecalho(sessao: Session, company: Company, versoes: Versoes) -> esquemas.Cabecalho:
+    def _max_iso(coluna: Any, *filtros: Any) -> str | None:
+        valor = sessao.execute(sa.select(sa.func.max(coluna)).where(*filtros)).scalar_one()
+        return valor.astimezone(FUSO_SP).isoformat() if valor else None
+
+    contagens = {
+        "documentos": sessao.execute(
+            sa.select(sa.func.count())
+            .select_from(Document)
+            .where(Document.company_id == company.id)
+        ).scalar_one(),
+        "promessas_vigentes": sessao.execute(
+            sa.select(sa.func.count())
+            .select_from(Promise)
+            .where(
+                Promise.company_id == company.id,
+                Promise.vigente.is_(True),
+                Promise.versao_pipeline == versoes.sinais,
+            )
+        ).scalar_one(),
+        "red_flags_ativas": sessao.execute(
+            sa.select(sa.func.count())
+            .select_from(RedFlag)
+            .where(
+                RedFlag.company_id == company.id,
+                RedFlag.ativa.is_(True),
+                RedFlag.vigente.is_(True),
+                RedFlag.versao_pipeline.in_([versoes.sinais, versoes.diff]),
+            )
+        ).scalar_one(),
+    }
+    return esquemas.Cabecalho(
+        codigo_cvm=company.codigo_cvm,
+        nome_pregao=company.nome_pregao,
+        setor=company.setor,
+        situacao=company.situacao,
+        ultima_atualizacao={
+            "documentos": _max_iso(Document.data_entrega, Document.company_id == company.id),
+            "fre": _max_iso(FreDoc.dt_receb, FreDoc.company_id == company.id),
+            "tom": _max_iso(
+                ToneScore.criado_em,
+                ToneScore.company_id == company.id,
+                ToneScore.versao_pipeline == versoes.fonte,
+            ),
+            "red_flags": _max_iso(RedFlag.criado_em, RedFlag.company_id == company.id),
+        },
+        contagens=contagens,
+        disclaimer=DISCLAIMER,
+    )
