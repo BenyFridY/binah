@@ -180,7 +180,9 @@ def test_tom_serie_dedup_por_periodo_regua_vigente_e_quarentena_contada(
     sem período vira contagem de quarentena, nunca silêncio."""
     with Session(banco) as sessao, sessao.begin():
         company_id, codigo = _empresa(sessao)
-        t_en = _call(sessao, company_id, titulo="1Q26 Earnings Call", url="https://y/en1", idioma="en")
+        t_en = _call(
+            sessao, company_id, titulo="1Q26 Earnings Call", url="https://y/en1", idioma="en"
+        )
         t_pt = _call(sessao, company_id, titulo="Teleconferência 1T26", url="https://y/pt1")
         t_old = _call(sessao, company_id, titulo="Teleconferência 4T25", url="https://y/pt0")
         t_sem = _call(sessao, company_id, titulo="Áudio sem trimestre", url="https://y/x")
@@ -273,20 +275,22 @@ def test_tom_detalhe_clicavel_traz_trecho_por_dimensao_e_link_com_timestamp(
     payload da extração; link de YouTube ganha âncora &t=."""
     with Session(banco) as sessao, sessao.begin():
         company_id, codigo = _empresa(sessao)
-        t1 = _call(
-            sessao, company_id, titulo="1T26", url="https://www.youtube.com/watch?v=q1"
-        )
+        t1 = _call(sessao, company_id, titulo="1T26", url="https://www.youtube.com/watch?v=q1")
         _tone(sessao, company_id, t1, "Paulo Sousa")
 
         def dim(nota: int, ts: float) -> AvaliacaoDimensaoLocalizada:
             return AvaliacaoDimensaoLocalizada(
                 justificativa="densidade de qualificadores",
-                trecho=TrechoCall(texto="esperamos, se o mercado permitir", timestamp_inicio_seg=ts),
+                trecho=TrechoCall(
+                    texto="esperamos, se o mercado permitir", timestamp_inicio_seg=ts
+                ),
                 nota=nota,
             )
 
         extracao = ExtracaoCall(
-            participantes=[Participante(nome="Paulo Sousa", cargo="DP", speaker_label="SPEAKER_00")],
+            participantes=[
+                Participante(nome="Paulo Sousa", cargo="DP", speaker_label="SPEAKER_00")
+            ],
             guidances=[],
             qa=[],
             tom_por_speaker=[
@@ -314,9 +318,7 @@ def test_tom_detalhe_clicavel_traz_trecho_por_dimensao_e_link_com_timestamp(
             )
         )
 
-    corpo = _cliente(banco).get(
-        f"/api/empresas/{codigo}/tom/{t1}/speakers/Paulo Sousa"
-    ).json()
+    corpo = _cliente(banco).get(f"/api/empresas/{codigo}/tom/{t1}/speakers/Paulo Sousa").json()
     assert corpo["dimensoes"]["hedging"]["trecho"] == "esperamos, se o mercado permitir"
     assert corpo["dimensoes"]["hedging"]["timestamp_inicio_seg"] == 734.0
     assert corpo["link"] == "https://www.youtube.com/watch?v=q1"
@@ -327,9 +329,11 @@ def test_empresa_sem_calls_devolve_serie_vazia_sem_erro(banco: sa.Engine) -> Non
     from core.models import Company
 
     with Session(banco) as sessao:
-        codigo = sessao.execute(
-            sa.select(Company.codigo_cvm).order_by(Company.id.desc())
-        ).scalars().first()
+        codigo = (
+            sessao.execute(sa.select(Company.codigo_cvm).order_by(Company.id.desc()))
+            .scalars()
+            .first()
+        )
     corpo = _cliente(banco).get(f"/api/empresas/{codigo}/tom").json()
     assert corpo["serie"] == []
     assert corpo["estado"] == "em_formacao"
@@ -409,9 +413,7 @@ def test_red_flags_ativas_com_fallback_de_periodo_e_link_por_origem(banco: sa.En
                 company_id=company_id,
                 tipo="promessa_abandonada",
                 severidade="alta",
-                transcript_origem_id=_call(
-                    sessao, company_id, titulo="1T25", url="https://y/fr2"
-                ),
+                transcript_origem_id=_call(sessao, company_id, titulo="1T25", url="https://y/fr2"),
                 trecho="meta sumiu",
                 referencia="margem",
                 ativa=False,  # resolvida: só aparece sem ?ativas=1
@@ -488,9 +490,7 @@ def test_documentos_filtra_pagina_e_expoe_cadeia_de_versoes_e_fre(banco: sa.Engi
     assert busca["total"] == 1 and busca["itens"][0]["assunto"] == "Guidance 2026"
 
 
-def test_app_serve_spa_com_fallback_quando_dist_existe(
-    banco: sa.Engine, tmp_path: object
-) -> None:
+def test_app_serve_spa_com_fallback_quando_dist_existe(banco: sa.Engine, tmp_path: object) -> None:
     """Build do web/ servido pelo próprio FastAPI: rota profunda desconhecida
     devolve o index.html (SPA), mas /api continua API."""
     from pathlib import Path

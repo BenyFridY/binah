@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session
 
 from alerts.gerar_alertas import versoes_padrao
 from api import dossie, esquemas
+from api.carteira import rotas_carteira
+from api.feedback import rotas_feedback
 from core.config import Settings
 from core.models import Company, PortfolioPosition
 from signals.identidade import carregar_seed_speakers
@@ -24,9 +26,7 @@ from signals.identidade import carregar_seed_speakers
 _DIST_PADRAO = Path(__file__).resolve().parent.parent / "web" / "dist"
 
 
-def criar_app(
-    engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = None
-) -> FastAPI:
+def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="Analista B3 — dossiê (piloto)")
     versoes = versoes_padrao(settings.extraction_modelo)
     seed = carregar_seed_speakers()[1]
@@ -70,9 +70,7 @@ def criar_app(
                     situacao=c.situacao,
                     na_carteira=c.id in na_carteira,
                 )
-                for c in sessao.execute(
-                    sa.select(Company).order_by(Company.nome_pregao)
-                ).scalars()
+                for c in sessao.execute(sa.select(Company).order_by(Company.nome_pregao)).scalars()
             ]
 
     @app.get("/api/empresas/{codigo_cvm}/dossie")
@@ -126,6 +124,9 @@ def criar_app(
                 q=q,
                 pagina=pagina,
             )
+
+    app.include_router(rotas_carteira(engine, revisor=settings.alerts_revisor))
+    app.include_router(rotas_feedback(engine, revisor=settings.alerts_revisor))
 
     # SPA (build do web/) — fallback: rota profunda devolve o index.html.
     dist = dist_dir if dist_dir is not None else _DIST_PADRAO

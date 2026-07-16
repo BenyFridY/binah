@@ -84,3 +84,91 @@ def test_migracao_cria_tabelas_de_carteira(banco: sa.Engine) -> None:
             sa.select(sa.func.count()).select_from(PortfolioPosition)
         ).scalar_one()
         assert total == 2  # a removida persiste (nada é deletado)
+
+
+# ---------------------------------------------------------------------------
+# CRUD da carteira via API + seed do piloto + auditoria
+# ---------------------------------------------------------------------------
+
+
+def _cliente(banco: sa.Engine) -> object:
+    from fastapi.testclient import TestClient
+
+    from api.app import criar_app
+    from core.config import Settings
+
+    return TestClient(criar_app(banco, settings=Settings()))
+
+
+def _codigos(banco: sa.Engine) -> list[int]:
+    from core.models import Company
+
+    with Session(banco) as sessao:
+        return list(sessao.execute(sa.select(Company.codigo_cvm).order_by(Company.id)).scalars())
+
+
+def test_seed_piloto_idempotente_cria_org_user_e_carteira(banco: sa.Engine) -> None:
+    """Seed do piloto: 1 org + 1 user + 1 carteira default; rodar 2x não duplica."""
+    from api.seed_piloto import executar_seed
+    from core.models import Org, Portfolio, User
+
+    for _ in range(2):
+        executar_seed(banco, email="beny@example.com")
+    with Session(banco) as sessao:
+        assert sessao.execute(sa.select(sa.func.count()).select_from(Org)).scalar_one() == 1
+        assert sessao.execute(sa.select(sa.func.count()).select_from(User)).scalar_one() == 1
+        carteira = sessao.execute(sa.select(Portfolio)).scalar_one()
+        assert carteira.nome == "default"
+
+
+def test_carteira_adiciona_posicao_com_audit_log_e_duplicada_e_noop(banco: sa.Engine) -> None:
+    from api.seed_piloto import executar_seed
+    from core.models import AuditLog
+
+    executar_seed(banco, email="beny@example.com")
+    cliente = _cliente(banco)
+    codigo = _codigos(banco)[0]
+    (carteira,) = cliente.get("/api/carteiras").json()  # type: ignore[attr-defined]
+
+    resposta = cliente.post(  # type: ignore[attr-defined]
+        f"/api/carteiras/{carteira['id']}/posicoes", json={"codigo_cvm": codigo}
+    )
+    assert resposta.status_code == 201
+    de_novo = cliente.post(  # type: ignore[attr-defined]
+        f"/api/carteiras/{carteira['id']}/posicoes", json={"codigo_cvm": codigo}
+    )
+    assert de_novo.status_code == 200  # já estava: no-op idempotente
+
+    posicoes = cliente.get(f"/api/carteiras/{carteira['id']}/posicoes").json()  # type: ignore[attr-defined]
+    assert [p["codigo_cvm"] for p in posicoes] == [codigo]
+    with Session(banco) as sessao:
+        acoes = list(sessao.execute(sa.select(AuditLog.o_que)).scalars())
+        assert "posicao_adicionada" in acoes
+
+    # empresa fora do universo -> 404, nada gravado
+    assert (
+        cliente.post(  # type: ignore[attr-defined]
+            f"/api/carteiras/{carteira['id']}/posicoes", json={"codigo_cvm": 999999}
+        ).status_code
+        == 404
+    )
+
+
+def test_carteira_remove_posicao_soft_e_auditada(banco: sa.Engine) -> None:
+    from api.seed_piloto import executar_seed
+    from core.models import AuditLog, PortfolioPosition
+
+    executar_seed(banco, email="beny@example.com")
+    cliente = _cliente(banco)
+    codigo = _codigos(banco)[0]
+    (carteira,) = cliente.get("/api/carteiras").json()  # type: ignore[attr-defined]
+    cliente.post(f"/api/carteiras/{carteira['id']}/posicoes", json={"codigo_cvm": codigo})  # type: ignore[attr-defined]
+
+    resposta = cliente.delete(f"/api/carteiras/{carteira['id']}/posicoes/{codigo}")  # type: ignore[attr-defined]
+    assert resposta.status_code == 200
+    assert cliente.get(f"/api/carteiras/{carteira['id']}/posicoes").json() == []  # type: ignore[attr-defined]
+    with Session(banco) as sessao:
+        linha = sessao.execute(sa.select(PortfolioPosition)).scalar_one()
+        assert linha.removido_em is not None  # soft: a linha persiste
+        acoes = list(sessao.execute(sa.select(AuditLog.o_que)).scalars())
+        assert "posicao_removida" in acoes

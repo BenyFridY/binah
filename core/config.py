@@ -82,3 +82,6 @@ class Settings(BaseSettings):
     # Base URL dos botões útil/não útil (§16.2). Sem ela os botões são
     # omitidos — feedback chega na Etapa 11 com o app.
     alerts_feedback_base_url: str | None = None
+    # App do dossiê (Etapa 11): base dos links de briefing/feedback. No piloto
+    # é o laptop (127.0.0.1) — links de e-mail só abrem nele; parametriza o deploy.
+    app_base_url: str = "http://127.0.0.1:8000"

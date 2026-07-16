@@ -6,6 +6,7 @@ vigentes vêm dos produtores (alerts.gerar_alertas.versoes_padrao) — filtro
 sempre duplo (versao_pipeline vigente E vigente=true).
 """
 
+from itertools import pairwise
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -44,9 +45,7 @@ def _num_pt(valor: float) -> str:
     return f"{valor:.1f}".replace(".", ",")
 
 
-def _linhas_tom(
-    sessao: Session, company_id: int, versao_fonte: str
-) -> list[Any]:
+def _linhas_tom(sessao: Session, company_id: int, versao_fonte: str) -> list[Any]:
     return list(
         sessao.execute(
             sa.select(ToneScore, MediaAsset.titulo, MediaAsset.event_date, MediaAsset.idioma)
@@ -70,13 +69,14 @@ def serie_de_tom(
     pontos, quarentenas, _discrepancias = montar_pontos_tom(linhas, identidades)
     preparados = sorted(preparar_pontos(pontos), key=lambda p: (p.periodo.ordinal, p.speaker))
 
-    origem_por_transcript = dict(
-        sessao.execute(
+    origem_por_transcript: dict[int, str] = {
+        transcript_id: origem
+        for transcript_id, origem in sessao.execute(
             sa.select(Transcript.id, Transcript.origem).where(
                 Transcript.id.in_({p.transcript_id for p in preparados} or {0})
             )
         ).all()
-    )
+    }
     serie = [
         esquemas.PontoSerie(
             transcript_id=p.transcript_id,
@@ -139,7 +139,7 @@ def serie_de_tom(
             (p.periodo.label, origem_por_transcript.get(p.transcript_id), p.idioma, p.degradado),
         )
     ordenados = [fonte_por_periodo[k] for k in sorted(fonte_por_periodo)]
-    for anterior, atual in zip(ordenados, ordenados[1:], strict=False):
+    for anterior, atual in pairwise(ordenados):
         if anterior[1:] != atual[1:]:
             marcadores.append(
                 esquemas.Marcador(
@@ -195,9 +195,7 @@ def detalhe_tom(
         (tom, nomes.get(tom["speaker_label"]) or tom["speaker_label"])
         for tom in payload.get("tom_por_speaker", [])
     ]
-    mapa = canonicalizar(
-        [nome for _t, nome in derivados], seed.get(company.codigo_cvm, {})
-    )
+    mapa = canonicalizar([nome for _t, nome in derivados], seed.get(company.codigo_cvm, {}))
     alvo = next((tom for tom, nome in derivados if mapa[nome].canonico == speaker), None)
     if alvo is None:
         return None
