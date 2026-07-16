@@ -820,6 +820,81 @@ def test_preco_mais_liquido_escolhe_por_volume(banco: sa.Engine) -> None:
     assert preco.fechamento == Decimal("40.23")
 
 
+def test_pl_de_banco_resolve_por_ds_conta(banco: sa.Engine) -> None:
+    """No plano de contas de IF o PL NÃO é 2.03 (Bradesco real: 2.07) — o
+    mercado usa P/VP e ROE para banco, então o PL resolve por ds_conta."""
+    from api.numeros import coletar_series, indicadores_tier1
+
+    bp_bradesco = [  # posição REAL 2026-03-31 (dump 2026-07-16)
+        ("2.07", "Patrimônio Líquido Consolidado", "180300000000"),
+        ("2.07.01", "Patrimônio Líquido Atribuído ao Controlador", "179800000000"),
+        ("2.07.02", "Patrimônio Líquido Atribuído aos Não Controladores", "500000000"),
+    ]
+    with Session(banco) as sessao, sessao.begin():
+        company_id = _empresa(sessao)
+        for conta, ds, valor in bp_bradesco:
+            _fin(
+                sessao,
+                company_id,
+                demonstracao="BPP",
+                cd_conta=conta,
+                ds_conta=ds,
+                vl_conta=valor,
+                dt_refer=date(2026, 3, 31),
+                dt_ini=None,
+                dt_fim=date(2026, 3, 31),
+            )
+    with Session(banco) as sessao:
+        series = coletar_series(sessao, company_id)
+    # o topo (2.07), nunca o filho controlador/minoritário
+    assert series["pl"] == {(2026, 1): Decimal("180300000000")}
+    assert indicadores_tier1(series)["pl"].valor == Decimal("180300000000")
+
+
+def test_if_nao_mostra_familia_fcf(banco: sa.Engine) -> None:
+    """Prática de mercado: FCF/capex não se aplicam a IF (caixa operacional
+    inclui captação). Plano de contas de banco (3.05 sem EBIT) → n/d rotulado."""
+    from api.numeros import coletar_series, indicadores_tier1, indicadores_tier2
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id = _empresa(sessao)
+        # DRE de banco (ds reais do Bradesco): receita casa, EBIT não
+        for conta, ds, valor in (
+            ("3.01", "Receitas da Intermediação Financeira", "78110000000"),
+            ("3.05", "Resultado Antes dos Tributos sobre o Lucro", "8000000000"),
+        ):
+            _fin(
+                sessao,
+                company_id,
+                demonstracao="DRE",
+                cd_conta=conta,
+                ds_conta=ds,
+                vl_conta=valor,
+                dt_refer=date(2026, 3, 31),
+                dt_ini=date(2026, 1, 1),
+                dt_fim=date(2026, 3, 31),
+            )
+        # DFC com capex (banco também compra imobilizado — mas FCF não se aplica)
+        _fin(
+            sessao,
+            company_id,
+            demonstracao="DFC_MI",
+            cd_conta="6.02.01",
+            ds_conta="Aquisição de Imobilizado",
+            vl_conta="-3000000000",
+            dt_refer=date(2026, 3, 31),
+            dt_ini=date(2026, 1, 1),
+            dt_fim=date(2026, 3, 31),
+        )
+    with Session(banco) as sessao:
+        series = coletar_series(sessao, company_id)
+    tier2 = indicadores_tier2(series, indicadores_tier1(series), None)
+    for chave in ("capex_ltm", "fcf_ltm", "fcf_yield"):
+        assert tier2[chave].valor is None, chave
+        motivo = tier2[chave].motivo_nd
+        assert motivo is not None and "instituição financeira" in motivo, chave
+
+
 def test_endpoint_numeros(banco: sa.Engine) -> None:
     """GET /api/empresas/{codigo}/numeros — o contrato que a UI espelha."""
     from fastapi.testclient import TestClient

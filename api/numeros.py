@@ -50,6 +50,10 @@ _SEM_BASE = "sem base comparável no mesmo período"
 _SEM_DA = "empresa não destaca depreciação e amortização no fluxo de caixa"
 _SEM_PRECO = "sem série de preço para a empresa"
 _SEM_ACOES = "sem lucro dos controladores e LPA no mesmo trimestre para estimar ações"
+_NAO_SE_APLICA_IF = (
+    "não se aplica a instituição financeira (o caixa operacional de IF inclui "
+    "captação; prática de mercado: usar P/L, P/VP, ROE e dividendos)"
+)
 
 
 @dataclass(frozen=True)
@@ -94,6 +98,12 @@ _CONTAS_DFC = (
 
 # LPA: o valor está no filho ds_conta='ON' de 3.99.01/3.99.02 (código varia).
 _PAIS_LPA = (("lpa_basico", "3.99.01"), ("lpa_diluido", "3.99.02"))
+
+# PL de IF: o código do topo varia (Bradesco real: 2.07, não 2.03) mas o texto
+# é o mesmo — fallback por ds_conta EXATO, ficando com o código MAIS CURTO
+# (o topo, nunca o filho controlador/minoritário). Mercado usa P/VP e ROE
+# para banco — o PL precisa resolver.
+_RE_PL_TOTAL = re.compile(r"^patrim[ôo]nio l[ií]quido( consolidado)?$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -282,6 +292,20 @@ def coletar_series(sessao: Session, company_id: int) -> dict[str, Serie]:
     for metrica, grupos in itens_dfc.items():
         for tri, valor in _tris_de_acumulados(grupos).items():
             series.setdefault(metrica, {})[tri] = valor
+
+    if "pl" not in series:  # plano de contas de IF: PL fora do 2.03
+        candidatos = [
+            linha
+            for linha in vigentes
+            if linha.demonstracao == "BPP" and _RE_PL_TOTAL.match(linha.ds_conta.strip())
+        ]
+        if candidatos:
+            topo = min(candidatos, key=lambda linha: len(linha.cd_conta)).cd_conta
+            series["pl"] = {
+                _tri_de(linha.dt_refer): linha.vl_conta
+                for linha in candidatos
+                if linha.cd_conta == topo
+            }
 
     derivadas = sessao.execute(
         sa.select(FinancialDerived)
@@ -584,33 +608,40 @@ def indicadores_tier2(
     else:
         nd("margem_ebitda_ltm", "%", _SEM_DA if ebit is not None else _SEM_CONTA)
 
-    # capex e FCF a partir do DFC (sinal invertido: saída de caixa)
+    # capex e FCF a partir do DFC (sinal invertido: saída de caixa). Prática de
+    # mercado: a família FCF não se aplica a IF — banco valua por P/L, P/VP,
+    # ROE e dividendos; detectamos IF pelo plano de contas (receita sem EBIT).
+    plano_if = "receita" in series and "ebit" not in series
     metodo_capex = "aquisições de imobilizado e intangível no DFC (itens 6.02.x)"
-    capex = _ltm(series.get("capex_dfc"))
-    if capex is not None:
-        registrar(
-            Indicador(
-                "capex_ltm",
-                -capex[0],
-                "R$",
-                periodo=f"LTM {_rotulo(capex[1])}",
-                metodo=metodo_capex,
-            )
-        )
+    capex = _ltm(series.get("capex_dfc")) if not plano_if else None
+    if plano_if:
+        nd("capex_ltm", "R$", _NAO_SE_APLICA_IF)
+        nd("fcf_ltm", "R$", _NAO_SE_APLICA_IF)
     else:
-        nd("capex_ltm", "R$", _SEM_CONTA, metodo=metodo_capex)
-    if ocf is not None and capex is not None and ocf[1] == capex[1]:
-        registrar(
-            Indicador(
-                "fcf_ltm",
-                ocf[0] + capex[0],
-                "R$",
-                periodo=f"LTM {_rotulo(ocf[1])}",
-                metodo="caixa operacional (6.01) - capex, ambos LTM",
+        if capex is not None:
+            registrar(
+                Indicador(
+                    "capex_ltm",
+                    -capex[0],
+                    "R$",
+                    periodo=f"LTM {_rotulo(capex[1])}",
+                    metodo=metodo_capex,
+                )
             )
-        )
-    else:
-        nd("fcf_ltm", "R$", _SEM_CONTA, metodo="caixa operacional - capex")
+        else:
+            nd("capex_ltm", "R$", _SEM_CONTA, metodo=metodo_capex)
+        if ocf is not None and capex is not None and ocf[1] == capex[1]:
+            registrar(
+                Indicador(
+                    "fcf_ltm",
+                    ocf[0] + capex[0],
+                    "R$",
+                    periodo=f"LTM {_rotulo(ocf[1])}",
+                    metodo="caixa operacional (6.01) - capex, ambos LTM",
+                )
+            )
+        else:
+            nd("fcf_ltm", "R$", _SEM_CONTA, metodo="caixa operacional - capex")
     fcf = indicadores["fcf_ltm"]
 
     # dividendos pagos (regime caixa) e payout
@@ -737,9 +768,9 @@ def indicadores_tier2(
             ("p_s", "x"),
             ("ev_ebitda", "x"),
             ("dividend_yield", "%"),
-            ("fcf_yield", "%"),
         ):
             nd(chave, unidade, motivo, metodo=metodo_mcap)
+        nd("fcf_yield", "%", _NAO_SE_APLICA_IF if plano_if else motivo, metodo=metodo_mcap)
         return indicadores
 
     quando = f"preço {preco.simbolo} {preco.data.isoformat()}"
@@ -812,7 +843,7 @@ def indicadores_tier2(
             )
         )
     else:
-        nd("fcf_yield", "%", _SEM_BASE)
+        nd("fcf_yield", "%", _NAO_SE_APLICA_IF if plano_if else _SEM_BASE)
 
     return indicadores
 
