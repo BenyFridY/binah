@@ -56,10 +56,8 @@ export function Carteira() {
         </div>
         <h1>Cobertura contínua da sua carteira</h1>
         <p className="explica">
-          A Binah lê tudo que cada empresa publica — documentos protocolados na CVM,
-          formulário de referência, calls de resultado — e mantém um dossiê por empresa.
-          Quando o comportamento muda (o tom do management piora, uma promessa some, uma
-          red flag abre), o achado passa por revisão humana e chega no seu e-mail.
+          A Binah lê tudo que cada empresa publica e mantém um dossiê por empresa. Quando
+          o comportamento muda, o achado passa por revisão humana e chega no seu e-mail.
         </p>
       </header>
 
@@ -117,11 +115,16 @@ export function Carteira() {
         <div className="eyebrow">carteira “{carteira.nome}”</div>
         <h2>{posicoes.length} posições acompanhadas</h2>
         <p className="explica">
-          Clique na empresa para abrir o dossiê. O <strong>placar Binah</strong> começa em
-          100 e desconta o que fugiu do padrão nos últimos 12 meses — clique no título da
-          coluna para ordenar e ver quem pede atenção primeiro; a composição de cada
-          placar está no topo do dossiê.
+          Clique na empresa para abrir o dossiê; clique em “placar” para ordenar e ver
+          quem pede atenção primeiro.
         </p>
+        <details className="como-ler">
+          <summary>como ler o placar</summary>
+          <p className="nota">
+            O placar Binah começa em 100 e desconta o que fugiu do padrão nos últimos 12
+            meses — a composição de cada placar (achado a achado) está no topo do dossiê.
+          </p>
+        </details>
         <table className="lista">
           <thead>
             <tr>

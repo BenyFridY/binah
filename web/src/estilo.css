@@ -1,6 +1,8 @@
-/* v3.1 — relatório de análise com contenção clara: canvas cinza-quente e cada
-   seção num cartão branco de borda visível (feedback: filete só não separava).
-   Um acento; cores fortes reservadas a severidade e à paleta de dados validada. */
+/* v4 — dossiê em ABAS (feedback do Beny 2026-07-16: página comprida, caixas com
+   texto demais, formatos mais modernos). A marca fica: papel + tinta + índigo +
+   âmbar-sinal, serif nos títulos. O que muda: navegação por abas sticky com o
+   ponto âmbar de indicador, explicadores de 1 linha com "como ler" expansível,
+   cartões mais compactos. Cores fortes seguem reservadas a severidade e dataviz. */
 :root {
   /* paleta Binah (direção A): papel + tinta + índigo + âmbar-sinal */
   --canvas: #f6f3ed;
@@ -96,14 +98,89 @@ h1 {
   white-space: nowrap;
 }
 
+/* abas — navegação sticky; o ativo acende o filete âmbar (a marca em movimento) */
+nav.abas {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  margin: 1.4rem 0 0;
+  padding: 0.35rem 0.25rem 0;
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--linha);
+}
+nav.abas .aba {
+  appearance: none;
+  border: none;
+  background: transparent;
+  border-radius: 8px 8px 0 0;
+  padding: 0.5rem 0.85rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tinta-2);
+  cursor: pointer;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+nav.abas .aba:hover { color: var(--tinta); background: rgba(26, 29, 33, 0.04); }
+nav.abas .aba.ativa {
+  color: var(--tinta);
+  border-bottom-color: var(--ambar);
+}
+.aba-badge {
+  display: inline-block;
+  min-width: 1.15rem;
+  margin-left: 0.4rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: #ece7db;
+  color: var(--tinta-2);
+  font-size: 0.68rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.aba-badge.quente { background: var(--critico); color: #fff; }
+
+/* explicador curto + "como ler" expansível (caixas sem parágrafos compridos) */
+details.como-ler { margin: -0.4rem 0 0.9rem; }
+details.como-ler summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--tinta-3);
+  width: fit-content;
+}
+details.como-ler summary:hover { color: var(--acento); }
+details.como-ler summary::marker { color: var(--ambar); }
+details.como-ler p { margin: 0.4rem 0 0; max-width: 72ch; }
+
+/* botão-texto (troca de aba, ações leves) */
+button.link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--acento);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+button.link:hover { color: #1a3054; }
+
 /* seções = cartões brancos bem delimitados no canvas */
 section.secao {
   background: var(--cartao);
   border: 1px solid var(--linha);
-  border-radius: 12px;
+  border-radius: 14px;
   box-shadow: var(--sombra);
-  padding: 1.7rem 2rem 1.9rem;
-  margin-top: 1.6rem;
+  padding: 1.5rem 1.7rem 1.6rem;
+  margin-top: 1.4rem;
 }
 /* o "ponto que acende" da marca pontua cada seção */
 section.secao > .eyebrow::before {
@@ -115,13 +192,13 @@ section.secao > .eyebrow::before {
 }
 section.secao > h2 {
   font-family: var(--serif);
-  font-size: 1.35rem;
+  font-size: 1.28rem;
   font-weight: 500;
   margin: 0.15rem 0 0;
-  padding-bottom: 0.7rem;
+  padding-bottom: 0.6rem;
   border-bottom: 1px solid var(--linha);
 }
-section.secao > .explica { margin-top: 0.7rem; }
+section.secao > .explica { margin-top: 0.6rem; margin-bottom: 0.7rem; }
 
 /* passos numerados (como usar) */
 ol.passos { margin: 0.6rem 0 0; padding-left: 1.2rem; max-width: 68ch; }

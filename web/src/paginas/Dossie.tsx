@@ -42,6 +42,17 @@ const FONTES = [
   { chave: "red_flags", rotulo: "red flags" },
 ] as const;
 
+// abas do dossiê: a página deixou de ser um rolo — cada leitura tem seu lugar
+const ABAS = [
+  { id: "visao", rotulo: "visão geral" },
+  { id: "numeros", rotulo: "números" },
+  { id: "tom", rotulo: "tom das calls" },
+  { id: "promessas", rotulo: "promessas" },
+  { id: "eventos", rotulo: "eventos" },
+  { id: "documentos", rotulo: "documentos" },
+] as const;
+type AbaId = (typeof ABAS)[number]["id"];
+
 // heros de números: destaque + par de apoio (rótulo curto)
 const HEROS: { chave: string; sub?: { chave: string; rotulo: string } }[] = [
   { chave: "receita_ltm", sub: { chave: "receita_yoy", rotulo: "a/a" } },
@@ -133,6 +144,15 @@ export function Dossie() {
   const [verAdormecidas, setVerAdormecidas] = useState(false);
   const [speaker, setSpeaker] = useState<string>("");
   const [detalhe, setDetalhe] = useState<DetalheTom | null>(null);
+  const [aba, setAba] = useState<AbaId>(() => {
+    const hash = window.location.hash.replace("#", "");
+    return ABAS.some((a) => a.id === hash) ? (hash as AbaId) : "visao";
+  });
+
+  function trocarAba(id: AbaId) {
+    setAba(id);
+    window.history.replaceState(null, "", `#${id}`);
+  }
 
   useEffect(() => {
     if (!codigoCvm) return;
@@ -198,6 +218,29 @@ export function Dossie() {
   }, [nums]);
   const temNumeros = (nums?.indicadores ?? []).some((i) => i.valor != null);
 
+  function renderHero({ chave, sub }: (typeof HEROS)[number]) {
+    const ind = numeroPorChave.get(chave);
+    if (!ind) return null;
+    const apoio = sub ? numeroPorChave.get(sub.chave) : undefined;
+    const dica = [ind.periodo, ind.metodo ?? "oficial CVM", ind.motivo_nd]
+      .filter(Boolean)
+      .join(" · ");
+    return (
+      <div key={chave} className="hero" title={dica}>
+        <div className={`valor ${ind.valor == null ? "vazio" : ""}`}>
+          {fmtNumero(ind, chave.endsWith("_yoy"))}
+          {ind.metodo && <span className="deriv">≈</span>}
+        </div>
+        <div className="rotulo">{ind.rotulo}</div>
+        {apoio && apoio.valor != null && (
+          <div className="sub">
+            {sub!.rotulo} {fmtNumero(apoio, sub!.chave.endsWith("_yoy"))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   function abrirDetalhe(transcriptId: number, quem: string) {
     if (!codigoCvm) return;
     void buscar<DetalheTom>(
@@ -226,10 +269,12 @@ export function Dossie() {
         </div>
         <h1>{cab.nome_pregao}</h1>
         <p className="explica">
-          Tudo que a Binah sabe sobre esta empresa, em quatro leituras: o essencial, o
-          tom das calls, as promessas do management e os eventos objetivos — cada achado
-          com link para a fonte original. Fontes acompanhadas: {fontes}.
+          Tudo que a Binah leu sobre esta empresa — cada achado com link para a fonte.
         </p>
+        <details className="como-ler">
+          <summary>fontes acompanhadas</summary>
+          <p className="nota">{fontes}</p>
+        </details>
         <div className="fatos">
           <div className="fato">
             <div
@@ -281,12 +326,30 @@ export function Dossie() {
         )}
       </header>
 
+      <nav className="abas" aria-label="seções do dossiê">
+        {ABAS.map((a) => (
+          <button
+            key={a.id}
+            className={`aba ${aba === a.id ? "ativa" : ""}`}
+            onClick={() => trocarAba(a.id)}
+          >
+            {a.rotulo}
+            {a.id === "promessas" && vivas.length > 0 && (
+              <span className="aba-badge">{vivas.length}</span>
+            )}
+            {a.id === "eventos" && flagsRecentes.length > 0 && (
+              <span className="aba-badge quente">{flagsRecentes.length}</span>
+            )}
+          </button>
+        ))}
+      </nav>
+
+      {aba === "visao" && (
       <section className="secao">
         <div className="eyebrow">leitura automática</div>
         <h2>O que merece atenção agora</h2>
         <p className="explica">
-          Só aparece aqui o que fugiu do padrão desta empresa: piora consistente de tom,
-          promessa que sumiu do discurso, red flag em aberto. Lista vazia é bom sinal.
+          Só aparece aqui o que fugiu do padrão desta empresa — lista vazia é bom sinal.
         </p>
         {drifts.map((m, i) => (
           <div key={`d${i}`} className="achado critico">
@@ -328,17 +391,36 @@ export function Dossie() {
               <span className="ok">Nada fora do padrão nos últimos 12 meses.</span>
             </p>
           )}
+        {nums && temNumeros && (
+          <>
+            <div className="eyebrow" style={{ marginTop: "1.4rem" }}>números-chave</div>
+            <div className="heros">{HEROS.slice(0, 6).map(renderHero)}</div>
+            <p style={{ marginBottom: 0 }}>
+              <button className="link" onClick={() => trocarAba("numeros")}>
+                ver os {nums.indicadores.length} indicadores e as séries →
+              </button>
+            </p>
+          </>
+        )}
       </section>
+      )}
 
+      {aba === "numeros" && (
       <section className="secao">
         <div className="eyebrow">números</div>
         <h2>Os números da empresa</h2>
         <p className="explica">
-          Resultado, caixa, balanço e valuation — direto dos ITR/DFP oficiais da CVM,
-          com o preço da ação por cima. Passe o mouse em qualquer número para ver o
-          período e <strong>como ele foi calculado</strong>; o que não dá para derivar
-          com honestidade aparece como “n/d” com o motivo, nunca um número inventado.
+          Direto dos ITR/DFP oficiais da CVM, com o preço da ação por cima. “n/d” sempre
+          vem com o motivo — nunca um número inventado.
         </p>
+        <details className="como-ler">
+          <summary>como ler</summary>
+          <p className="nota">
+            Passe o mouse em qualquer número para ver o período e como ele foi calculado.
+            O sobrescrito ≈ marca valor derivado (método no tooltip e na tabela completa);
+            o resto é oficial, linha a linha da CVM.
+          </p>
+        </details>
         {!nums ? (
           <p className="nota">carregando números…</p>
         ) : !temNumeros ? (
@@ -348,30 +430,7 @@ export function Dossie() {
           </p>
         ) : (
           <>
-            <div className="heros">
-              {HEROS.map(({ chave, sub }) => {
-                const ind = numeroPorChave.get(chave);
-                if (!ind) return null;
-                const apoio = sub ? numeroPorChave.get(sub.chave) : undefined;
-                const dica = [ind.periodo, ind.metodo ?? "oficial CVM", ind.motivo_nd]
-                  .filter(Boolean)
-                  .join(" · ");
-                return (
-                  <div key={chave} className="hero" title={dica}>
-                    <div className={`valor ${ind.valor == null ? "vazio" : ""}`}>
-                      {fmtNumero(ind, chave.endsWith("_yoy"))}
-                      {ind.metodo && <span className="deriv">≈</span>}
-                    </div>
-                    <div className="rotulo">{ind.rotulo}</div>
-                    {apoio && apoio.valor != null && (
-                      <div className="sub">
-                        {sub!.rotulo} {fmtNumero(apoio, sub!.chave.endsWith("_yoy"))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <div className="heros">{HEROS.map(renderHero)}</div>
             {(nums.series.length ?? 0) > 0 && (
               <div className="grade-numeros">
                 {nums.series.map((s) => {
@@ -452,20 +511,26 @@ export function Dossie() {
           </>
         )}
       </section>
+      )}
 
+      {aba === "tom" && (
       <section className="secao">
         <div className="eyebrow">tom das calls</div>
         <h2>Como o management fala, trimestre a trimestre</h2>
         <p className="explica">
-          A cada call de resultados, a Binah dá nota de 1 a 5 à fala de cada porta-voz
-          em quatro dimensões: <strong>confiança</strong> (convicção no que afirma),{" "}
-          <strong>hedging</strong> (linguagem condicional, “talvez”, “esperamos”),{" "}
-          <strong>evasão</strong> (desvia da pergunta) e <strong>especificidade</strong>{" "}
-          (números e prazos concretos vs. generalidades). O que importa não é a nota de
-          um trimestre, e sim a tendência — a linha tracejada vermelha marca piora
-          confirmada pela régua estatística. Clique num ponto para ler a citação exata
-          que justificou a nota.
+          Nota de 1 a 5 por porta-voz em quatro dimensões — o que importa é a tendência,
+          não a nota de um trimestre. Clique num ponto para ler a citação que a justificou.
         </p>
+        <details className="como-ler">
+          <summary>como ler</summary>
+          <p className="nota">
+            <strong>Confiança</strong> é convicção no que afirma; <strong>hedging</strong>{" "}
+            é linguagem condicional (“talvez”, “esperamos”); <strong>evasão</strong> é
+            desviar da pergunta; <strong>especificidade</strong> é número e prazo concretos
+            vs. generalidades. A linha tracejada vermelha marca piora confirmada pela régua
+            estatística.
+          </p>
+        </details>
         {tom && tom.serie.length === 0 ? (
           <p className="nota">
             Esta empresa ainda não tem calls analisadas neste piloto — o dossiê cobre
@@ -570,18 +635,27 @@ export function Dossie() {
           </div>
         )}
       </section>
+      )}
 
+      {aba === "promessas" && (
       <section className="secao">
         <div className="eyebrow">promessas</div>
         <h2>O que o management prometeu — e o que aconteceu</h2>
         <p className="explica">
-          Compromissos assumidos em call (guidance, metas, prazos) e o rastro deles nos
-          trimestres seguintes. <strong>Abandonada</strong> quer dizer que a empresa
-          parou de mencionar sem explicar — historicamente, mau sinal.{" "}
-          <strong>Adormecida</strong> é promessa antiga sem menção nos últimos 4
-          trimestres — fica escondida por padrão para não poluir a leitura. A coluna de
-          evidência abre a fonte onde a promessa foi feita.
+          Compromissos assumidos em call e o rastro deles — incluindo o confronto
+          “prometido × entregue” contra os números oficiais, quando a promessa tem alvo.
         </p>
+        <details className="como-ler">
+          <summary>como ler</summary>
+          <p className="nota">
+            <strong>Abandonada</strong> = a empresa parou de mencionar sem explicar
+            (historicamente, mau sinal). <strong>Adormecida</strong> = sem menção nos
+            últimos 4 trimestres; fica escondida por padrão. No “prometido × entregue”,
+            o veredito é 100% aritmético sobre as demonstrações CVM — promessa sem alvo
+            verificável fica de fora com o motivo no tooltip. A evidência abre a fonte
+            onde a promessa foi feita.
+          </p>
+        </details>
         {promessas.length === 0 ? (
           <p className="nota">
             Nenhuma promessa rastreada — esta empresa ainda não tem calls analisadas.
@@ -643,18 +717,25 @@ export function Dossie() {
           </>
         )}
       </section>
+      )}
 
+      {aba === "eventos" && (
+      <>
       <section className="secao">
         <div className="eyebrow">eventos objetivos</div>
         <h2>Red flags</h2>
         <p className="explica">
-          Fatos verificáveis que pedem atenção: troca de auditor, reapresentação de
-          balanço, fator de risco novo no formulário de referência, saída de executivo.
-          Por padrão mostramos <strong>o último ano</strong> — uma mudança de fator de
-          risco de 2022 foi um evento daquela época, não uma pendência de hoje; o
-          histórico completo fica no filtro. Cada flag tem link para o documento de
-          origem.
+          Fatos verificáveis que pedem atenção — por padrão, só o último ano; o histórico
+          fica no filtro.
         </p>
+        <details className="como-ler">
+          <summary>como ler</summary>
+          <p className="nota">
+            Troca de auditor, reapresentação de balanço, fator de risco novo no FRE,
+            saída de executivo. Uma flag de 2022 foi um evento daquela época, não uma
+            pendência de hoje. Cada flag tem link para o documento de origem.
+          </p>
+        </details>
         {flags.length === 0 ? (
           <p className="nota">Nenhuma red flag registrada para esta empresa.</p>
         ) : (
@@ -697,12 +778,17 @@ export function Dossie() {
         <div className="eyebrow">cvm 44 · dizer vs fazer</div>
         <h2>O que os insiders fizeram</h2>
         <p className="explica">
-          Todo mês a empresa reporta à CVM quanto a diretoria, os conselhos e o
-          controlador compraram e venderam das próprias ações (Resolução 44).{" "}
-          <strong>Relevante</strong> = o grupo vendeu 20% ou mais da posição no mês (topo
-          da distribuição histórica da B3). O cruzamento que importa: management confiante
-          na call enquanto vende a própria posição.
+          Compras e vendas mensais da diretoria, conselhos e controlador nas próprias
+          ações (Resolução 44).
         </p>
+        <details className="como-ler">
+          <summary>como ler</summary>
+          <p className="nota">
+            <strong>Relevante</strong> = o grupo vendeu 20% ou mais da posição no mês
+            (topo da distribuição histórica da B3). O cruzamento que importa: management
+            confiante na call enquanto vende a própria posição.
+          </p>
+        </details>
         {(insiders?.meses ?? []).filter((m) => m.comprado > 0 || m.vendido > 0).length ===
         0 ? (
           <p className="nota">Nenhuma movimentação de insiders registrada no período.</p>
@@ -739,14 +825,16 @@ export function Dossie() {
           </table>
         )}
       </section>
+      </>
+      )}
 
+      {aba === "documentos" && (
       <section className="secao">
         <div className="eyebrow">arquivo CVM</div>
         <h2>Documentos protocolados {docs ? `(${docs.total})` : ""}</h2>
         <p className="explica">
-          Tudo que a empresa entregou à CVM, pesquisável por categoria e assunto.{" "}
-          <strong>Reapresentado</strong> marca documento substituído por versão nova —
-          vale perguntar por quê.
+          Tudo que a empresa entregou à CVM, pesquisável. <strong>Reapresentado</strong>{" "}
+          marca documento substituído por versão nova — vale perguntar por quê.
         </p>
         <p>
           <select
@@ -814,6 +902,7 @@ export function Dossie() {
           </p>
         )}
       </section>
+      )}
 
       <footer className="rodape">{cab.disclaimer}</footer>
     </main>
