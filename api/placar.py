@@ -1,0 +1,278 @@
+"""Coleta dos descontos do Placar Binah (P3.2) — read-model, nunca recomputa sinal.
+
+Lê as MESMAS tabelas persistidas que o dossiê e o motor de alertas, com a
+mesma disciplina de régua (vigente + versao_pipeline dos produtores). Não
+reusa os geradores de candidatos de alerts/regras porque eles derrubam
+candidato sem evidência de e-mail (EloQuebrado) — para o placar, sinal sem
+link ainda desconta ponto; esconder seria mentir o score.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from alerts.regras import Versoes
+from api import dossie, esquemas
+from core.models import Company, Document, Extraction, ToneDrift
+from extraction.fato_relevante import SCHEMA_TYPE_FR
+from signals.insiders import resumo_insiders
+from signals.placar import (
+    CAP_FR_MATERIAIS,
+    CAP_INSIDER_MESES,
+    JANELA_FR_DIAS,
+    PESO_FR_MATERIAL,
+    PESO_INSIDER_VENDA,
+    PESO_PROMESSA_ABANDONADA,
+    PESO_TOM_DRIFT,
+    PESOS_RED_FLAG,
+    Desconto,
+    calcular_placar,
+)
+
+_DIMENSAO_HUMANA = {
+    "confianca": "confiança",
+    "hedging": "hedging",
+    "evasao": "evasão",
+    "especificidade": "especificidade",
+}
+
+NOTA_PLACAR = (
+    "Placar Binah v0: começa em 100 e desconta o que fugiu do padrão nos "
+    "últimos 12 meses (piora de tom confirmada, promessa abandonada, red "
+    "flags, vendas relevantes de insiders) e fatos relevantes materiais dos "
+    "últimos 90 dias. 100 = nada fora do padrão. O placar é a soma dos "
+    "descontos ao lado — sem mágica; pesos v0 em calibração."
+)
+
+
+def _descontos_tom(
+    sessao: Session, company: Company, versoes: Versoes, hoje: date
+) -> list[Desconto]:
+    """Um desconto por episódio (período, dimensão) — N speakers não multiplicam."""
+    drifts = sessao.execute(
+        sa.select(ToneDrift)
+        .where(
+            ToneDrift.company_id == company.id,
+            ToneDrift.confirmado.is_(True),
+            ToneDrift.vigente.is_(True),
+            ToneDrift.versao_pipeline == versoes.sinais,
+            ToneDrift.periodo.is_not(None),
+        )
+        .order_by(ToneDrift.periodo, ToneDrift.dimensao, ToneDrift.speaker)
+    ).scalars()
+    episodios: dict[tuple[str, str], list[str]] = {}
+    for drift in drifts:
+        assert drift.periodo is not None  # garantido pelo filtro
+        if dossie._e_recente(drift.periodo, hoje):
+            episodios.setdefault((drift.periodo, drift.dimensao), []).append(drift.speaker)
+    return [
+        Desconto(
+            "tom_drift",
+            f"piora confirmada de {_DIMENSAO_HUMANA.get(dimensao, dimensao)} na call de "
+            f"{periodo} ({', '.join(speakers)})",
+            periodo,
+            -PESO_TOM_DRIFT,
+        )
+        for (periodo, dimensao), speakers in sorted(episodios.items())
+    ]
+
+
+def _descontos_promessas(sessao: Session, company: Company, versoes: Versoes) -> list[Desconto]:
+    descontos = []
+    for promessa in dossie.promessas(sessao, company, versoes):
+        if promessa.status_atual == "abandonada_silenciosamente" and not promessa.dormente:
+            descontos.append(
+                Desconto(
+                    "promessa_abandonada",
+                    f'promessa sumiu sem explicação: "{promessa.texto_original[:90]}" '
+                    f"(feita em {promessa.periodo_origem})",
+                    promessa.periodo_origem,
+                    -PESO_PROMESSA_ABANDONADA,
+                )
+            )
+    return descontos
+
+
+def _descontos_flags(
+    sessao: Session, company: Company, versoes: Versoes, hoje: date
+) -> list[Desconto]:
+    """Flags ATIVAS e RECENTES; promessa_abandonada fica de fora (bucket próprio).
+
+    mudanca_fator_risco é agrupada por quando: a entrega anual do FRE muda N
+    fatores de uma vez — é UM evento (a faxina e o estudo P1 mostraram que é
+    sazonal e não-direcional); sem agrupar, um FRE zeraria qualquer placar.
+    A contagem vai na descrição, nunca escondida.
+    """
+    descontos = []
+    fatores_por_quando: dict[str, int] = {}
+    for flag in dossie.red_flags(sessao, company, versoes, apenas_ativas=True, hoje=hoje):
+        if not flag.recente or flag.tipo == "promessa_abandonada":
+            continue
+        if flag.tipo == "mudanca_fator_risco":
+            fatores_por_quando[flag.quando] = fatores_por_quando.get(flag.quando, 0) + 1
+            continue
+        peso = PESOS_RED_FLAG.get(flag.severidade, PESOS_RED_FLAG["baixa"])
+        descontos.append(
+            Desconto(
+                "red_flag",
+                f"red flag em aberto: {flag.tipo.replace('_', ' ')} (severidade {flag.severidade})",
+                flag.quando,
+                -peso,
+            )
+        )
+    for quando, quantos in sorted(fatores_por_quando.items()):
+        texto = (
+            f"{quantos} fatores de risco mudaram no FRE de {quando}"
+            if quantos > 1
+            else f"1 fator de risco mudou no FRE de {quando}"
+        )
+        descontos.append(
+            Desconto(
+                "red_flag",
+                f"{texto} (um evento — atenção, não sinal direcional)",
+                quando,
+                -PESOS_RED_FLAG["media"],
+            )
+        )
+    return descontos
+
+
+def _descontos_insiders(sessao: Session, company: Company, hoje: date) -> list[Desconto]:
+    corte = hoje - timedelta(days=365)
+    relevantes = sorted(
+        (mes for mes in resumo_insiders(sessao, company.id) if mes.relevante and mes.mes >= corte),
+        key=lambda mes: mes.mes,
+        reverse=True,
+    )
+    excedente = len(relevantes) - CAP_INSIDER_MESES
+    descontos = []
+    for indice, mes in enumerate(relevantes[:CAP_INSIDER_MESES]):
+        pct = f"{(mes.pct_saldo_vendido or 0) * 100:.0f}".replace(".", ",")
+        extra = (
+            f" (+{excedente} outros meses no ano, não descontados)"
+            if excedente > 0 and indice == CAP_INSIDER_MESES - 1
+            else ""
+        )
+        descontos.append(
+            Desconto(
+                "insider_venda",
+                f"{mes.cargo.replace(' ou Vinculado', '')} vendeu {pct}% da própria "
+                f"posição em {mes.mes.strftime('%m/%Y')}{extra}",
+                mes.mes.isoformat(),
+                -PESO_INSIDER_VENDA,
+            )
+        )
+    return descontos
+
+
+def _descontos_fatos_relevantes(
+    sessao: Session, company: Company, versoes: Versoes, hoje: date
+) -> list[Desconto]:
+    """FR de materialidade ALTA (mesma regra de disparo do alerta §13.2:
+    passada 1 alta, ou divergência com passada 2 alta) nos últimos 90 dias."""
+    corte = datetime.combine(hoje - timedelta(days=JANELA_FR_DIAS), datetime.min.time(), UTC)
+    linhas = sessao.execute(
+        sa.select(Extraction, Document)
+        .join(Document, Extraction.document_id == Document.id)
+        .where(
+            Document.company_id == company.id,
+            Document.data_entrega >= corte,
+            Extraction.schema_type == SCHEMA_TYPE_FR,
+            Extraction.passada == 1,
+            Extraction.versao_pipeline == versoes.fr,
+        )
+        .order_by(Document.data_entrega.desc(), Document.protocolo_enet)
+    ).all()
+    segundas = {
+        extracao.document_id: extracao
+        for extracao, _doc in linhas
+        for extracao in sessao.execute(
+            sa.select(Extraction).where(
+                Extraction.document_id == _doc.id,
+                Extraction.schema_type == SCHEMA_TYPE_FR,
+                Extraction.passada == 2,
+                Extraction.versao_pipeline == versoes.fr,
+            )
+        ).scalars()
+    }
+
+    materiais: list[tuple[str, str]] = []  # (tipo_evento, quando)
+    for extracao, doc in linhas:
+        payload = extracao.payload
+        dispara_p1 = payload["materialidade"]["nivel"] == "alta"
+        p2 = segundas.get(doc.id)
+        dispara_p2 = bool(
+            extracao.divergencia
+            and p2 is not None
+            and p2.payload["materialidade"]["nivel"] == "alta"
+        )
+        if dispara_p1 or dispara_p2:
+            materiais.append((payload["tipo_evento"], doc.data_entrega.date().isoformat()))
+
+    excedente = len(materiais) - CAP_FR_MATERIAIS
+    descontos = []
+    for indice, (tipo_evento, quando) in enumerate(materiais[:CAP_FR_MATERIAIS]):
+        extra = (
+            f" (+{excedente} outros na janela, não descontados)"
+            if excedente > 0 and indice == CAP_FR_MATERIAIS - 1
+            else ""
+        )
+        descontos.append(
+            Desconto(
+                "fato_relevante",
+                f"fato relevante material ({tipo_evento}) em {quando}{extra}",
+                quando,
+                -PESO_FR_MATERIAL,
+            )
+        )
+    return descontos
+
+
+def descontos_da_empresa(
+    sessao: Session, company: Company, versoes: Versoes, hoje: date | None = None
+) -> list[Desconto]:
+    hoje = hoje or date.today()
+    return [
+        *_descontos_tom(sessao, company, versoes, hoje),
+        *_descontos_promessas(sessao, company, versoes),
+        *_descontos_flags(sessao, company, versoes, hoje),
+        *_descontos_insiders(sessao, company, hoje),
+        *_descontos_fatos_relevantes(sessao, company, versoes, hoje),
+    ]
+
+
+def montar_placar(
+    sessao: Session, company: Company, versoes: Versoes, hoje: date | None = None
+) -> esquemas.PlacarResposta:
+    placar = calcular_placar(descontos_da_empresa(sessao, company, versoes, hoje))
+    return esquemas.PlacarResposta(
+        valor=placar.valor,
+        descontos=[
+            esquemas.DescontoPlacar(
+                tipo=desconto.tipo,
+                descricao=desconto.descricao,
+                quando=desconto.quando,
+                pontos=desconto.pontos,
+            )
+            for desconto in placar.descontos
+        ],
+        nota=NOTA_PLACAR,
+    )
+
+
+def ranking_placares(
+    sessao: Session, versoes: Versoes, hoje: date | None = None
+) -> list[esquemas.PlacarResumo]:
+    """Placar de TODO o universo (ranking da carteira). O(N empresas) queries —
+    aceitável no piloto; otimizar quando doer."""
+    empresas = sessao.execute(sa.select(Company).order_by(Company.codigo_cvm)).scalars().all()
+    return [
+        esquemas.PlacarResumo(
+            codigo_cvm=company.codigo_cvm,
+            valor=calcular_placar(descontos_da_empresa(sessao, company, versoes, hoje)).valor,
+        )
+        for company in empresas
+    ]

@@ -159,6 +159,33 @@ ol.passos li strong { color: var(--tinta); }
 .chip.neutro { background: transparent; color: var(--tinta-2); border: 1px solid #cfccc4; }
 .chip.completa { background: transparent; color: var(--ok); border: 1px solid #a8cdb7; }
 
+/* placar Binah: número no cabeçalho + breakdown expandível */
+.placar-num.quente { color: var(--critico); }
+.placar-num.morno { color: var(--ambar-texto); }
+details.placar-detalhe { margin-top: 0.8rem; }
+details.placar-detalhe summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  color: var(--acento);
+}
+details.placar-detalhe summary:hover { text-decoration: underline; }
+details.placar-detalhe .desconto {
+  margin: 0.45rem 0 0 1rem;
+  font-size: 0.92rem;
+  color: var(--tinta-2);
+  max-width: 78ch;
+}
+details.placar-detalhe .desconto .pontos {
+  display: inline-block;
+  min-width: 2.4rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--critico);
+}
+details.placar-detalhe .nota { margin: 0.7rem 0 0 1rem; }
+th.ordenavel { cursor: pointer; user-select: none; }
+th.ordenavel:hover { color: var(--acento); }
+
 /* números: heros de indicadores (valor grande + apoio) */
 .heros {
   display: grid;

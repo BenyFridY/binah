@@ -178,6 +178,24 @@ class NumerosResposta(BaseModel):
     nota: str  # explicador global: fonte oficial + aviso sobre derivados
 
 
+class DescontoPlacar(BaseModel):
+    tipo: str  # tom_drift | promessa_abandonada | red_flag | insider_venda | fato_relevante
+    descricao: str
+    quando: str
+    pontos: int  # negativo — o placar é 100 + soma
+
+
+class PlacarResposta(BaseModel):
+    valor: int  # 0..100; 100 = nada fora do padrão nos últimos 12 meses
+    descontos: list[DescontoPlacar]
+    nota: str
+
+
+class PlacarResumo(BaseModel):
+    codigo_cvm: int
+    valor: int
+
+
 class EventoBriefing(BaseModel):
     codigo_cvm: int
     nome_empresa: str

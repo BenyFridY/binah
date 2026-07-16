@@ -148,6 +148,21 @@ export interface NumerosResposta {
   series: SerieNumeros[];
   nota: string;
 }
+export interface DescontoPlacar {
+  tipo: string;
+  descricao: string;
+  quando: string;
+  pontos: number;
+}
+export interface PlacarResposta {
+  valor: number;
+  descontos: DescontoPlacar[];
+  nota: string;
+}
+export interface PlacarResumo {
+  codigo_cvm: number;
+  valor: number;
+}
 export interface CarteiraResumo {
   id: number;
   nome: string;

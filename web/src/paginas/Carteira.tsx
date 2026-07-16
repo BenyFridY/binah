@@ -5,6 +5,7 @@ import {
   mutar,
   type CarteiraResumo,
   type EmpresaResumo,
+  type PlacarResumo,
   type PosicaoResumo,
   type Saude,
 } from "../api";
@@ -14,8 +15,10 @@ export function Carteira() {
   const [carteira, setCarteira] = useState<CarteiraResumo | null>(null);
   const [posicoes, setPosicoes] = useState<PosicaoResumo[]>([]);
   const [empresas, setEmpresas] = useState<EmpresaResumo[]>([]);
+  const [placares, setPlacares] = useState<Map<number, number>>(new Map());
   const [saude, setSaude] = useState<Saude | null>(null);
   const [novo, setNovo] = useState("");
+  const [ordenarPorPlacar, setOrdenarPorPlacar] = useState(false);
 
   async function carregar() {
     setSaude(await buscar<Saude>("/api/saude"));
@@ -24,6 +27,9 @@ export function Carteira() {
     setCarteira(carteiras[0]);
     setPosicoes(await buscar<PosicaoResumo[]>(`/api/carteiras/${carteiras[0].id}/posicoes`));
     setEmpresas(await buscar<EmpresaResumo[]>("/api/empresas"));
+    void buscar<PlacarResumo[]>("/api/placares").then((lista) =>
+      setPlacares(new Map(lista.map((p) => [p.codigo_cvm, p.valor]))),
+    );
   }
   useEffect(() => {
     void carregar();
@@ -110,25 +116,54 @@ export function Carteira() {
       <section className="secao">
         <div className="eyebrow">carteira “{carteira.nome}”</div>
         <h2>{posicoes.length} posições acompanhadas</h2>
-        <p className="explica">Clique na empresa para abrir o dossiê.</p>
+        <p className="explica">
+          Clique na empresa para abrir o dossiê. O <strong>placar Binah</strong> começa em
+          100 e desconta o que fugiu do padrão nos últimos 12 meses — clique no título da
+          coluna para ordenar e ver quem pede atenção primeiro; a composição de cada
+          placar está no topo do dossiê.
+        </p>
         <table className="lista">
           <thead>
             <tr>
               <th>empresa</th>
+              <th
+                className="ordenavel"
+                title="ordenar do menor para o maior"
+                onClick={() => setOrdenarPorPlacar(!ordenarPorPlacar)}
+              >
+                placar {ordenarPorPlacar ? "▲" : "↕"}
+              </th>
               <th>cobertura</th>
               <th>na carteira desde</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {posicoes.map((p) => {
+            {(ordenarPorPlacar
+              ? [...posicoes].sort(
+                  (a, b) =>
+                    (placares.get(a.codigo_cvm) ?? 100) - (placares.get(b.codigo_cvm) ?? 100),
+                )
+              : posicoes
+            ).map((p) => {
               const info = porCodigo.get(p.codigo_cvm);
+              const valor = placares.get(p.codigo_cvm);
               return (
                 <tr key={p.codigo_cvm}>
                   <td>
                     <Link to={`/empresas/${p.codigo_cvm}`}>
                       <strong>{p.nome_pregao}</strong>
                     </Link>
+                  </td>
+                  <td>
+                    <span
+                      className={`placar-num ${valor != null && valor < 70 ? "quente" : ""} ${
+                        valor != null && valor >= 70 && valor < 90 ? "morno" : ""
+                      }`}
+                      style={{ fontWeight: 650, fontVariantNumeric: "tabular-nums" }}
+                    >
+                      {valor ?? "—"}
+                    </span>
                   </td>
                   <td>
                     {info?.tem_calls ? (

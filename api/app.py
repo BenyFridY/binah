@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from alerts.gerar_alertas import versoes_padrao
-from api import dossie, esquemas, numeros
+from api import dossie, esquemas, numeros, placar
 from api.carteira import rotas_carteira
 from api.feedback import rotas_feedback
 from core.config import Settings
@@ -122,6 +122,16 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
     def numeros_empresa(codigo_cvm: int) -> esquemas.NumerosResposta:
         with Session(engine) as sessao:
             return numeros.montar_numeros(sessao, _empresa(codigo_cvm, sessao))
+
+    @app.get("/api/empresas/{codigo_cvm}/placar")
+    def placar_empresa(codigo_cvm: int) -> esquemas.PlacarResposta:
+        with Session(engine) as sessao:
+            return placar.montar_placar(sessao, _empresa(codigo_cvm, sessao), versoes)
+
+    @app.get("/api/placares")
+    def placares() -> list[esquemas.PlacarResumo]:
+        with Session(engine) as sessao:
+            return placar.ranking_placares(sessao, versoes)
 
     @app.get("/api/empresas/{codigo_cvm}/promessas")
     def promessas(codigo_cvm: int) -> list[esquemas.Promessa]:

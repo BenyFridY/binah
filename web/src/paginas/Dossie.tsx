@@ -19,6 +19,7 @@ import {
   type InsidersResposta,
   type NumerosResposta,
   type PaginaDocumentos,
+  type PlacarResposta,
   type Promessa,
   type RedFlagItem,
   type SerieTom,
@@ -92,6 +93,7 @@ export function Dossie() {
   const [flags, setFlags] = useState<RedFlagItem[]>([]);
   const [insiders, setInsiders] = useState<InsidersResposta | null>(null);
   const [nums, setNums] = useState<NumerosResposta | null>(null);
+  const [placar, setPlacar] = useState<PlacarResposta | null>(null);
   const [docs, setDocs] = useState<PaginaDocumentos | null>(null);
   const [filtroDoc, setFiltroDoc] = useState({ categoria: "", q: "", ano: "", pagina: 1 });
   const [filtroFlag, setFiltroFlag] = useState("recentes");
@@ -107,6 +109,7 @@ export function Dossie() {
     void buscar<RedFlagItem[]>(`/api/empresas/${codigoCvm}/red-flags`).then(setFlags);
     void buscar<InsidersResposta>(`/api/empresas/${codigoCvm}/insiders`).then(setInsiders);
     void buscar<NumerosResposta>(`/api/empresas/${codigoCvm}/numeros`).then(setNums);
+    void buscar<PlacarResposta>(`/api/empresas/${codigoCvm}/placar`).then(setPlacar);
   }, [codigoCvm]);
   useEffect(() => {
     if (!codigoCvm) return;
@@ -196,6 +199,16 @@ export function Dossie() {
         </p>
         <div className="fatos">
           <div className="fato">
+            <div
+              className={`valor placar-num ${placar && placar.valor < 70 ? "quente" : ""} ${
+                placar && placar.valor >= 70 && placar.valor < 90 ? "morno" : ""
+              }`}
+            >
+              {placar ? placar.valor : "—"}
+            </div>
+            <div className="rotulo">placar Binah (12m)</div>
+          </div>
+          <div className="fato">
             <div className={`valor ${(cab.contagens.red_flags_recentes ?? 0) > 0 ? "quente" : ""}`}>
               {cab.contagens.red_flags_recentes}
             </div>
@@ -216,6 +229,23 @@ export function Dossie() {
             <div className="rotulo">documentos CVM</div>
           </div>
         </div>
+        {placar && (
+          <details className="placar-detalhe">
+            <summary>
+              {placar.valor === 100
+                ? "placar 100 — nada fora do padrão nos últimos 12 meses"
+                : `como o placar chegou a ${placar.valor} (${placar.descontos.length} desconto${
+                    placar.descontos.length > 1 ? "s" : ""
+                  })`}
+            </summary>
+            {placar.descontos.map((d, i) => (
+              <div key={i} className="desconto">
+                <span className="pontos">{d.pontos}</span> {d.descricao}
+              </div>
+            ))}
+            <p className="nota">{placar.nota}</p>
+          </details>
+        )}
       </header>
 
       <section className="secao">
