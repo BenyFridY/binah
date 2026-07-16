@@ -43,10 +43,14 @@ def render_email(
     alerta: Alert, *, nome_empresa: str, feedback_base_url: str | None
 ) -> EmailAlerta:
     """Monta o e-mail §16.2 a partir do alerta (determinístico, sem banco)."""
-    assunto = f"[Analista B3] {alerta.titulo}"
+    assunto = f"[Binah] {alerta.titulo}"
 
     linhas_texto = [alerta.corpo, ""]
     blocos_html = [
+        # marca (direção A): ponto âmbar + wordmark serifado
+        "<p style='font-family:Georgia,serif;font-size:14px;color:#1a1d21'>"
+        "<span style='color:#e08a00'>&#9679;</span> <strong>binah</strong>"
+        " <span style='color:#8a93a0'>&middot; an&aacute;lise de disclosure B3</span></p>",
         f"<h2>{html.escape(alerta.titulo)}</h2>",
         f"<p><strong>{html.escape(nome_empresa)}</strong>"
         f" · severidade {html.escape(alerta.severidade)}</p>",

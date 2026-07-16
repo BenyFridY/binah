@@ -33,6 +33,16 @@ main.pagina { max-width: 980px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
 /* cabeçalho da página — direto no canvas, sem caixa */
 .cabecalho { padding-bottom: 0.4rem; }
 .cabecalho .volta { font-size: 0.9rem; }
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  letter-spacing: -0.01em;
+  color: var(--tinta);
+}
+.marca-linha { display: flex; justify-content: space-between; align-items: baseline; }
 h1 {
   font-family: var(--serif);
   font-size: 2.3rem;

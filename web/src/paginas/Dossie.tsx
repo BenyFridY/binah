@@ -19,6 +19,7 @@ import {
   type RedFlagItem,
   type SerieTom,
 } from "../api";
+import { Marca } from "../Marca";
 
 // Paleta categórica validada (dataviz: ordem fixa; contraste coberto por rótulos).
 const DIMENSOES = [
@@ -120,15 +121,18 @@ export function Dossie() {
   return (
     <main className="pagina">
       <header className="cabecalho">
-        <Link className="volta" to="/">
-          ← carteira
-        </Link>
-        <div className="eyebrow" style={{ marginTop: "0.8rem" }}>
+        <div className="marca-linha">
+          <Marca />
+          <Link className="volta" to="/">
+            ← carteira
+          </Link>
+        </div>
+        <div className="eyebrow" style={{ marginTop: "0.9rem" }}>
           dossiê · {cab.setor ?? "setor n/d"} · situação {cab.situacao}
         </div>
         <h1>{cab.nome_pregao}</h1>
         <p className="explica">
-          Tudo que o agente sabe sobre esta empresa, em quatro leituras: o essencial, o
+          Tudo que a Binah sabe sobre esta empresa, em quatro leituras: o essencial, o
           tom das calls, as promessas do management e os eventos objetivos — cada achado
           com link para a fonte original. Fontes acompanhadas: {fontes}.
         </p>
@@ -199,7 +203,7 @@ export function Dossie() {
         <div className="eyebrow">tom das calls</div>
         <h2>Como o management fala, trimestre a trimestre</h2>
         <p className="explica">
-          A cada call de resultados, o agente dá nota de 1 a 5 à fala de cada porta-voz
+          A cada call de resultados, a Binah dá nota de 1 a 5 à fala de cada porta-voz
           em quatro dimensões: <strong>confiança</strong> (convicção no que afirma),{" "}
           <strong>hedging</strong> (linguagem condicional, “talvez”, “esperamos”),{" "}
           <strong>evasão</strong> (desvia da pergunta) e <strong>especificidade</strong>{" "}

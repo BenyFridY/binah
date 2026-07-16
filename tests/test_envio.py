@@ -54,7 +54,7 @@ def test_render_email_formato_16_2_escapa_html_e_omite_botoes_sem_base_url() -> 
     alerta = _alerta()
     alerta.id = 42
     email = render_email(alerta, nome_empresa="IGUATEMI S.A", feedback_base_url=None)
-    assert email.assunto.startswith("[Analista B3]")
+    assert email.assunto.startswith("[Binah]")  # marca decidida pelo Beny 2026-07-16
     assert "Hedging em alta" in email.assunto and "\n" not in email.assunto
     assert "Corpo com contexto longitudinal" in email.texto
     assert "https://www.youtube.com/watch?v=abc&t=734s" in email.texto

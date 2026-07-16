@@ -77,7 +77,7 @@ class Settings(BaseSettings):
     # CI nunca tocam a rede. Free tier sem domínio verificado: from fixo do
     # Resend e destino restrito ao dono da conta.
     resend_api_key: str | None = None
-    alerts_email_from: str = "onboarding@resend.dev"
+    alerts_email_from: str = "Binah <onboarding@resend.dev>"
     alerts_email_para: str | None = None
     # Base URL dos botões útil/não útil (§16.2). Sem ela os botões são
     # omitidos — feedback chega na Etapa 11 com o app.

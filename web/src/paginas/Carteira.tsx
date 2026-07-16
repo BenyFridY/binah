@@ -8,6 +8,7 @@ import {
   type PosicaoResumo,
   type Saude,
 } from "../api";
+import { Marca } from "../Marca";
 
 export function Carteira() {
   const [carteira, setCarteira] = useState<CarteiraResumo | null>(null);
@@ -43,10 +44,13 @@ export function Carteira() {
   return (
     <main className="pagina">
       <header className="cabecalho">
-        <div className="eyebrow">Analista B3 · piloto</div>
+        <Marca />
+        <div className="eyebrow" style={{ marginTop: "0.9rem" }}>
+          análise de disclosure B3 · piloto
+        </div>
         <h1>Cobertura contínua da sua carteira</h1>
         <p className="explica">
-          O agente lê tudo que cada empresa publica — documentos protocolados na CVM,
+          A Binah lê tudo que cada empresa publica — documentos protocolados na CVM,
           formulário de referência, calls de resultado — e mantém um dossiê por empresa.
           Quando o comportamento muda (o tom do management piora, uma promessa some, uma
           red flag abre), o achado passa por revisão humana e chega no seu e-mail.

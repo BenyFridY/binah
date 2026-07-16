@@ -2,7 +2,8 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <title>Fila de revisão — Analista B3</title>
+  <title>Binah — fila de revisão</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 132'%3E%3Crect width='132' height='132' rx='26' fill='%231a1d21'/%3E%3Cpolyline points='24,92 52,88 74,80' fill='none' stroke='%23f6f3ed' stroke-width='11' stroke-linecap='round'/%3E%3Ccircle cx='100' cy='46' r='15' fill='%23e08a00'/%3E%3C/svg%3E">
   <style>
     :root {
       --canvas: #f3f2ee; --cartao: #fff; --tinta: #1a1d21; --tinta-2: #4c5560;
@@ -22,6 +23,8 @@
     .explica { color: var(--tinta-2); font-size: .95rem; max-width: 68ch; margin: .4rem 0 0; }
     .meta { color: var(--tinta-2); font-size: .85rem; }
     .cabecalho { padding-bottom: .6rem; }
+    .marca { display: inline-flex; align-items: center; gap: .45rem;
+             font-family: var(--serif); font-size: 1.2rem; color: var(--tinta); }
     .lote { display: flex; gap: .8rem; align-items: center; background: var(--cartao);
             border: 1px solid var(--linha); border-radius: 10px; box-shadow: var(--sombra);
             padding: .8rem 1.3rem; margin-top: 1.2rem; }
@@ -54,7 +57,15 @@
 <body>
   <main>
   <div class="cabecalho">
-    <div class="eyebrow">Analista B3 · revisão humana (§7.6)</div>
+    <span class="marca">
+      <svg width="22" height="22" viewBox="0 0 132 132" aria-hidden="true">
+        <polyline points="16,88 46,84 72,76" fill="none" stroke="currentColor"
+                  stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="102" cy="48" r="14" fill="#e08a00"/>
+      </svg>
+      binah
+    </span>
+    <div class="eyebrow" style="margin-top:.7rem">revisão humana (§7.6)</div>
     <h1>Fila de revisão de alertas</h1>
     <p class="explica">
       Nenhum alerta chega ao e-mail da gestora sem passar por aqui. Abra a evidência na
