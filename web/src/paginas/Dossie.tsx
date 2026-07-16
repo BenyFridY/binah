@@ -42,7 +42,9 @@ export function Dossie() {
   const [promessas, setPromessas] = useState<Promessa[]>([]);
   const [flags, setFlags] = useState<RedFlagItem[]>([]);
   const [docs, setDocs] = useState<PaginaDocumentos | null>(null);
-  const [filtroDoc, setFiltroDoc] = useState({ categoria: "", q: "", pagina: 1 });
+  const [filtroDoc, setFiltroDoc] = useState({ categoria: "", q: "", ano: "", pagina: 1 });
+  const [filtroFlag, setFiltroFlag] = useState("recentes");
+  const [verAdormecidas, setVerAdormecidas] = useState(false);
   const [speaker, setSpeaker] = useState<string>("");
   const [detalhe, setDetalhe] = useState<DetalheTom | null>(null);
 
@@ -58,6 +60,10 @@ export function Dossie() {
     const parametros = new URLSearchParams();
     if (filtroDoc.categoria) parametros.set("categoria", filtroDoc.categoria);
     if (filtroDoc.q) parametros.set("q", filtroDoc.q);
+    if (filtroDoc.ano) {
+      parametros.set("de", `${filtroDoc.ano}-01-01`);
+      parametros.set("ate", `${filtroDoc.ano}-12-31`);
+    }
     parametros.set("pagina", String(filtroDoc.pagina));
     void buscar<PaginaDocumentos>(
       `/api/empresas/${codigoCvm}/documentos?${parametros.toString()}`,
@@ -77,7 +83,25 @@ export function Dossie() {
   const drifts = (tom?.marcadores ?? []).filter((m) => m.tipo === "drift_confirmado");
   const trocas = (tom?.marcadores ?? []).filter((m) => m.tipo === "troca_speaker");
   const abandonadas = promessas.filter((p) => p.status_atual === "abandonada_silenciosamente");
-  const flagsAtivas = flags.filter((f) => f.ativa);
+  const flagsRecentes = flags.filter((f) => f.ativa && f.recente);
+  const ultimaMencao = (p: Promessa) =>
+    p.historico.length > 0 ? p.historico[p.historico.length - 1].periodo : p.periodo_origem;
+  const porMencao = (lista: Promessa[]) =>
+    [...lista].sort((a, b) => ultimaMencao(b).localeCompare(ultimaMencao(a)));
+  const vivas = porMencao(promessas.filter((p) => !p.dormente));
+  const adormecidas = porMencao(promessas.filter((p) => p.dormente));
+  const anosFlags = [...new Set(flags.map((f) => f.quando.slice(0, 4)))].sort().reverse();
+  const flagsVisiveis = [
+    ...(filtroFlag === "recentes"
+      ? flags.filter((f) => f.recente)
+      : filtroFlag === "todas"
+        ? flags
+        : flags.filter((f) => f.quando.slice(0, 4) === filtroFlag)),
+  ].sort((a, b) => b.quando.localeCompare(a.quando));
+  const anosDocs = Array.from(
+    { length: new Date().getFullYear() - 2022 },
+    (_, i) => String(new Date().getFullYear() - i),
+  );
 
   function abrirDetalhe(transcriptId: number, quem: string) {
     if (!codigoCvm) return;
@@ -110,10 +134,10 @@ export function Dossie() {
         </p>
         <div className="fatos">
           <div className="fato">
-            <div className={`valor ${flagsAtivas.length > 0 ? "quente" : ""}`}>
-              {cab.contagens.red_flags_ativas}
+            <div className={`valor ${(cab.contagens.red_flags_recentes ?? 0) > 0 ? "quente" : ""}`}>
+              {cab.contagens.red_flags_recentes}
             </div>
-            <div className="rotulo">red flags ativas</div>
+            <div className="rotulo">red flags recentes (12m)</div>
           </div>
           <div className="fato">
             <div className={`valor ${abandonadas.length > 0 ? "quente" : ""}`}>
@@ -122,8 +146,8 @@ export function Dossie() {
             <div className="rotulo">promessas sumidas</div>
           </div>
           <div className="fato">
-            <div className="valor">{cab.contagens.promessas_vigentes}</div>
-            <div className="rotulo">promessas acompanhadas</div>
+            <div className="valor">{cab.contagens.promessas_vivas}</div>
+            <div className="rotulo">promessas vivas</div>
           </div>
           <div className="fato">
             <div className="valor">{cab.contagens.documentos}</div>
@@ -155,17 +179,18 @@ export function Dossie() {
             desde {p.periodo_origem})
           </div>
         ))}
-        {flagsAtivas.length > 0 && (
+        {flagsRecentes.length > 0 && (
           <div className="achado alerta">
             <strong>
-              {flagsAtivas.length} red flag{flagsAtivas.length > 1 ? "s" : ""} em aberto
+              {flagsRecentes.length} red flag{flagsRecentes.length > 1 ? "s" : ""} no último
+              ano
             </strong>{" "}
             — detalhes na seção de red flags, abaixo.
           </div>
         )}
-        {drifts.length === 0 && trocas.length === 0 && flagsAtivas.length === 0 && (
+        {drifts.length === 0 && trocas.length === 0 && flagsRecentes.length === 0 && (
           <p className="achado">
-            <span className="ok">Nada fora do padrão detectado até aqui.</span>
+            <span className="ok">Nada fora do padrão nos últimos 12 meses.</span>
           </p>
         )}
       </section>
@@ -294,7 +319,9 @@ export function Dossie() {
         <p className="explica">
           Compromissos assumidos em call (guidance, metas, prazos) e o rastro deles nos
           trimestres seguintes. <strong>Abandonada</strong> quer dizer que a empresa
-          parou de mencionar sem explicar — historicamente, mau sinal. A coluna de
+          parou de mencionar sem explicar — historicamente, mau sinal.{" "}
+          <strong>Adormecida</strong> é promessa antiga sem menção nos últimos 4
+          trimestres — fica escondida por padrão para não poluir a leitura. A coluna de
           evidência abre a fonte onde a promessa foi feita.
         </p>
         {promessas.length === 0 ? (
@@ -302,43 +329,58 @@ export function Dossie() {
             Nenhuma promessa rastreada — esta empresa ainda não tem calls analisadas.
           </p>
         ) : (
-          <table className="lista">
-            <thead>
-              <tr>
-                <th>métrica</th>
-                <th>promessa</th>
-                <th>feita em</th>
-                <th>status</th>
-                <th>evidência</th>
-              </tr>
-            </thead>
-            <tbody>
-              {promessas.map((p) => (
-                <tr key={p.metrica}>
-                  <td>{p.metrica}</td>
-                  <td>“{p.texto_original}”</td>
-                  <td>{p.periodo_origem}</td>
-                  <td>
-                    <span
-                      className={`chip ${p.status_atual === "abandonada_silenciosamente" ? "alta" : "neutro"}`}
-                    >
-                      {p.status_atual.replace("_silenciosamente", "")}
-                    </span>{" "}
-                    <span className="nota">
-                      {p.historico.map((h) => h.periodo).join(" → ")}
-                    </span>
-                  </td>
-                  <td>
-                    {p.evidencia.link && (
-                      <a href={p.evidencia.link} target="_blank" rel="noopener noreferrer">
-                        fonte
-                      </a>
-                    )}
-                  </td>
+          <>
+            <table className="lista">
+              <thead>
+                <tr>
+                  <th>métrica</th>
+                  <th>promessa</th>
+                  <th>feita em</th>
+                  <th>status</th>
+                  <th>evidência</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {[...vivas, ...(verAdormecidas ? adormecidas : [])].map((p) => (
+                  <tr key={p.metrica} style={p.dormente ? { opacity: 0.65 } : undefined}>
+                    <td>{p.metrica}</td>
+                    <td>“{p.texto_original}”</td>
+                    <td>{p.periodo_origem}</td>
+                    <td>
+                      <span
+                        className={`chip ${p.status_atual === "abandonada_silenciosamente" ? "alta" : "neutro"}`}
+                      >
+                        {p.status_atual.replace("_silenciosamente", "")}
+                      </span>{" "}
+                      {p.dormente && <span className="chip baixa">adormecida</span>}{" "}
+                      <span className="nota">
+                        {p.historico.map((h) => h.periodo).join(" → ")}
+                      </span>
+                    </td>
+                    <td>
+                      {p.evidencia.link && (
+                        <a href={p.evidencia.link} target="_blank" rel="noopener noreferrer">
+                          fonte
+                        </a>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {adormecidas.length > 0 && (
+              <p>
+                <button onClick={() => setVerAdormecidas(!verAdormecidas)}>
+                  {verAdormecidas
+                    ? "esconder adormecidas"
+                    : `mostrar ${adormecidas.length} adormecida${adormecidas.length > 1 ? "s" : ""}`}
+                </button>{" "}
+                <span className="nota">
+                  adormecida = sem menção nos últimos 4 trimestres da empresa
+                </span>
+              </p>
+            )}
+          </>
         )}
       </section>
 
@@ -347,27 +389,47 @@ export function Dossie() {
         <h2>Red flags</h2>
         <p className="explica">
           Fatos verificáveis que pedem atenção: troca de auditor, reapresentação de
-          balanço, fator de risco novo no formulário de referência, saída de executivo.{" "}
-          <strong>Em aberto</strong> significa que ainda não houve resolução registrada;
-          cada uma tem link para o documento de origem.
+          balanço, fator de risco novo no formulário de referência, saída de executivo.
+          Por padrão mostramos <strong>o último ano</strong> — uma mudança de fator de
+          risco de 2022 foi um evento daquela época, não uma pendência de hoje; o
+          histórico completo fica no filtro. Cada flag tem link para o documento de
+          origem.
         </p>
         {flags.length === 0 ? (
           <p className="nota">Nenhuma red flag registrada para esta empresa.</p>
         ) : (
-          flags.map((f, i) => (
-            <div key={i} className={`achado ${f.ativa ? "critico" : ""}`}>
-              <span className={`chip ${f.severidade}`}>{f.severidade}</span>{" "}
-              <strong>{f.tipo.replaceAll("_", " ")}</strong> · {f.quando}
-              {!f.ativa && " · resolvida"}
-              <br />
-              {f.trecho && <em className="nota">“{f.trecho.slice(0, 220)}”</em>}{" "}
-              {f.link && (
-                <a href={f.link} target="_blank" rel="noopener noreferrer">
-                  fonte
-                </a>
-              )}
-            </div>
-          ))
+          <>
+            <p>
+              mostrar:{" "}
+              <select value={filtroFlag} onChange={(e) => setFiltroFlag(e.target.value)}>
+                <option value="recentes">último ano</option>
+                <option value="todas">todas ({flags.length})</option>
+                {anosFlags.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </p>
+            {flagsVisiveis.length === 0 && (
+              <p className="nota">Nenhuma red flag no último ano — o histórico fica no filtro.</p>
+            )}
+            {flagsVisiveis.map((f, i) => (
+              <div key={i} className={`achado ${f.ativa && f.recente ? "critico" : ""}`}>
+                <span className={`chip ${f.severidade}`}>{f.severidade}</span>{" "}
+                <strong>{f.tipo.replaceAll("_", " ")}</strong> · {f.quando}
+                {!f.ativa && " · resolvida"}
+                {f.ativa && !f.recente && " · histórica"}
+                <br />
+                {f.trecho && <em className="nota">“{f.trecho.slice(0, 220)}”</em>}{" "}
+                {f.link && (
+                  <a href={f.link} target="_blank" rel="noopener noreferrer">
+                    fonte
+                  </a>
+                )}
+              </div>
+            ))}
+          </>
         )}
       </section>
 
@@ -390,6 +452,15 @@ export function Dossie() {
                 <option key={c}>{c}</option>
               ),
             )}
+          </select>{" "}
+          <select
+            value={filtroDoc.ano}
+            onChange={(e) => setFiltroDoc({ ...filtroDoc, ano: e.target.value, pagina: 1 })}
+          >
+            <option value="">todos os anos</option>
+            {anosDocs.map((a) => (
+              <option key={a}>{a}</option>
+            ))}
           </select>{" "}
           <input
             placeholder="buscar no assunto…"

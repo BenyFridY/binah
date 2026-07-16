@@ -6,6 +6,7 @@ vigentes vêm dos produtores (alerts.gerar_alertas.versoes_padrao) — filtro
 sempre duplo (versao_pipeline vigente E vigente=true).
 """
 
+from datetime import date, timedelta
 from itertools import pairwise
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -38,7 +39,39 @@ from signals.tom import estado_da_serie, preparar_pontos
 FUSO_SP = ZoneInfo("America/Sao_Paulo")
 DOCUMENTOS_POR_PAGINA = 50
 
+# Faxina de leitura (2026-07-16): o dado (§13) não muda — 'ativa' segue sendo
+# estado no mundo. A LEITURA distingue evento antigo de pendência atual:
+# flag é "recente" se abriu no último ano; promessa é "adormecida" se ficou
+# TRIMESTRES_VIVOS trimestres sem menção contra o relógio da própria empresa.
+JANELA_RECENTE_DIAS = 365
+TRIMESTRES_VIVOS = 4
+
 SeedSpeakers = dict[int, dict[str, tuple[str, str | None]]]
+
+Tri = tuple[int, int]
+
+
+def _tri_de_data(dia: date) -> Tri:
+    return (dia.year, (dia.month - 1) // 3 + 1)
+
+
+def _tri_de_quando(quando: str) -> Tri:
+    """'2026-05-01' → (2026, 2); '2025T4' → (2025, 4); '2025' (FRE anual) → (2025, 4)."""
+    if "T" in quando:
+        ano, tri = quando.split("T")
+        return (int(ano), int(tri))
+    if "-" in quando:
+        return _tri_de_data(date.fromisoformat(quando))
+    return (int(quando), 4)
+
+
+def _recua_tris(tri: Tri, n: int) -> Tri:
+    ordinal = tri[0] * 4 + (tri[1] - 1) - n
+    return (ordinal // 4, ordinal % 4 + 1)
+
+
+def _e_recente(quando: str, hoje: date) -> bool:
+    return _tri_de_quando(quando) >= _tri_de_data(hoje - timedelta(days=JANELA_RECENTE_DIAS))
 
 
 def _num_pt(valor: float) -> str:
@@ -215,7 +248,45 @@ def detalhe_tom(
     )
 
 
+def _ultimas_mencoes(sessao: Session, company_id: int, versoes: Versoes) -> dict[int, str]:
+    """Último período com status de cada promessa vigente (fallback: a origem)."""
+    ultimos: dict[int, str] = {
+        promise_id: periodo
+        for promise_id, periodo in sessao.execute(
+            sa.select(PromiseStatus.promise_id, sa.func.max(PromiseStatus.periodo))
+            .join(Promise, Promise.id == PromiseStatus.promise_id)
+            .where(
+                Promise.company_id == company_id,
+                Promise.vigente.is_(True),
+                Promise.versao_pipeline == versoes.sinais,
+                PromiseStatus.vigente.is_(True),
+            )
+            .group_by(PromiseStatus.promise_id)
+        ).all()
+    }
+    return {
+        pid: ultimos.get(pid, origem)
+        for pid, origem in sessao.execute(
+            sa.select(Promise.id, Promise.periodo_origem).where(
+                Promise.company_id == company_id,
+                Promise.vigente.is_(True),
+                Promise.versao_pipeline == versoes.sinais,
+            )
+        ).all()
+    }
+
+
+def _corte_dormencia(mencoes: dict[int, str]) -> Tri | None:
+    """Adormecida = sem menção nos últimos TRIMESTRES_VIVOS trimestres da
+    empresa — relógio da própria série, não o de parede (empresas atrasam)."""
+    if not mencoes:
+        return None
+    return _recua_tris(max(_tri_de_quando(m) for m in mencoes.values()), TRIMESTRES_VIVOS - 1)
+
+
 def promessas(sessao: Session, company: Company, versoes: Versoes) -> list[esquemas.Promessa]:
+    mencoes = _ultimas_mencoes(sessao, company.id, versoes)
+    corte = _corte_dormencia(mencoes)
     itens: list[esquemas.Promessa] = []
     for promessa in sessao.execute(
         sa.select(Promise)
@@ -244,6 +315,7 @@ def promessas(sessao: Session, company: Company, versoes: Versoes) -> list[esque
         elif promessa.doc_origem_id is not None:
             doc = sessao.get(Document, promessa.doc_origem_id)
             link = doc.link_download if doc else None
+        ultima = mencoes.get(promessa.id, promessa.periodo_origem)
         itens.append(
             esquemas.Promessa(
                 metrica=promessa.metrica,
@@ -251,6 +323,7 @@ def promessas(sessao: Session, company: Company, versoes: Versoes) -> list[esque
                 prazo_declarado=promessa.prazo_declarado,
                 periodo_origem=promessa.periodo_origem,
                 status_atual=statuses[-1].status if statuses else "pendente",
+                dormente=corte is not None and _tri_de_quando(ultima) < corte,
                 historico=[
                     esquemas.StatusPeriodo(periodo=s.periodo, status=s.status, valor=s.valor)
                     for s in statuses
@@ -267,8 +340,13 @@ def promessas(sessao: Session, company: Company, versoes: Versoes) -> list[esque
 
 
 def red_flags(
-    sessao: Session, company: Company, versoes: Versoes, apenas_ativas: bool
+    sessao: Session,
+    company: Company,
+    versoes: Versoes,
+    apenas_ativas: bool,
+    hoje: date | None = None,
 ) -> list[esquemas.RedFlagItem]:
+    hoje = hoje or date.today()
     consulta = (
         sa.select(RedFlag)
         .where(
@@ -280,19 +358,21 @@ def red_flags(
     )
     if apenas_ativas:
         consulta = consulta.where(RedFlag.ativa.is_(True))
-    return [
-        esquemas.RedFlagItem(
-            tipo=flag.tipo,
-            severidade=flag.severidade,
-            quando=(
-                flag.data_abertura.isoformat() if flag.data_abertura else flag.periodo_abertura
-            ),
-            trecho=flag.trecho,
-            link=_link_da_flag(sessao, flag),
-            ativa=flag.ativa,
+    itens = []
+    for flag in sessao.execute(consulta).scalars():
+        quando = flag.data_abertura.isoformat() if flag.data_abertura else flag.periodo_abertura
+        itens.append(
+            esquemas.RedFlagItem(
+                tipo=flag.tipo,
+                severidade=flag.severidade,
+                quando=quando,
+                trecho=flag.trecho,
+                link=_link_da_flag(sessao, flag),
+                ativa=flag.ativa,
+                recente=_e_recente(quando, hoje),
+            )
         )
-        for flag in sessao.execute(consulta).scalars()
-    ]
+    return itens
 
 
 def documentos(
@@ -357,7 +437,9 @@ def documentos(
     )
 
 
-def cabecalho(sessao: Session, company: Company, versoes: Versoes) -> esquemas.Cabecalho:
+def cabecalho(
+    sessao: Session, company: Company, versoes: Versoes, hoje: date | None = None
+) -> esquemas.Cabecalho:
     def _max_iso(coluna: Any, *filtros: Any) -> str | None:
         valor = sessao.execute(sa.select(sa.func.max(coluna)).where(*filtros)).scalar_one()
         return valor.astimezone(FUSO_SP).isoformat() if valor else None
@@ -388,6 +470,24 @@ def cabecalho(sessao: Session, company: Company, versoes: Versoes) -> esquemas.C
             )
         ).scalar_one(),
     }
+    hoje = hoje or date.today()
+    contagens["red_flags_recentes"] = sum(
+        1
+        for data_abertura, periodo_abertura in sessao.execute(
+            sa.select(RedFlag.data_abertura, RedFlag.periodo_abertura).where(
+                RedFlag.company_id == company.id,
+                RedFlag.ativa.is_(True),
+                RedFlag.vigente.is_(True),
+                RedFlag.versao_pipeline.in_([versoes.sinais, versoes.diff]),
+            )
+        ).all()
+        if _e_recente(data_abertura.isoformat() if data_abertura else periodo_abertura, hoje)
+    )
+    mencoes = _ultimas_mencoes(sessao, company.id, versoes)
+    corte = _corte_dormencia(mencoes)
+    contagens["promessas_vivas"] = sum(
+        1 for ultima in mencoes.values() if corte is None or _tri_de_quando(ultima) >= corte
+    )
     return esquemas.Cabecalho(
         codigo_cvm=company.codigo_cvm,
         nome_pregao=company.nome_pregao,

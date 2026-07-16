@@ -76,6 +76,7 @@ export interface Promessa {
   prazo_declarado: string | null;
   periodo_origem: string;
   status_atual: string;
+  dormente: boolean;
   historico: StatusPeriodo[];
   evidencia: Evidencia;
 }
@@ -86,6 +87,7 @@ export interface RedFlagItem {
   trecho: string | null;
   link: string | null;
   ativa: boolean;
+  recente: boolean;
 }
 export interface DocumentoItem {
   data_entrega: string;

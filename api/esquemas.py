@@ -95,6 +95,7 @@ class Promessa(BaseModel):
     prazo_declarado: str | None
     periodo_origem: str
     status_atual: str
+    dormente: bool  # sem menção nos últimos 4 trimestres da própria empresa
     historico: list[StatusPeriodo]
     evidencia: Evidencia
 
@@ -106,6 +107,7 @@ class RedFlagItem(BaseModel):
     trecho: str | None
     link: str | None
     ativa: bool
+    recente: bool  # abriu no último ano — evento antigo não é pendência atual
 
 
 class DocumentoItem(BaseModel):

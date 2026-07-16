@@ -433,6 +433,104 @@ def test_promessas_com_status_atual_historico_e_evidencia_linkada(banco: sa.Engi
     assert item["evidencia"]["link"] == "https://www.youtube.com/watch?v=pr1&t=90s"
 
 
+def test_faxina_flags_recentes_e_promessas_adormecidas(banco: sa.Engine) -> None:
+    """Evento antigo não é pendência: flag aberta há ~2 anos fica histórica
+    (recente=False) e fora da contagem de topo; promessa sem menção nos últimos
+    4 trimestres da empresa fica adormecida. Read-model apenas — o dado (§13)
+    não muda: red_flags_ativas continua contando a semântica do banco."""
+    from datetime import timedelta
+
+    hoje = datetime.now(UTC).date()
+    ano_antigo = str(hoje.year - 2)
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        t = _call(sessao, company_id, titulo="Teleconferência 1T26", url="https://y/fx1")
+        sessao.add(
+            RedFlag(
+                company_id=company_id,
+                tipo="mudanca_fator_risco",
+                severidade="media",
+                transcript_origem_id=t,
+                trecho="risco velho",
+                referencia=f"{ano_antigo}:x",
+                ativa=True,
+                periodo_abertura=ano_antigo,
+                vigente=True,
+                versao_pipeline=VERSAO_DIFF_ATUAL,
+                criado_em=AGORA,
+            )
+        )
+        sessao.add(
+            RedFlag(
+                company_id=company_id,
+                tipo="troca_auditor",
+                severidade="alta",
+                transcript_origem_id=t,
+                trecho="troca agora",
+                referencia="aud:1",
+                ativa=True,
+                periodo_abertura=f"{hoje.year}T1",
+                data_abertura=hoje - timedelta(days=30),
+                vigente=True,
+                versao_pipeline=VERSAO_SINAIS_ATUAL,
+                criado_em=AGORA,
+            )
+        )
+        viva = Promise(
+            company_id=company_id,
+            metrica="viva",
+            texto_original="x",
+            transcript_origem_id=t,
+            trecho="x",
+            timestamp_inicio_seg=1.0,
+            periodo_origem="2025T3",
+            vigente=True,
+            versao_pipeline=VERSAO_SINAIS_ATUAL,
+            criado_em=AGORA,
+        )
+        adormecida = Promise(
+            company_id=company_id,
+            metrica="adormecida",
+            texto_original="y",
+            transcript_origem_id=t,
+            trecho="y",
+            timestamp_inicio_seg=2.0,
+            periodo_origem="2023T1",
+            vigente=True,
+            versao_pipeline=VERSAO_SINAIS_ATUAL,
+            criado_em=AGORA,
+        )
+        sessao.add_all([viva, adormecida])
+        sessao.flush()
+        for promessa, periodo in ((viva, "2026T1"), (adormecida, "2023T2")):
+            sessao.add(
+                PromiseStatus(
+                    promise_id=promessa.id,
+                    periodo=periodo,
+                    status="pendente",
+                    detalhe=None,
+                    vigente=True,
+                    versao_pipeline=VERSAO_SINAIS_ATUAL,
+                    criado_em=AGORA,
+                )
+            )
+
+    cliente = _cliente(banco)
+    flags = {f["tipo"]: f for f in cliente.get(f"/api/empresas/{codigo}/red-flags").json()}
+    assert flags["troca_auditor"]["recente"] is True
+    assert flags["mudanca_fator_risco"]["recente"] is False
+
+    promessas = {p["metrica"]: p for p in cliente.get(f"/api/empresas/{codigo}/promessas").json()}
+    assert promessas["viva"]["dormente"] is False
+    assert promessas["adormecida"]["dormente"] is True
+
+    contagens = cliente.get(f"/api/empresas/{codigo}/dossie").json()["contagens"]
+    assert contagens["red_flags_recentes"] == 1  # só a troca de auditor
+    assert contagens["red_flags_ativas"] == 2  # semântica do banco intocada
+    assert contagens["promessas_vivas"] == 1
+    assert contagens["promessas_vigentes"] == 2
+
+
 def test_red_flags_ativas_com_fallback_de_periodo_e_link_por_origem(banco: sa.Engine) -> None:
     with Session(banco) as sessao, sessao.begin():
         company_id, codigo = _empresa(sessao)
