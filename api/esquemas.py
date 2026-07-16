@@ -10,6 +10,9 @@ from pydantic import BaseModel
 class Saude(BaseModel):
     ok: bool
     versoes: dict[str, str]
+    # cobertura real por fonte (contada do banco): empresas, com_documentos,
+    # com_balancos, com_calls — a UI responde "temos tudo?" com estes números
+    cobertura: dict[str, int]
 
 
 class EmpresaResumo(BaseModel):
@@ -18,6 +21,7 @@ class EmpresaResumo(BaseModel):
     setor: str | None
     situacao: str
     na_carteira: bool
+    tem_calls: bool  # cobertura profunda (tom/promessas) existe para esta empresa
 
 
 class Cabecalho(BaseModel):

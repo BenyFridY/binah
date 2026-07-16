@@ -28,6 +28,13 @@ const DIMENSOES = [
   { chave: "especificidade", rotulo: "especificidade", direcao: "cair é piorar", cor: "#eda100" },
 ] as const;
 
+const FONTES = [
+  { chave: "documentos", rotulo: "documentos CVM" },
+  { chave: "fre", rotulo: "formulário de referência" },
+  { chave: "tom", rotulo: "calls de resultado" },
+  { chave: "red_flags", rotulo: "red flags" },
+] as const;
+
 export function Dossie() {
   const { codigoCvm } = useParams();
   const [cab, setCab] = useState<Cabecalho | null>(null);
@@ -82,85 +89,109 @@ export function Dossie() {
   }
 
   if (!cab) return <main className="pagina">carregando…</main>;
+  const fontes = FONTES.map((f) => {
+    const data = cab.ultima_atualizacao[f.chave];
+    return `${f.rotulo} ${data ? `(até ${data.slice(0, 10)})` : "(sem dados)"}`;
+  }).join(" · ");
   return (
     <main className="pagina">
-      <div className="topo">
-        <Link to="/">← carteira</Link>
-        <h1>{cab.nome_pregao}</h1>
-        <div className="meta">
-          {cab.setor ?? "setor n/d"} · situação {cab.situacao} · atualizado em{" "}
-          {cab.ultima_atualizacao.documentos?.slice(0, 10) ?? "—"}
+      <header className="cabecalho">
+        <Link className="volta" to="/">
+          ← carteira
+        </Link>
+        <div className="eyebrow" style={{ marginTop: "0.8rem" }}>
+          dossiê · {cab.setor ?? "setor n/d"} · situação {cab.situacao}
         </div>
-        <div className="tiles">
-          <div className={`tile ${flagsAtivas.length > 0 ? "quente" : ""}`}>
-            <div className="numero">{cab.contagens.red_flags_ativas}</div>
+        <h1>{cab.nome_pregao}</h1>
+        <p className="explica">
+          Tudo que o agente sabe sobre esta empresa, em quatro leituras: o essencial, o
+          tom das calls, as promessas do management e os eventos objetivos — cada achado
+          com link para a fonte original. Fontes acompanhadas: {fontes}.
+        </p>
+        <div className="fatos">
+          <div className="fato">
+            <div className={`valor ${flagsAtivas.length > 0 ? "quente" : ""}`}>
+              {cab.contagens.red_flags_ativas}
+            </div>
             <div className="rotulo">red flags ativas</div>
           </div>
-          <div className={`tile ${abandonadas.length > 0 ? "quente" : ""}`}>
-            <div className="numero">{abandonadas.length}</div>
+          <div className="fato">
+            <div className={`valor ${abandonadas.length > 0 ? "quente" : ""}`}>
+              {abandonadas.length}
+            </div>
             <div className="rotulo">promessas sumidas</div>
           </div>
-          <div className="tile">
-            <div className="numero">{cab.contagens.promessas_vigentes}</div>
+          <div className="fato">
+            <div className="valor">{cab.contagens.promessas_vigentes}</div>
             <div className="rotulo">promessas acompanhadas</div>
           </div>
-          <div className="tile">
-            <div className="numero">{cab.contagens.documentos}</div>
-            <div className="rotulo">documentos</div>
+          <div className="fato">
+            <div className="valor">{cab.contagens.documentos}</div>
+            <div className="rotulo">documentos CVM</div>
           </div>
         </div>
-      </div>
+      </header>
 
-      <section className="bloco">
-        <h2>Resultado — o que importa agora</h2>
+      <section className="secao">
+        <div className="eyebrow">leitura automática</div>
+        <h2>O que merece atenção agora</h2>
+        <p className="explica">
+          Só aparece aqui o que fugiu do padrão desta empresa: piora consistente de tom,
+          promessa que sumiu do discurso, red flag em aberto. Lista vazia é bom sinal.
+        </p>
         {drifts.map((m, i) => (
-          <div key={`d${i}`} className="cartao critico">
-            <span className="icone">⚠</span>
-            <span>
-              <strong>Tom piorou de forma consistente</strong> ({m.periodo}) — {m.descricao}
-            </span>
+          <div key={`d${i}`} className="achado critico">
+            <strong>Tom piorou de forma consistente</strong> ({m.periodo}) — {m.descricao}
           </div>
         ))}
         {trocas.map((m, i) => (
-          <div key={`t${i}`} className="cartao alerta">
-            <span className="icone">👤</span>
-            <span>
-              <strong>Troca de porta-voz</strong> ({m.periodo}) — {m.descricao}
-            </span>
+          <div key={`t${i}`} className="achado alerta">
+            <strong>Troca de porta-voz</strong> ({m.periodo}) — {m.descricao}
           </div>
         ))}
         {abandonadas.map((p) => (
-          <div key={p.metrica} className="cartao critico">
-            <span className="icone">🔇</span>
-            <span>
-              <strong>Promessa sumiu sem explicação</strong> — “{p.texto_original}” (citada
-              desde {p.periodo_origem})
-            </span>
+          <div key={p.metrica} className="achado critico">
+            <strong>Promessa sumiu sem explicação</strong> — “{p.texto_original}” (citada
+            desde {p.periodo_origem})
           </div>
         ))}
         {flagsAtivas.length > 0 && (
-          <div className="cartao alerta">
-            <span className="icone">🚩</span>
-            <span>
-              <strong>{flagsAtivas.length} red flag(s) ativa(s)</strong> — detalhes abaixo
-            </span>
+          <div className="achado alerta">
+            <strong>
+              {flagsAtivas.length} red flag{flagsAtivas.length > 1 ? "s" : ""} em aberto
+            </strong>{" "}
+            — detalhes na seção de red flags, abaixo.
           </div>
         )}
         {drifts.length === 0 && trocas.length === 0 && flagsAtivas.length === 0 && (
-          <p className="cartao">
-            <span className="ok">✓ Nada fora do padrão detectado até aqui.</span>
+          <p className="achado">
+            <span className="ok">Nada fora do padrão detectado até aqui.</span>
           </p>
         )}
       </section>
 
-      <section className="bloco">
-        <h2>Linha do tempo de tom</h2>
+      <section className="secao">
+        <div className="eyebrow">tom das calls</div>
+        <h2>Como o management fala, trimestre a trimestre</h2>
+        <p className="explica">
+          A cada call de resultados, o agente dá nota de 1 a 5 à fala de cada porta-voz
+          em quatro dimensões: <strong>confiança</strong> (convicção no que afirma),{" "}
+          <strong>hedging</strong> (linguagem condicional, “talvez”, “esperamos”),{" "}
+          <strong>evasão</strong> (desvia da pergunta) e <strong>especificidade</strong>{" "}
+          (números e prazos concretos vs. generalidades). O que importa não é a nota de
+          um trimestre, e sim a tendência — a linha tracejada vermelha marca piora
+          confirmada pela régua estatística. Clique num ponto para ler a citação exata
+          que justificou a nota.
+        </p>
         {tom && tom.serie.length === 0 ? (
-          <p className="nota">Sem cobertura de calls neste piloto (§7.7).</p>
+          <p className="nota">
+            Esta empresa ainda não tem calls analisadas neste piloto — o dossiê cobre
+            documentos, balanços e red flags.
+          </p>
         ) : (
           <>
             <p className="nota">
-              Notas de 1 a 5 por call, um gráfico por dimensão · porta-voz:{" "}
+              porta-voz:{" "}
               <select value={speakerAtivo} onChange={(e) => setSpeaker(e.target.value)}>
                 {speakers.map((s) => (
                   <option key={s}>{s}</option>
@@ -170,7 +201,9 @@ export function Dossie() {
               {tom && tom.quarentenas > 0 && (
                 <> · {tom.quarentenas} call(s) sem período identificável</>
               )}
-              {degradada && <> · ⚠ fonte degradada (transcrição oficial/tradução)</>}
+              {degradada && (
+                <> · atenção: fonte degradada (transcrição oficial/tradução, não o áudio)</>
+              )}
             </p>
             <div className="grade-tom">
               {DIMENSOES.map((d) => (
@@ -188,13 +221,17 @@ export function Dossie() {
                         if (ponto) abrirDetalhe(ponto.transcript_id, ponto.speaker);
                       }}
                     >
-                      <CartesianGrid stroke="#eef1f5" vertical={false} />
-                      <XAxis dataKey="periodo" tick={{ fontSize: 10, fill: "#8a94a1" }} tickLine={false} />
+                      <CartesianGrid stroke="#eeece7" vertical={false} />
+                      <XAxis
+                        dataKey="periodo"
+                        tick={{ fontSize: 10, fill: "#8a93a0" }}
+                        tickLine={false}
+                      />
                       <YAxis
                         domain={[1, 5]}
                         ticks={[1, 3, 5]}
                         width={18}
-                        tick={{ fontSize: 10, fill: "#8a94a1" }}
+                        tick={{ fontSize: 10, fill: "#8a93a0" }}
                         tickLine={false}
                         axisLine={false}
                       />
@@ -227,10 +264,6 @@ export function Dossie() {
                 </div>
               ))}
             </div>
-            <p className="nota">
-              linha tracejada vermelha = piora confirmada pela régua · clique num ponto para
-              abrir a citação exata da call
-            </p>
           </>
         )}
         {detalhe && (
@@ -255,17 +288,26 @@ export function Dossie() {
         )}
       </section>
 
-      <section className="bloco">
-        <h2>Promessas do management</h2>
+      <section className="secao">
+        <div className="eyebrow">promessas</div>
+        <h2>O que o management prometeu — e o que aconteceu</h2>
+        <p className="explica">
+          Compromissos assumidos em call (guidance, metas, prazos) e o rastro deles nos
+          trimestres seguintes. <strong>Abandonada</strong> quer dizer que a empresa
+          parou de mencionar sem explicar — historicamente, mau sinal. A coluna de
+          evidência abre a fonte onde a promessa foi feita.
+        </p>
         {promessas.length === 0 ? (
-          <p className="nota">Nenhuma promessa rastreada.</p>
+          <p className="nota">
+            Nenhuma promessa rastreada — esta empresa ainda não tem calls analisadas.
+          </p>
         ) : (
           <table className="lista">
             <thead>
               <tr>
                 <th>métrica</th>
                 <th>promessa</th>
-                <th>origem</th>
+                <th>feita em</th>
                 <th>status</th>
                 <th>evidência</th>
               </tr>
@@ -300,32 +342,43 @@ export function Dossie() {
         )}
       </section>
 
-      <section className="bloco">
+      <section className="secao">
+        <div className="eyebrow">eventos objetivos</div>
         <h2>Red flags</h2>
+        <p className="explica">
+          Fatos verificáveis que pedem atenção: troca de auditor, reapresentação de
+          balanço, fator de risco novo no formulário de referência, saída de executivo.{" "}
+          <strong>Em aberto</strong> significa que ainda não houve resolução registrada;
+          cada uma tem link para o documento de origem.
+        </p>
         {flags.length === 0 ? (
-          <p className="nota">Nenhuma red flag.</p>
+          <p className="nota">Nenhuma red flag registrada para esta empresa.</p>
         ) : (
           flags.map((f, i) => (
-            <div key={i} className={`cartao ${f.ativa ? "critico" : ""}`}>
-              <span>
-                <span className={`chip ${f.severidade}`}>{f.severidade}</span>{" "}
-                <strong>{f.tipo.replaceAll("_", " ")}</strong> · {f.quando}
-                {!f.ativa && " · resolvida"}
-                <br />
-                {f.trecho && <em className="nota">“{f.trecho.slice(0, 220)}”</em>}{" "}
-                {f.link && (
-                  <a href={f.link} target="_blank" rel="noopener noreferrer">
-                    fonte
-                  </a>
-                )}
-              </span>
+            <div key={i} className={`achado ${f.ativa ? "critico" : ""}`}>
+              <span className={`chip ${f.severidade}`}>{f.severidade}</span>{" "}
+              <strong>{f.tipo.replaceAll("_", " ")}</strong> · {f.quando}
+              {!f.ativa && " · resolvida"}
+              <br />
+              {f.trecho && <em className="nota">“{f.trecho.slice(0, 220)}”</em>}{" "}
+              {f.link && (
+                <a href={f.link} target="_blank" rel="noopener noreferrer">
+                  fonte
+                </a>
+              )}
             </div>
           ))
         )}
       </section>
 
-      <section className="bloco">
-        <h2>Documentos {docs ? `(${docs.total})` : ""}</h2>
+      <section className="secao">
+        <div className="eyebrow">arquivo CVM</div>
+        <h2>Documentos protocolados {docs ? `(${docs.total})` : ""}</h2>
+        <p className="explica">
+          Tudo que a empresa entregou à CVM, pesquisável por categoria e assunto.{" "}
+          <strong>Reapresentado</strong> marca documento substituído por versão nova —
+          vale perguntar por quê.
+        </p>
         <p>
           <select
             value={filtroDoc.categoria}
@@ -349,8 +402,8 @@ export function Dossie() {
             {(docs?.itens ?? []).map((d, i) => (
               <tr key={i}>
                 <td style={{ whiteSpace: "nowrap" }}>{d.data_entrega}</td>
-                <td>
-                  <span className="chip neutro">{d.categoria}</span>
+                <td className="nota" style={{ whiteSpace: "nowrap" }}>
+                  {d.categoria}
                 </td>
                 <td>
                   {d.assunto ?? d.tipo ?? ""}{" "}

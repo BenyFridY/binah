@@ -141,6 +141,61 @@ def test_saude_lista_reguas_e_empresas_do_universo(banco: sa.Engine) -> None:
     assert {"codigo_cvm", "setor", "situacao", "na_carteira"} <= set(empresas[0])
 
 
+def test_saude_expoe_cobertura_real_e_empresas_marcam_tem_calls(banco: sa.Engine) -> None:
+    """"Temos todas as empresas? Todas as fontes?" se responde NA interface,
+    com contagens vindas do banco — nunca prosa estática que envelhece."""
+    from decimal import Decimal
+
+    from core.models import Financial
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        tid = _call(sessao, company_id, titulo="Teleconferência 1T26", url="https://y/cob")
+        _tone(sessao, company_id, tid, "Paulo Sousa")
+        sessao.add(
+            Document(
+                company_id=company_id,
+                protocolo_enet=900201,
+                categoria="Fato Relevante",
+                data_entrega=AGORA,
+                versao=1,
+                link_download="https://www.rad.cvm.gov.br/doc?p=900201",
+                status="descoberto",
+            )
+        )
+        sessao.add(
+            Financial(
+                company_id=company_id,
+                doc_type="ITR",
+                dt_refer=date(2026, 3, 31),
+                dt_entrega=AGORA,
+                versao=1,
+                consolidado=True,
+                demonstracao="DRE",
+                moeda="BRL",
+                escala_aplicada=True,
+                dt_ini_exerc=date(2026, 1, 1),
+                dt_fim_exerc=date(2026, 3, 31),
+                coluna_df=None,
+                cd_conta="3.01",
+                ds_conta="Receita",
+                vl_conta=Decimal("100"),
+            )
+        )
+
+    cliente = _cliente(banco)
+    cobertura = cliente.get("/api/saude").json()["cobertura"]
+    empresas = cliente.get("/api/empresas").json()
+    assert cobertura["empresas"] == len(empresas)
+    assert cobertura["empresas"] > 1  # universo inteiro, não só quem tem cobertura
+    assert cobertura["com_documentos"] == 1
+    assert cobertura["com_balancos"] == 1
+    assert cobertura["com_calls"] == 1
+    por_codigo = {e["codigo_cvm"]: e for e in empresas}
+    assert por_codigo[codigo]["tem_calls"] is True
+    assert sum(1 for e in empresas if e["tem_calls"]) == 1
+
+
 def test_dossie_cabecalho_com_situacao_ultima_atualizacao_e_disclaimer(
     banco: sa.Engine,
 ) -> None:

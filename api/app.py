@@ -20,7 +20,7 @@ from api import dossie, esquemas
 from api.carteira import rotas_carteira
 from api.feedback import rotas_feedback
 from core.config import Settings
-from core.models import Company, PortfolioPosition
+from core.models import Company, Document, Financial, PortfolioPosition, ToneScore
 from signals.identidade import carregar_seed_speakers
 
 _DIST_PADRAO = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -39,8 +39,20 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
             raise HTTPException(status_code=404, detail="empresa fora do universo")
         return company
 
+    def _distintas(sessao: Session, coluna: sa.orm.Mapped[int]) -> int:
+        return sessao.execute(sa.select(sa.func.count(sa.distinct(coluna)))).scalar_one()
+
     @app.get("/api/saude")
     def saude() -> esquemas.Saude:
+        with Session(engine) as sessao:
+            cobertura = {
+                "empresas": sessao.execute(
+                    sa.select(sa.func.count()).select_from(Company)
+                ).scalar_one(),
+                "com_documentos": _distintas(sessao, Document.company_id),
+                "com_balancos": _distintas(sessao, Financial.company_id),
+                "com_calls": _distintas(sessao, ToneScore.company_id),
+            }
         return esquemas.Saude(
             ok=True,
             versoes={
@@ -49,6 +61,7 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
                 "diff": versoes.diff,
                 "fr": versoes.fr,
             },
+            cobertura=cobertura,
         )
 
     @app.get("/api/empresas")
@@ -62,6 +75,12 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
                     )
                 ).all()
             }
+            com_calls = {
+                company_id
+                for (company_id,) in sessao.execute(
+                    sa.select(ToneScore.company_id).distinct()
+                ).all()
+            }
             return [
                 esquemas.EmpresaResumo(
                     codigo_cvm=c.codigo_cvm,
@@ -69,6 +88,7 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
                     setor=c.setor,
                     situacao=c.situacao,
                     na_carteira=c.id in na_carteira,
+                    tem_calls=c.id in com_calls,
                 )
                 for c in sessao.execute(sa.select(Company).order_by(Company.nome_pregao)).scalars()
             ]

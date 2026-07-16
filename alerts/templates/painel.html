@@ -5,70 +5,75 @@
   <title>Fila de revisão — Analista B3</title>
   <style>
     :root {
-      --tinta: #101828; --tinta-2: #475467; --tinta-3: #98a2b3; --linha: #e4e7ec;
-      --canvas: #f4f6fa; --cartao: #fff; --acento: #2a78d6;
-      --critico: #b00020; --alerta: #b54708;
-      --sombra: 0 1px 3px rgba(16,24,40,.08), 0 4px 16px rgba(16,24,40,.06);
+      --papel: #fcfcfb; --tinta: #1a1d21; --tinta-2: #4c5560; --tinta-3: #8a93a0;
+      --linha: #e6e4df; --linha-forte: #1a1d21; --acento: #1f6fd0;
+      --critico: #b00020; --alerta: #9a5b00; --ok: #1c7a44;
+      --serif: Georgia, "Times New Roman", serif;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--tinta);
-           background: var(--canvas); line-height: 1.6; -webkit-font-smoothing: antialiased; }
-    .topo { background: linear-gradient(135deg, #0b1526 0%, #14233a 60%, #1c3a63 100%);
-            color: #fff; padding: 2rem 2rem 1.6rem; }
-    .topo h1 { margin: 0 0 .3rem; font-size: 1.8rem; letter-spacing: -.02em; }
-    .topo .meta { color: #9db4d4; font-size: .95rem; }
-    .topo a { color: #8fb8e8; text-decoration: none; }
-    .topo a:hover { color: #fff; }
-    main { max-width: 900px; margin: 1.6rem auto 5rem; padding: 0 1.5rem; }
-    .lote { background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px;
-            box-shadow: var(--sombra); padding: 1rem 1.4rem; margin-bottom: 1.2rem;
-            display: flex; gap: .8rem; align-items: center; }
-    .alerta-card { background: var(--cartao); border: 1px solid var(--linha); border-radius: 16px;
-             box-shadow: var(--sombra); padding: 1.4rem 1.6rem; margin-bottom: 1.2rem; }
-    .titulo-alerta { font-size: 1.15rem; font-weight: 650; }
-    .sev { display: inline-block; padding: .15rem .7rem; border-radius: 999px;
-           font-size: .75rem; font-weight: 650; color: #fff; vertical-align: middle; }
+           background: var(--papel); line-height: 1.65; -webkit-font-smoothing: antialiased; }
+    main { max-width: 860px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
+    .eyebrow { font-size: .72rem; font-weight: 600; text-transform: uppercase;
+               letter-spacing: .14em; color: var(--tinta-3); }
+    h1 { font-family: var(--serif); font-size: 2rem; font-weight: 500;
+         letter-spacing: -.01em; margin: .4rem 0 .3rem; }
+    .explica { color: var(--tinta-2); font-size: .95rem; max-width: 68ch; margin: .4rem 0 0; }
+    .meta { color: var(--tinta-2); font-size: .85rem; }
+    .cabecalho { border-bottom: 2px solid var(--linha-forte); padding-bottom: 1.3rem; }
+    .lote { display: flex; gap: .8rem; align-items: center; padding: 1rem 0;
+            border-bottom: 1px solid var(--linha); }
+    .alerta-item { border-top: 1px solid var(--linha); padding: 1.5rem 0; }
+    .alerta-item:first-of-type { border-top: none; }
+    .titulo-alerta { font-size: 1.12rem; font-weight: 650; }
+    .sev { display: inline-block; padding: .05rem .6rem; border-radius: 999px;
+           font-size: .72rem; font-weight: 650; color: #fff; vertical-align: middle; }
     .sev-alta { background: var(--critico); }
-    .sev-media_alta { background: #d2691e; }
+    .sev-media_alta { background: #b4530a; }
     .sev-media { background: var(--alerta); }
     .sev-baixa { background: var(--tinta-3); }
-    .meta { color: var(--tinta-2); font-size: .85rem; }
-    .evidencia { background: var(--canvas); border-left: 4px solid var(--acento);
-                 border-radius: 10px; padding: .8rem 1.1rem; margin: .7rem 0; }
-    blockquote { margin: .3rem 0; font-style: italic; font-size: 1rem; }
+    .evidencia { border: 1px solid var(--linha); border-left: 3px solid var(--acento);
+                 border-radius: 8px; background: #f7f7f5; padding: .8rem 1.1rem; margin: .7rem 0; }
+    blockquote { margin: .3rem 0; font-family: var(--serif); font-style: italic; font-size: 1rem; }
     .botoes { margin-top: .9rem; display: flex; gap: .6rem; align-items: center; }
-    button { font: inherit; font-size: .95rem; padding: .5rem 1.2rem; border-radius: 9px;
-             border: 1px solid #cdd4de; cursor: pointer; background: var(--cartao); }
-    button.aprovar { background: #067647; border-color: #067647; color: #fff; }
-    button.aprovar:hover { background: #05603a; }
-    button.matar { background: var(--cartao); border-color: #f1b3bc; color: var(--critico); }
-    button.matar:hover { background: #fef2f3; }
-    .vazio { background: var(--cartao); border: 1px dashed var(--linha); border-radius: 16px;
-             padding: 3rem; text-align: center; color: var(--tinta-2); font-size: 1.05rem; }
-    a { color: var(--acento); }
+    button { font: inherit; font-size: .9rem; padding: .4rem 1rem; border-radius: 6px;
+             border: 1px solid #c9ccc9; cursor: pointer; background: #fff; color: var(--tinta); }
+    button.aprovar { background: var(--ok); border-color: var(--ok); color: #fff; }
+    button.aprovar:hover { background: #156035; }
+    button.matar { background: #fff; border-color: #dcb6bc; color: var(--critico); }
+    button.matar:hover { background: #fbf1f1; }
+    .vazio { border: 1px dashed var(--linha); border-radius: 8px; padding: 2.6rem;
+             text-align: center; color: var(--tinta-2); margin-top: 1.5rem; }
+    a { color: var(--acento); text-underline-offset: 2px; }
   </style>
 </head>
 <body>
-  <div class="topo">
+  <main>
+  <div class="cabecalho">
+    <div class="eyebrow">Analista B3 · revisão humana (§7.6)</div>
     <h1>Fila de revisão de alertas</h1>
-    <div class="meta">
+    <p class="explica">
+      Nenhum alerta chega ao e-mail da gestora sem passar por aqui. Abra a evidência na
+      fonte original e decida: <strong>aprovar</strong> envia o alerta,
+      <strong>matar</strong> descarta — e cada decisão sua vira a medida de precisão do
+      modelo.
+    </p>
+    <div class="meta" style="margin-top:.6rem">
       {{ "janela histórica (--desde)" if historico else "alertas correntes" }} ·
-      <strong style="color:#fff">{{ itens | length }}</strong> na fila · revisor: {{ revisor }}
+      <strong>{{ itens | length }}</strong> na fila · revisor: {{ revisor }}
       &nbsp;·&nbsp; <a href="/">correntes</a> · <a href="/?historico=1">históricos</a>
-      &nbsp;·&nbsp; §7.6: nenhum alerta sai sem revisão — clique a evidência antes de aprovar
     </div>
   </div>
-  <main>
 
   {% if itens %}
   <div class="lote">
-    <span>Ação em lote sobre os selecionados:</span>
+    <span class="meta">Ação em lote sobre os selecionados:</span>
     <button class="aprovar" form="lote" name="acao" value="aprovar">aprovar</button>
     <button class="matar" form="lote" name="acao" value="matar">matar</button>
   </div>
 
   {% for alerta, nome_empresa in itens %}
-  <div class="alerta-card">
+  <div class="alerta-item">
     <div>
       <input type="checkbox" form="lote" name="ids" value="{{ alerta.id }}">
       <span class="sev sev-{{ alerta.severidade }}">{{ alerta.severidade }}</span>
@@ -101,8 +106,10 @@
   {% endfor %}
   {% else %}
   <div class="vazio">
-    Fila vazia — nada novo no mundo hoje. Silêncio é feature.<br>
-    <span class="meta">Para calibrar com o histórico, veja <a href="/?historico=1">os alertas históricos</a>.</span>
+    Fila vazia — nada novo no mundo hoje. Silêncio é sinal, não defeito.<br>
+    <span class="meta">Para julgar a qualidade do modelo com casos reais, veja
+      <a href="/?historico=1">os alertas históricos</a> — cada aprovar/matar seu vira a
+      medida de precisão.</span>
   </div>
   {% endif %}
   </main>

@@ -1,11 +1,17 @@
 // Espelho tipado dos DTOs de api/esquemas.py — o contrato congelado no pytest.
 
+export interface Saude {
+  ok: boolean;
+  versoes: Record<string, string>;
+  cobertura: Record<string, number>;
+}
 export interface EmpresaResumo {
   codigo_cvm: number;
   nome_pregao: string;
   setor: string | null;
   situacao: string;
   na_carteira: boolean;
+  tem_calls: boolean;
 }
 export interface Cabecalho {
   codigo_cvm: number;

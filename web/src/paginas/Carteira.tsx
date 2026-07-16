@@ -6,15 +6,18 @@ import {
   type CarteiraResumo,
   type EmpresaResumo,
   type PosicaoResumo,
+  type Saude,
 } from "../api";
 
 export function Carteira() {
   const [carteira, setCarteira] = useState<CarteiraResumo | null>(null);
   const [posicoes, setPosicoes] = useState<PosicaoResumo[]>([]);
   const [empresas, setEmpresas] = useState<EmpresaResumo[]>([]);
+  const [saude, setSaude] = useState<Saude | null>(null);
   const [novo, setNovo] = useState("");
 
   async function carregar() {
+    setSaude(await buscar<Saude>("/api/saude"));
     const carteiras = await buscar<CarteiraResumo[]>("/api/carteiras");
     if (carteiras.length === 0) return;
     setCarteira(carteiras[0]);
@@ -34,54 +37,119 @@ export function Carteira() {
       </main>
     );
 
+  const porCodigo = new Map(empresas.map((e) => [e.codigo_cvm, e]));
   const fora = empresas.filter((e) => !posicoes.some((p) => p.codigo_cvm === e.codigo_cvm));
+  const cob = saude?.cobertura ?? {};
   return (
     <main className="pagina">
-      <div className="topo">
-        <span style={{ fontSize: "0.85rem", color: "#b7d3f6" }}>Analista B3 — piloto</span>
-        <h1>Carteira “{carteira.nome}”</h1>
-        <div className="meta">
-          <strong>{posicoes.length}</strong> posições acompanhadas · clique na empresa para
-          abrir o dossiê
-        </div>
-      </div>
+      <header className="cabecalho">
+        <div className="eyebrow">Analista B3 · piloto</div>
+        <h1>Cobertura contínua da sua carteira</h1>
+        <p className="explica">
+          O agente lê tudo que cada empresa publica — documentos protocolados na CVM,
+          formulário de referência, calls de resultado — e mantém um dossiê por empresa.
+          Quando o comportamento muda (o tom do management piora, uma promessa some, uma
+          red flag abre), o achado passa por revisão humana e chega no seu e-mail.
+        </p>
+      </header>
 
-      <section className="bloco">
-        <h2>Posições</h2>
+      <section className="secao">
+        <div className="eyebrow">como usar</div>
+        <h2>Três portas, uma rotina</h2>
+        <ol className="passos">
+          <li>
+            <strong>Monte a carteira</strong> abaixo — só as empresas dela entram no seu
+            radar diário.
+          </li>
+          <li>
+            <strong>Abra o dossiê</strong> de qualquer posição para investigar: tom das
+            calls trimestre a trimestre, promessas do management, red flags e todos os
+            documentos, sempre com link para a fonte original.
+          </li>
+          <li>
+            <strong>Receba os alertas por e-mail</strong> — cada um passa antes pela{" "}
+            <a href="http://127.0.0.1:8010">fila de revisão</a>. Se não chegou nada, é
+            porque nada mudou: silêncio é sinal, não defeito.
+          </li>
+        </ol>
+      </section>
+
+      <section className="secao">
+        <div className="eyebrow">cobertura hoje</div>
+        <h2>O que já está no banco</h2>
+        <div className="fatos">
+          <div className="fato">
+            <div className="valor">{cob.empresas ?? "—"}</div>
+            <div className="rotulo">empresas no universo</div>
+          </div>
+          <div className="fato">
+            <div className="valor">{cob.com_documentos ?? "—"}</div>
+            <div className="rotulo">com documentos CVM</div>
+          </div>
+          <div className="fato">
+            <div className="valor">{cob.com_balancos ?? "—"}</div>
+            <div className="rotulo">com balanços (ITR/DFP)</div>
+          </div>
+          <div className="fato">
+            <div className="valor">{cob.com_calls ?? "—"}</div>
+            <div className="rotulo">com calls analisadas</div>
+          </div>
+        </div>
+        <p className="explica">
+          Documentos e balanços cobrem o universo inteiro. A análise profunda — tom de
+          call, promessas, extração por LLM — roda hoje nas empresas marcadas com
+          “análise completa” na tabela abaixo; expandir para as demais é rodar o
+          backfill (decisão de custo de API, não de código).
+        </p>
+      </section>
+
+      <section className="secao">
+        <div className="eyebrow">carteira “{carteira.nome}”</div>
+        <h2>{posicoes.length} posições acompanhadas</h2>
+        <p className="explica">Clique na empresa para abrir o dossiê.</p>
         <table className="lista">
           <thead>
             <tr>
               <th>empresa</th>
-              <th>código CVM</th>
-              <th>desde</th>
+              <th>cobertura</th>
+              <th>na carteira desde</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {posicoes.map((p) => (
-              <tr key={p.codigo_cvm}>
-                <td>
-                  <Link to={`/empresas/${p.codigo_cvm}`}>
-                    <strong>{p.nome_pregao}</strong>
-                  </Link>
-                </td>
-                <td>{p.codigo_cvm}</td>
-                <td>{p.adicionado_em.slice(0, 10)}</td>
-                <td>
-                  <button
-                    onClick={async () => {
-                      await mutar(
-                        `/api/carteiras/${carteira.id}/posicoes/${p.codigo_cvm}`,
-                        "DELETE",
-                      );
-                      void carregar();
-                    }}
-                  >
-                    remover
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {posicoes.map((p) => {
+              const info = porCodigo.get(p.codigo_cvm);
+              return (
+                <tr key={p.codigo_cvm}>
+                  <td>
+                    <Link to={`/empresas/${p.codigo_cvm}`}>
+                      <strong>{p.nome_pregao}</strong>
+                    </Link>
+                  </td>
+                  <td>
+                    {info?.tem_calls ? (
+                      <span className="chip completa">análise completa</span>
+                    ) : (
+                      <span className="chip neutro">docs + balanços</span>
+                    )}
+                  </td>
+                  <td>{p.adicionado_em.slice(0, 10)}</td>
+                  <td>
+                    <button
+                      onClick={async () => {
+                        await mutar(
+                          `/api/carteiras/${carteira.id}/posicoes/${p.codigo_cvm}`,
+                          "DELETE",
+                        );
+                        void carregar();
+                      }}
+                    >
+                      remover
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         <p>
@@ -90,6 +158,7 @@ export function Carteira() {
             {fora.map((e) => (
               <option key={e.codigo_cvm} value={e.codigo_cvm}>
                 {e.nome_pregao}
+                {e.tem_calls ? " · análise completa" : ""}
               </option>
             ))}
           </select>{" "}
