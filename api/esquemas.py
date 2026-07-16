@@ -124,3 +124,17 @@ class PaginaDocumentos(BaseModel):
     total: int
     pagina: int
     itens: list[DocumentoItem]
+
+
+class EventoBriefing(BaseModel):
+    codigo_cvm: int
+    nome_empresa: str
+    categoria: str  # alerta | documento | red_flag
+    linha: str
+    link: str
+
+
+class BriefingPreview(BaseModel):
+    data: str  # dia D (a janela coberta é o dia D-1 em America/Sao_Paulo)
+    carteira: str
+    eventos: list[EventoBriefing]  # vazio = o job não enviaria e-mail

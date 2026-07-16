@@ -1089,7 +1089,13 @@ class DeadLetter(Base):
 
 
 class PipelineRun(Base):
-    """Registro de execução de job de pipeline (§18: todo job, sem exceção)."""
+    """Registro de execução de job de pipeline (§18: todo job, sem exceção).
+
+    `detalhe` (Etapa 11.3, desvio §12.2 registrado): parâmetros do run que
+    guardas de idempotência precisam reler — ex.: o briefing grava
+    {"briefing_data": "AAAA-MM-DD", "enviados": n} e a guarda é pela DATA DO
+    BRIEFING, nunca pelo relógio de parede do run (bug real do e2e).
+    """
 
     __tablename__ = "pipeline_runs"
 
@@ -1101,3 +1107,4 @@ class PipelineRun(Base):
     docs_processados: Mapped[int]
     erros: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     custo_llm: Mapped[Decimal | None] = mapped_column(Numeric(12, 4))
+    detalhe: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

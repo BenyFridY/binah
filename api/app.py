@@ -20,7 +20,7 @@ from api import dossie, esquemas
 from api.carteira import rotas_carteira
 from api.feedback import rotas_feedback
 from core.config import Settings
-from core.models import Company, Document, Financial, PortfolioPosition, ToneScore
+from core.models import Company, Document, Financial, Portfolio, PortfolioPosition, ToneScore
 from signals.identidade import carregar_seed_speakers
 
 _DIST_PADRAO = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -144,6 +144,38 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
                 q=q,
                 pagina=pagina,
             )
+
+    @app.get("/api/briefing/preview")
+    def briefing_preview(data: str | None = None) -> esquemas.BriefingPreview:
+        """Espelha EXATAMENTE o payload do job (mesma montar_briefing)."""
+        from datetime import date, datetime
+
+        from alerts.briefing import FUSO_SP, montar_briefing
+
+        dia = date.fromisoformat(data) if data else datetime.now(tz=FUSO_SP).date()
+        with Session(engine) as sessao:
+            carteira = sessao.execute(
+                sa.select(Portfolio).order_by(Portfolio.id)
+            ).scalars().first()
+        if carteira is None:
+            raise HTTPException(status_code=404, detail="nenhuma carteira — rode o seed")
+        briefing = montar_briefing(
+            engine, data=dia, portfolio_id=carteira.id, base_url=settings.app_base_url
+        )
+        return esquemas.BriefingPreview(
+            data=dia.isoformat(),
+            carteira=carteira.nome,
+            eventos=[
+                esquemas.EventoBriefing(
+                    codigo_cvm=e.codigo_cvm,
+                    nome_empresa=e.nome_empresa,
+                    categoria=e.categoria,
+                    linha=e.linha,
+                    link=e.link,
+                )
+                for e in (briefing.eventos if briefing else [])
+            ],
+        )
 
     app.include_router(rotas_carteira(engine, revisor=settings.alerts_revisor))
     app.include_router(rotas_feedback(engine, revisor=settings.alerts_revisor))

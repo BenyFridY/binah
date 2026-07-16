@@ -29,6 +29,7 @@ class Execucao:
     docs_processados: int = 0
     erros: dict[str, Any] | None = field(default=None)
     custo_llm: Decimal | None = None  # preenchido pelos jobs que pagam LLM (Etapa 6+, §12.2)
+    detalhe: dict[str, Any] | None = None  # parâmetros que guardas de idempotência releem
 
 
 @contextmanager
@@ -68,6 +69,7 @@ def registrar_execucao(engine: sa.Engine, job: str) -> Iterator[Execucao]:
         docs_processados=execucao.docs_processados,
         erros=execucao.erros,
         custo_llm=execucao.custo_llm,
+        detalhe=execucao.detalhe,
     )
 
 
