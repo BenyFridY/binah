@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   CartesianGrid,
-  Legend,
   Line,
   LineChart,
   ReferenceLine,
@@ -87,7 +86,39 @@ export function Dossie() {
       </p>
 
       <section style={secao}>
+        <h2>Resultado — o que importa agora</h2>
+        {(tom?.marcadores ?? []).filter((m) => m.tipo === "drift_confirmado").map((m, i) => (
+          <div key={i} style={{ borderLeft: "4px solid #b00020", background: "#fdf3f3", padding: "0.6rem 0.9rem", margin: "0.4rem 0" }}>
+            ⚠ <strong>Tom piorou de forma consistente</strong> ({m.periodo}): {m.descricao}
+          </div>
+        ))}
+        {(tom?.marcadores ?? []).filter((m) => m.tipo === "troca_speaker").map((m, i) => (
+          <div key={i} style={{ borderLeft: "4px solid #eda100", background: "#fdf9ee", padding: "0.6rem 0.9rem", margin: "0.4rem 0" }}>
+            👤 <strong>Troca de porta-voz</strong> ({m.periodo}): {m.descricao}
+          </div>
+        ))}
+        {promessas.filter((p) => p.status_atual === "abandonada_silenciosamente").map((p) => (
+          <div key={p.metrica} style={{ borderLeft: "4px solid #b00020", background: "#fdf3f3", padding: "0.6rem 0.9rem", margin: "0.4rem 0" }}>
+            🔇 <strong>Promessa sumiu sem explicação</strong>: “{p.texto_original}” (citada desde {p.periodo_origem})
+          </div>
+        ))}
+        {flags.filter((f) => f.ativa).length > 0 && (
+          <div style={{ borderLeft: "4px solid #d2691e", background: "#fdf6ef", padding: "0.6rem 0.9rem", margin: "0.4rem 0" }}>
+            🚩 <strong>{flags.filter((f) => f.ativa).length} red flag(s) ativa(s)</strong> — detalhes na seção Red flags abaixo
+          </div>
+        )}
+        {(tom?.marcadores ?? []).length === 0 && flags.filter((f) => f.ativa).length === 0 && (
+          <p style={{ color: "#008300" }}>✓ Nada fora do padrão detectado até aqui.</p>
+        )}
+      </section>
+
+      <section style={secao}>
         <h2>Linha do tempo de tom</h2>
+        <p style={{ color: "#555", fontSize: "0.85rem" }}>
+          Notas de 1 a 5 por call, um gráfico por dimensão. <strong>Confiança e
+          especificidade: cair é piorar. Hedging (linguagem condicional) e evasão:
+          subir é piorar.</strong> Linha tracejada = piora confirmada pela régua.
+        </p>
         {tom && tom.serie.length === 0 ? (
           <p style={{ color: "#777" }}>Sem cobertura de calls neste piloto (§7.7).</p>
         ) : (
@@ -103,53 +134,57 @@ export function Dossie() {
               {tom && tom.quarentenas > 0 ? ` · ${tom.quarentenas} call(s) em quarentena de período` : ""}
               {degradada ? " · ⚠ fonte degradada (transcrição oficial/tradução)" : ""}
             </p>
-            <ResponsiveContainer width="100%" height={280}>
-              <LineChart
-                data={dados}
-                onClick={(e) => {
-                  const ponto = e?.activePayload?.[0]?.payload as
-                    | { transcript_id: number; speaker: string }
-                    | undefined;
-                  if (ponto && codigoCvm)
-                    void buscar<DetalheTom>(
-                      `/api/empresas/${codigoCvm}/tom/${ponto.transcript_id}/speakers/${encodeURIComponent(ponto.speaker)}`,
-                    ).then(setDetalhe).catch(() => setDetalhe(null));
-                }}
-              >
-                <CartesianGrid stroke="#eee" />
-                <XAxis dataKey="periodo" tick={{ fontSize: 12 }} />
-                <YAxis domain={[1, 5]} ticks={[1, 2, 3, 4, 5]} width={24} tick={{ fontSize: 12 }} />
-                <Tooltip />
-                <Legend />
-                {DIMENSOES.map((d) => (
-                  <Line
-                    key={d.chave}
-                    dataKey={d.chave}
-                    name={d.rotulo}
-                    stroke={d.cor}
-                    strokeWidth={2}
-                    dot={{ r: 4, fill: d.cor }}
-                    isAnimationActive={false}
-                  />
-                ))}
-                {(tom?.marcadores ?? [])
-                  .filter((m) => m.periodo && dados.some((p) => p.periodo === m.periodo?.replace(/^(\d)T(\d{2})$/, "20$2T$1")) || dados.some((p) => p.periodo === m.periodo))
-                  .map((m, i) => (
-                    <ReferenceLine
-                      key={i}
-                      x={m.periodo ?? undefined}
-                      stroke="#888"
-                      strokeDasharray="4 3"
-                      label={{ value: m.tipo.replace("_", " "), fontSize: 10, fill: "#666" }}
-                    />
-                  ))}
-              </LineChart>
-            </ResponsiveContainer>
-            <p style={{ color: "#555", fontSize: "0.85rem" }}>
-              clique num ponto para abrir a evidência ·{" "}
-              {(tom?.marcadores ?? []).map((m, i) => (
-                <span key={i}>◆ {m.periodo}: {m.descricao} </span>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+              {DIMENSOES.map((d) => (
+                <div key={d.chave}>
+                  <strong style={{ color: d.cor }}>{d.rotulo}</strong>
+                  <ResponsiveContainer width="100%" height={140}>
+                    <LineChart
+                      data={dados}
+                      onClick={(e) => {
+                        const ponto = e?.activePayload?.[0]?.payload as
+                          | { transcript_id: number; speaker: string }
+                          | undefined;
+                        if (ponto && codigoCvm)
+                          void buscar<DetalheTom>(
+                            `/api/empresas/${codigoCvm}/tom/${ponto.transcript_id}/speakers/${encodeURIComponent(ponto.speaker)}`,
+                          ).then(setDetalhe).catch(() => setDetalhe(null));
+                      }}
+                    >
+                      <CartesianGrid stroke="#f0f0f0" />
+                      <XAxis dataKey="periodo" tick={{ fontSize: 10 }} />
+                      <YAxis domain={[1, 5]} ticks={[1, 3, 5]} width={20} tick={{ fontSize: 10 }} />
+                      <Tooltip />
+                      <Line
+                        dataKey={d.chave}
+                        name={d.rotulo}
+                        stroke={d.cor}
+                        strokeWidth={2}
+                        dot={{ r: 4, fill: d.cor }}
+                        isAnimationActive={false}
+                      />
+                      {(tom?.marcadores ?? [])
+                        .filter(
+                          (m) =>
+                            m.tipo === "drift_confirmado" &&
+                            m.descricao.includes(d.rotulo.split(" ")[0]) &&
+                            dados.some((p) => p.periodo === m.periodo),
+                        )
+                        .map((m, i) => (
+                          <ReferenceLine
+                            key={i}
+                            x={m.periodo ?? undefined}
+                            stroke="#b00020"
+                            strokeDasharray="4 3"
+                          />
+                        ))}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
               ))}
+            </div>
+            <p style={{ color: "#555", fontSize: "0.85rem" }}>
+              clique num ponto para abrir a citação exata da call
             </p>
           </>
         )}
