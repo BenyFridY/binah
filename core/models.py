@@ -20,6 +20,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -975,6 +976,94 @@ class Alert(Base):
         )
     )
     versao_pipeline: Mapped[str]
+
+
+class Org(Base):
+    """Gestora cliente (§12.2) — Etapa 11. No piloto existe 1 org seed."""
+
+    __tablename__ = "orgs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str]
+    plano: Mapped[str]
+    seats: Mapped[int]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class User(Base):
+    """Usuário de uma org (§12.2). Auth real é pendência pré-deploy (§7.8)."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("orgs.id"))
+    email: Mapped[str] = mapped_column(unique=True)
+    role: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class Portfolio(Base):
+    """Carteira de uma org (§12.2) — o filtro do briefing §16.3."""
+
+    __tablename__ = "portfolios"
+    __table_args__ = (UniqueConstraint("org_id", "nome"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("orgs.id"))
+    nome: Mapped[str]
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class PortfolioPosition(Base):
+    """Posição da carteira — SEGREDO COMERCIAL da gestora (§7.8, §12.2).
+
+    DELETE é SOFT (`removido_em` — "nada é deletado" §18 vale para dado de
+    usuário; o histórico da carteira é auditoria). O UNIQUE é PARCIAL: uma
+    posição VIVA por (carteira, empresa) — re-adicionar após remoção cria
+    linha nova e preserva o histórico. Desvio §7.8 registrado: "cifrado em
+    repouso" será cifra de disco/backup + RLS + auth na fase de deploy —
+    cifrar `company_id` na coluna quebraria FK e joins (a posição É um FK);
+    no piloto o app roda em 127.0.0.1 no laptop do founder.
+    """
+
+    __tablename__ = "portfolio_positions"
+    __table_args__ = (
+        Index(
+            "uq_portfolio_positions_viva",
+            "portfolio_id",
+            "company_id",
+            unique=True,
+            postgresql_where=text("removido_em IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    portfolio_id: Mapped[int] = mapped_column(ForeignKey("portfolios.id"))
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    lente: Mapped[str] = mapped_column(
+        Enum(
+            "equity",
+            name="portfolio_lente",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
+    )
+    adicionado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    removido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuditLog(Base):
+    """Trilha de auditoria de mutações de usuário (§7.8, §12.2) — Etapa 11."""
+
+    __tablename__ = "audit_log"
+    __table_args__ = (Index("ix_audit_log_quando", "quando"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    quem: Mapped[str]
+    o_que: Mapped[str]
+    quando: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    detalhe: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class DeadLetter(Base):
