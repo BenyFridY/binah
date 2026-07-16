@@ -9,6 +9,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Date,
     DateTime,
@@ -1086,6 +1087,34 @@ class DeadLetter(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     resolvido_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Price(Base):
+    """Cotação diária ajustada (pós-§17, trabalho P1 — preço-validador).
+
+    Série de MERCADO, não derivado de LLM. DESVIO REGISTRADO do "nada é
+    deletado": `fechamento_ajustado` é ATUALIZÁVEL por upsert — um provento
+    reajusta a série INTEIRA retroativamente na fonte; guardar cada versão
+    seria versionar o provedor, não o mundo. `fechamento` cru fica intocado.
+    `company_id` NULL = benchmark (^BVSP). `fonte` deixa trocar Yahoo pela
+    brapi paga (§4.3) sem migração.
+    """
+
+    __tablename__ = "prices"
+    __table_args__ = (
+        UniqueConstraint("simbolo", "data", "fonte"),
+        Index("ix_prices_company_id_data", "company_id", "data"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id"))
+    simbolo: Mapped[str]
+    data: Mapped[date] = mapped_column(Date)
+    fechamento: Mapped[Decimal] = mapped_column(Numeric(14, 6))
+    fechamento_ajustado: Mapped[Decimal] = mapped_column(Numeric(14, 6))
+    volume: Mapped[int | None] = mapped_column(BigInteger)
+    fonte: Mapped[str]
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class PipelineRun(Base):
