@@ -1,5 +1,6 @@
 """Configuração da aplicação via ambiente (§18: pydantic-settings, segredos fora do repo)."""
 
+from datetime import date
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -66,3 +67,18 @@ class Settings(BaseSettings):
     # segmentation-3.0 e speaker-diarization-3.1). Sem token: diarizado=false,
     # e a passada diarizada posterior convive como versão nova (§7.4).
     huggingface_token: str | None = None
+    # Alertas (Etapa 10). Corte do go-live (decisão do Beny, 2026-07-14): só
+    # sinal com tempo-de-mundo >= corte vira alerta — o histórico fica para o
+    # dossiê (Etapa 11); a flag --desde do job gera janela marcada `historico`.
+    alerts_corte: date = date(2026, 7, 14)
+    # Quem revisa a fila no piloto (painel local sem auth — §7.6).
+    alerts_revisor: str = "beny"
+    # Envio (Resend; §6.7). Sem api key o envio é console (dry-run) — testes e
+    # CI nunca tocam a rede. Free tier sem domínio verificado: from fixo do
+    # Resend e destino restrito ao dono da conta.
+    resend_api_key: str | None = None
+    alerts_email_from: str = "onboarding@resend.dev"
+    alerts_email_para: str | None = None
+    # Base URL dos botões útil/não útil (§16.2). Sem ela os botões são
+    # omitidos — feedback chega na Etapa 11 com o app.
+    alerts_feedback_base_url: str | None = None
