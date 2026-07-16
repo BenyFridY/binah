@@ -88,11 +88,26 @@ export function Dossie() {
         <Link to="/">← carteira</Link>
         <h1>{cab.nome_pregao}</h1>
         <div className="meta">
-          {cab.setor ?? "setor n/d"} · situação <strong>{cab.situacao}</strong> ·{" "}
-          <strong>{cab.contagens.red_flags_ativas}</strong> red flags ativas ·{" "}
-          <strong>{cab.contagens.promessas_vigentes}</strong> promessas acompanhadas ·{" "}
-          {cab.contagens.documentos} documentos · atualizado em{" "}
+          {cab.setor ?? "setor n/d"} · situação {cab.situacao} · atualizado em{" "}
           {cab.ultima_atualizacao.documentos?.slice(0, 10) ?? "—"}
+        </div>
+        <div className="tiles">
+          <div className={`tile ${flagsAtivas.length > 0 ? "quente" : ""}`}>
+            <div className="numero">{cab.contagens.red_flags_ativas}</div>
+            <div className="rotulo">red flags ativas</div>
+          </div>
+          <div className={`tile ${abandonadas.length > 0 ? "quente" : ""}`}>
+            <div className="numero">{abandonadas.length}</div>
+            <div className="rotulo">promessas sumidas</div>
+          </div>
+          <div className="tile">
+            <div className="numero">{cab.contagens.promessas_vigentes}</div>
+            <div className="rotulo">promessas acompanhadas</div>
+          </div>
+          <div className="tile">
+            <div className="numero">{cab.contagens.documentos}</div>
+            <div className="rotulo">documentos</div>
+          </div>
         </div>
       </div>
 

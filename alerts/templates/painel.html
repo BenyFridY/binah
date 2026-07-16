@@ -2,47 +2,77 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <title>Fila de revisão de alertas — Analista B3 (piloto)</title>
+  <title>Fila de revisão — Analista B3</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
-    h1 { font-size: 1.3rem; }
-    .alerta { border: 1px solid #d0d0d0; border-radius: 6px; padding: 1rem; margin-bottom: 1rem; }
-    .sev { display: inline-block; padding: 0 .5rem; border-radius: 4px; font-size: .8rem; color: #fff; }
-    .sev-alta { background: #b00020; }
+    :root {
+      --tinta: #101828; --tinta-2: #475467; --tinta-3: #98a2b3; --linha: #e4e7ec;
+      --canvas: #f4f6fa; --cartao: #fff; --acento: #2a78d6;
+      --critico: #b00020; --alerta: #b54708;
+      --sombra: 0 1px 3px rgba(16,24,40,.08), 0 4px 16px rgba(16,24,40,.06);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--tinta);
+           background: var(--canvas); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+    .topo { background: linear-gradient(135deg, #0b1526 0%, #14233a 60%, #1c3a63 100%);
+            color: #fff; padding: 2rem 2rem 1.6rem; }
+    .topo h1 { margin: 0 0 .3rem; font-size: 1.8rem; letter-spacing: -.02em; }
+    .topo .meta { color: #9db4d4; font-size: .95rem; }
+    .topo a { color: #8fb8e8; text-decoration: none; }
+    .topo a:hover { color: #fff; }
+    main { max-width: 900px; margin: 1.6rem auto 5rem; padding: 0 1.5rem; }
+    .lote { background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px;
+            box-shadow: var(--sombra); padding: 1rem 1.4rem; margin-bottom: 1.2rem;
+            display: flex; gap: .8rem; align-items: center; }
+    .alerta-card { background: var(--cartao); border: 1px solid var(--linha); border-radius: 16px;
+             box-shadow: var(--sombra); padding: 1.4rem 1.6rem; margin-bottom: 1.2rem; }
+    .titulo-alerta { font-size: 1.15rem; font-weight: 650; }
+    .sev { display: inline-block; padding: .15rem .7rem; border-radius: 999px;
+           font-size: .75rem; font-weight: 650; color: #fff; vertical-align: middle; }
+    .sev-alta { background: var(--critico); }
     .sev-media_alta { background: #d2691e; }
-    .sev-media { background: #b8860b; }
-    .sev-baixa { background: #607d8b; }
-    .meta { color: #555; font-size: .85rem; }
-    .evidencia { background: #f6f6f6; border-left: 3px solid #999; padding: .5rem .75rem; margin: .5rem 0; }
-    blockquote { margin: .25rem 0; font-style: italic; }
-    .botoes { margin-top: .5rem; }
-    button { padding: .3rem .9rem; border-radius: 4px; border: 1px solid #888; cursor: pointer; }
-    button.aprovar { background: #e6f4ea; }
-    button.matar { background: #fdecea; }
-    .lote { margin: 1rem 0; padding: .75rem; background: #eef3f8; border-radius: 6px; }
+    .sev-media { background: var(--alerta); }
+    .sev-baixa { background: var(--tinta-3); }
+    .meta { color: var(--tinta-2); font-size: .85rem; }
+    .evidencia { background: var(--canvas); border-left: 4px solid var(--acento);
+                 border-radius: 10px; padding: .8rem 1.1rem; margin: .7rem 0; }
+    blockquote { margin: .3rem 0; font-style: italic; font-size: 1rem; }
+    .botoes { margin-top: .9rem; display: flex; gap: .6rem; align-items: center; }
+    button { font: inherit; font-size: .95rem; padding: .5rem 1.2rem; border-radius: 9px;
+             border: 1px solid #cdd4de; cursor: pointer; background: var(--cartao); }
+    button.aprovar { background: #067647; border-color: #067647; color: #fff; }
+    button.aprovar:hover { background: #05603a; }
+    button.matar { background: var(--cartao); border-color: #f1b3bc; color: var(--critico); }
+    button.matar:hover { background: #fef2f3; }
+    .vazio { background: var(--cartao); border: 1px dashed var(--linha); border-radius: 16px;
+             padding: 3rem; text-align: center; color: var(--tinta-2); font-size: 1.05rem; }
+    a { color: var(--acento); }
   </style>
 </head>
 <body>
-  <h1>Fila de revisão de alertas — {{ "janela histórica" if historico else "correntes" }} ({{ itens | length }})</h1>
-  <p class="meta">
-    Revisor: {{ revisor }} ·
-    <a href="/">correntes</a> · <a href="/?historico=1">históricos (--desde)</a> ·
-    §7.6: nenhum alerta sai sem revisão — clique o link da evidência antes de aprovar.
-  </p>
+  <div class="topo">
+    <h1>Fila de revisão de alertas</h1>
+    <div class="meta">
+      {{ "janela histórica (--desde)" if historico else "alertas correntes" }} ·
+      <strong style="color:#fff">{{ itens | length }}</strong> na fila · revisor: {{ revisor }}
+      &nbsp;·&nbsp; <a href="/">correntes</a> · <a href="/?historico=1">históricos</a>
+      &nbsp;·&nbsp; §7.6: nenhum alerta sai sem revisão — clique a evidência antes de aprovar
+    </div>
+  </div>
+  <main>
 
   {% if itens %}
   <div class="lote">
-    Ação em lote sobre os selecionados:
+    <span>Ação em lote sobre os selecionados:</span>
     <button class="aprovar" form="lote" name="acao" value="aprovar">aprovar</button>
     <button class="matar" form="lote" name="acao" value="matar">matar</button>
   </div>
 
   {% for alerta, nome_empresa in itens %}
-  <div class="alerta">
+  <div class="alerta-card">
     <div>
       <input type="checkbox" form="lote" name="ids" value="{{ alerta.id }}">
       <span class="sev sev-{{ alerta.severidade }}">{{ alerta.severidade }}</span>
-      <strong>{{ alerta.titulo }}</strong>
+      <span class="titulo-alerta">{{ alerta.titulo }}</span>
     </div>
     <div class="meta">
       {{ nome_empresa }} · {{ alerta.tipo }} · ref {{ alerta.referencia }}
@@ -54,11 +84,11 @@
     <div class="evidencia">
       <div class="meta">{{ ev.rotulo }}{% if ev.pagina %} · pág. {{ ev.pagina }}{% endif %}{% if ev.timestamp_inicio_seg %} · {{ ev.timestamp_inicio_seg | int }}s{% endif %}</div>
       <blockquote>“{{ ev.trecho }}”</blockquote>
-      <a href="{{ ev.link }}" target="_blank" rel="noopener">abrir fonte original</a>
+      <a href="{{ ev.link }}" target="_blank" rel="noopener">abrir fonte original ↗</a>
     </div>
     {% endfor %}
     <div class="botoes">
-      <button class="aprovar" form="aprovar-{{ alerta.id }}">aprovar</button>
+      <button class="aprovar" form="aprovar-{{ alerta.id }}">aprovar e enviar</button>
       <button class="matar" form="matar-{{ alerta.id }}">matar</button>
     </div>
   </div>
@@ -70,7 +100,11 @@
   <form id="matar-{{ alerta.id }}" method="post" action="/alertas/{{ alerta.id }}/matar"></form>
   {% endfor %}
   {% else %}
-  <p>Fila vazia — silêncio é feature.</p>
+  <div class="vazio">
+    Fila vazia — nada novo no mundo hoje. Silêncio é feature.<br>
+    <span class="meta">Para calibrar com o histórico, veja <a href="/?historico=1">os alertas históricos</a>.</span>
+  </div>
   {% endif %}
+  </main>
 </body>
 </html>
