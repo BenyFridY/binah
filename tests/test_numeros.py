@@ -153,7 +153,7 @@ def _semear_dre(sessao: Session, company_id: int) -> None:
             dt_fim=fim,
         )
         # o ITR real traz TAMBÉM o acumulado da mesma conta (272d) — deve ser ignorado
-        if dt_refer == date(2025, 9, 30):
+        if dt_refer == date(2025, 9, 30) and conta == "3.01":
             _fin(
                 sessao,
                 company_id,
@@ -440,6 +440,384 @@ def test_ltm_incompleto_vira_nd(banco: sa.Engine) -> None:
         indicadores = indicadores_tier1(coletar_series(sessao, company_id))
     assert indicadores["receita_ltm"].valor is None
     assert indicadores["receita_ltm"].motivo_nd is not None
+
+
+# ---------------------------------------------------------------------------
+# P3.1b — Tier 2: derivados com método rotulado + múltiplos com preço.
+# Valores REAIS da Direcional (dump de 2026-07-16). O achado que guia o design:
+# o cd_conta do MESMO item de DFC muda entre ITR e DFP da MESMA empresa
+# ("Dividendos pagos" é 6.03.02 no ITR e 6.03.03 na DFP) → o 4T derivado de
+# financials_derived é PODRE para subitens de DFC (casou rubricas diferentes);
+# itens ds-casados derivam o 4T inline (DFP - 9M agregados por ds_conta).
+# ---------------------------------------------------------------------------
+
+# (doc_type, dt_refer, cd_conta, ds_conta, valor) — acumulados; dt_ini = 1º/jan
+_DFC_ITENS_DIRECIONAL = [
+    ("ITR", date(2025, 3, 31), "6.01.01.02", "Depreciação e amortizações", "18020000"),
+    ("ITR", date(2025, 3, 31), "6.02.01", "Acréscimo (decréscimo) do imobilizado", "-16023000"),
+    ("ITR", date(2025, 3, 31), "6.02.02", "Acréscimo de intangível", "-7064000"),
+    ("ITR", date(2025, 3, 31), "6.03.02", "Dividendos pagos", "-299399000"),
+    (
+        "ITR",
+        date(2025, 3, 31),
+        "6.03.06",
+        "Dividendos pagos a sócios não controladores",
+        "-19452000",
+    ),
+    ("ITR", date(2025, 6, 30), "6.01.01.02", "Depreciação e amortizações", "37748000"),
+    ("ITR", date(2025, 6, 30), "6.02.01", "Acréscimo (decréscimo) do imobilizado", "-36485000"),
+    ("ITR", date(2025, 6, 30), "6.02.02", "Acréscimo de intangível", "-12945000"),
+    ("ITR", date(2025, 6, 30), "6.03.02", "Dividendos pagos", "-299399000"),
+    (
+        "ITR",
+        date(2025, 6, 30),
+        "6.03.09",
+        "Dividendos pagos a sócios não controladores",
+        "-47118000",
+    ),
+    ("ITR", date(2025, 9, 30), "6.01.01.02", "Depreciação e amortizações", "58052000"),
+    ("ITR", date(2025, 9, 30), "6.02.01", "Acréscimo do imobilizado", "-51286000"),
+    ("ITR", date(2025, 9, 30), "6.02.02", "Acréscimo de intangível", "-18119000"),
+    ("ITR", date(2025, 9, 30), "6.03.02", "Dividendos pagos", "-646063000"),
+    (
+        "ITR",
+        date(2025, 9, 30),
+        "6.03.07",
+        "Dividendos pagos a sócios não controladores",
+        "-74217000",
+    ),
+    ("DFP", date(2025, 12, 31), "6.01.01.02", "Depreciações e amortizações", "80743000"),
+    ("DFP", date(2025, 12, 31), "6.02.02", "Acréscimo de imobilizado", "-64229000"),
+    ("DFP", date(2025, 12, 31), "6.02.03", "Acréscimo de intangível", "-15104000"),
+    ("DFP", date(2025, 12, 31), "6.02.07", "Imobilizado arrendado", "0"),
+    ("DFP", date(2025, 12, 31), "6.03.03", "Dividendos pagos", "-1450771000"),
+    (
+        "DFP",
+        date(2025, 12, 31),
+        "6.03.14",
+        "Dividendos pagos a sócios não controladores",
+        "-113193000",
+    ),
+    ("ITR", date(2026, 3, 31), "6.01.01.02", "Depreciação e amortizações", "22549000"),
+    ("ITR", date(2026, 3, 31), "6.02.01", "Acréscimo (decréscimo) do imobilizado", "-35132000"),
+    ("ITR", date(2026, 3, 31), "6.02.02", "Acréscimo de intangível", "-5611000"),
+    ("ITR", date(2026, 3, 31), "6.03.02", "Dividendos pagos", "-11897000"),
+    (
+        "ITR",
+        date(2026, 3, 31),
+        "6.03.06",
+        "Dividendos pagos a sócios não controladores",
+        "-32765000",
+    ),
+]
+
+# tri isolado REAL: 3.06.02 (despesas financeiras), 3.11.01 (controladores), LPA
+_DRE_EXTRA_DIRECIONAL = [
+    (date(2025, 3, 31), date(2025, 1, 1), "3.06.02", "Despesas Financeiras", "-61290000"),
+    (
+        date(2025, 3, 31),
+        date(2025, 1, 1),
+        "3.11.01",
+        "Atribuído a Sócios da Empresa Controladora",
+        "164516000",
+    ),
+    (date(2025, 3, 31), date(2025, 1, 1), "3.99.01.01", "ON", "0.95"),
+    (date(2025, 6, 30), date(2025, 4, 1), "3.06.02", "Despesas Financeiras", "-79992000"),
+    (
+        date(2025, 6, 30),
+        date(2025, 4, 1),
+        "3.11.01",
+        "Atribuído a Sócios da Empresa Controladora",
+        "183742000",
+    ),
+    (date(2025, 6, 30), date(2025, 4, 1), "3.99.01.01", "ON", "1.06"),
+    (date(2025, 9, 30), date(2025, 7, 1), "3.06.02", "Despesas Financeiras", "-92014000"),
+    (
+        date(2025, 9, 30),
+        date(2025, 7, 1),
+        "3.11.01",
+        "Atribuído a Sócios da Empresa Controladora",
+        "229652000",
+    ),
+    (date(2025, 9, 30), date(2025, 7, 1), "3.99.01.01", "ON", "0.44"),
+    (date(2026, 3, 31), date(2026, 1, 1), "3.06.02", "Despesas Financeiras", "-119807000"),
+    (
+        date(2026, 3, 31),
+        date(2026, 1, 1),
+        "3.11.01",
+        "Atribuído a Sócios da Empresa Controladora",
+        "213160000",
+    ),
+    (date(2026, 3, 31), date(2026, 1, 1), "3.99.01.01", "ON", "0.41"),
+]
+_DERIVADAS_EXTRA_2025T4 = [
+    ("DRE", "3.06.02", "Despesas Financeiras", "-113765000"),
+    ("DRE", "3.11.01", "Atribuído a Sócios da Empresa Controladora", "211432000"),
+    ("DRE", "3.99.01.01", "ON", "0.41"),
+]
+_BP_DIRECIONAL = [
+    ("BPA", "1", "Ativo Total", "13916924000"),
+    ("BPA", "1.01", "Ativo Circulante", "6667189000"),
+    ("BPA", "1.01.01", "Caixa e Equivalentes de Caixa", "1662196000"),
+    ("BPA", "1.01.02", "Aplicações Financeiras", "758566000"),
+    ("BPP", "2.01", "Passivo Circulante", "1566257000"),
+    ("BPP", "2.01.04", "Empréstimos e Financiamentos", "293926000"),
+    ("BPP", "2.02.01", "Empréstimos e Financiamentos", "2869430000"),
+    ("BPP", "2.03", "Patrimônio Líquido Consolidado", "2550138000"),
+]
+
+
+def _semear_tier2(sessao: Session, company_id: int) -> None:
+    """Direcional completa: DRE + extras + DFC (topo e itens) + BP + 4T derivado."""
+    _semear_dre(sessao, company_id)
+    for dt_refer, ini, conta, ds, valor in _DRE_EXTRA_DIRECIONAL:
+        _fin(
+            sessao,
+            company_id,
+            demonstracao="DRE",
+            cd_conta=conta,
+            ds_conta=ds,
+            vl_conta=valor,
+            dt_refer=dt_refer,
+            dt_ini=ini,
+            dt_fim=dt_refer,
+        )
+    for demonstracao, conta, ds, valor in _DERIVADAS_EXTRA_2025T4:
+        _derivada(
+            sessao,
+            company_id,
+            periodo="2025T4",
+            demonstracao=demonstracao,
+            cd_conta=conta,
+            ds_conta=ds,
+            valor=valor,
+        )
+    for doc_type, dt_refer, conta, ds, valor in _DFC_ITENS_DIRECIONAL:
+        _fin(
+            sessao,
+            company_id,
+            demonstracao="DFC_MI",
+            cd_conta=conta,
+            ds_conta=ds,
+            vl_conta=valor,
+            dt_refer=dt_refer,
+            dt_ini=date(dt_refer.year, 1, 1),
+            dt_fim=dt_refer,
+            doc_type=doc_type,
+        )
+    # OCF: acumulados ITR (o 4T de 6.01 já entra via _DERIVADAS_2025T4)
+    for dt_refer, ini, fim, valor in _DFC_ACUMULADOS:
+        _fin(
+            sessao,
+            company_id,
+            demonstracao="DFC_MI",
+            cd_conta="6.01",
+            ds_conta="Caixa Líquido Atividades Operacionais",
+            vl_conta=valor,
+            dt_refer=dt_refer,
+            dt_ini=ini,
+            dt_fim=fim,
+        )
+    for demonstracao, conta, ds, valor in _BP_DIRECIONAL:
+        _fin(
+            sessao,
+            company_id,
+            demonstracao=demonstracao,
+            cd_conta=conta,
+            ds_conta=ds,
+            vl_conta=valor,
+            dt_refer=date(2026, 3, 31),
+            dt_ini=None,
+            dt_fim=date(2026, 3, 31),
+        )
+
+
+def _preco(
+    sessao: Session,
+    company_id: int,
+    *,
+    simbolo: str,
+    fechamento: str,
+    volume: int,
+    dia: date = date(2026, 7, 16),
+) -> None:
+    from core.models import Price
+
+    sessao.add(
+        Price(
+            company_id=company_id,
+            simbolo=simbolo,
+            data=dia,
+            fechamento=Decimal(fechamento),
+            fechamento_ajustado=Decimal(fechamento),
+            volume=volume,
+            fonte="yahoo",
+            atualizado_em=_ENTREGA,
+        )
+    )
+
+
+def test_ebitda_ltm_ebit_mais_da(banco: sa.Engine) -> None:
+    from api.numeros import coletar_series, indicadores_tier1, indicadores_tier2
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id = _empresa(sessao)
+        _semear_tier2(sessao, company_id)
+    with Session(banco) as sessao:
+        series = coletar_series(sessao, company_id)
+    tier2 = indicadores_tier2(series, indicadores_tier1(series), None)
+
+    # D&A por tri: 18020; 37748-18020; 58052-37748; 80743-58052 (DFP-9M); 22549
+    assert tier2["ebitda_ltm"].valor == Decimal("1184591000")  # 1099319000 + 85272000
+    assert tier2["ebitda_ltm"].metodo is not None
+    margem = tier2["margem_ebitda_ltm"].valor
+    assert margem is not None
+    assert float(margem) == pytest.approx(25.68, abs=0.01)
+
+
+def test_ebitda_sem_da_fica_nd(banco: sa.Engine) -> None:
+    """Empresa que não destaca D&A no DFC: EBITDA é n/d, nunca inventado."""
+    from api.numeros import coletar_series, indicadores_tier1, indicadores_tier2
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id = _empresa(sessao)
+        _semear_dre(sessao, company_id)
+    with Session(banco) as sessao:
+        series = coletar_series(sessao, company_id)
+    tier2 = indicadores_tier2(series, indicadores_tier1(series), None)
+    assert tier2["ebitda_ltm"].valor is None
+    assert tier2["ebitda_ltm"].motivo_nd is not None
+
+
+def test_capex_e_fcf_do_dfc(banco: sa.Engine) -> None:
+    from api.numeros import coletar_series, indicadores_tier1, indicadores_tier2
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id = _empresa(sessao)
+        _semear_tier2(sessao, company_id)
+    with Session(banco) as sessao:
+        series = coletar_series(sessao, company_id)
+    tier2 = indicadores_tier2(series, indicadores_tier1(series), None)
+
+    # capex por tri (imob+intang, sinal invertido): 26343; 19975; 9928 (DFP-9M); 40743
+    assert tier2["capex_ltm"].valor == Decimal("96989000")
+    assert tier2["fcf_ltm"].valor == Decimal("335571000")  # OCF 432560000 - capex
+    assert tier2["fcf_ltm"].metodo is not None
+
+
+def test_dividendos_excluem_minoritarios_e_ignoram_derived_podre(banco: sa.Engine) -> None:
+    """O 4T de subitem de DFC no derived casou rubricas DIFERENTES (código muda
+    entre ITR e DFP) — o valor real gravado é -2.9 bi para um ano de -1.45 bi.
+    O read-model deriva o 4T inline por ds_conta e IGNORA essas linhas."""
+    from api.numeros import coletar_series, indicadores_tier1, indicadores_tier2
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id = _empresa(sessao)
+        _semear_tier2(sessao, company_id)
+        _derivada(  # linha REAL de financials_derived (o 4T podre)
+            sessao,
+            company_id,
+            periodo="2025T4",
+            demonstracao="DFC_MI",
+            cd_conta="6.03.03",
+            ds_conta="Dividendos pagos",
+            valor="-2924849000",
+        )
+    with Session(banco) as sessao:
+        series = coletar_series(sessao, company_id)
+    tier2 = indicadores_tier2(series, indicadores_tier1(series), None)
+
+    # tri: 0 (T2); 346664; 804708 (DFP-9M, NÃO o derived); 11897 — sem minoritários
+    assert tier2["dividendos_ltm"].valor == Decimal("1163269000")
+    payout = tier2["payout"].valor
+    assert payout is not None
+    assert float(payout) == pytest.approx(138.82, abs=0.01)  # / lucro controladores LTM
+
+
+def test_roe_roa_cobertura_e_net_debt_ebitda(banco: sa.Engine) -> None:
+    from api.numeros import coletar_series, indicadores_tier1, indicadores_tier2
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id = _empresa(sessao)
+        _semear_tier2(sessao, company_id)
+    with Session(banco) as sessao:
+        series = coletar_series(sessao, company_id)
+    tier2 = indicadores_tier2(series, indicadores_tier1(series), None)
+
+    for chave, esperado in (
+        ("roe", 41.40),
+        ("roa", 7.59),
+        ("cobertura_juros", 2.71),
+        ("net_debt_ebitda", 0.63),
+    ):
+        valor = tier2[chave].valor
+        assert valor is not None, chave
+        assert float(valor) == pytest.approx(esperado, abs=0.01), chave
+        assert tier2[chave].metodo is not None, chave
+
+
+def test_multiplos_com_preco_real(banco: sa.Engine) -> None:
+    """DIRR3 a 12,39 (2026-07-16): ações ≈ lucro controladores / LPA do tri."""
+    from api.numeros import coletar_series, indicadores_tier1, indicadores_tier2, preco_mais_liquido
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id = _empresa(sessao)
+        _semear_tier2(sessao, company_id)
+        _preco(sessao, company_id, simbolo="DIRR3", fechamento="12.39", volume=5887400)
+    with Session(banco) as sessao:
+        series = coletar_series(sessao, company_id)
+        preco = preco_mais_liquido(sessao, company_id)
+    assert preco is not None and preco.simbolo == "DIRR3"
+    tier2 = indicadores_tier2(series, indicadores_tier1(series), preco)
+
+    acoes = tier2["acoes_estimadas"].valor
+    assert acoes is not None
+    assert float(acoes) == pytest.approx(519_902_439, rel=1e-6)  # 213160000 / 0.41
+    market_cap = tier2["market_cap"].valor
+    assert market_cap is not None
+    assert float(market_cap) == pytest.approx(6_441_591_219, rel=1e-6)
+    for chave, esperado in (
+        ("p_l", 7.687),
+        ("p_vp", 2.526),
+        ("p_s", 1.396),
+        ("ev_ebitda", 6.065),
+        ("dividend_yield", 18.06),
+        ("fcf_yield", 5.21),
+        ("bvps", 4.905),
+    ):
+        valor = tier2[chave].valor
+        assert valor is not None, chave
+        assert float(valor) == pytest.approx(esperado, abs=0.01), chave
+        assert tier2[chave].metodo is not None, chave  # tudo aproximação rotulada
+
+
+def test_sem_preco_multiplos_ficam_nd(banco: sa.Engine) -> None:
+    from api.numeros import coletar_series, indicadores_tier1, indicadores_tier2
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id = _empresa(sessao)
+        _semear_tier2(sessao, company_id)
+    with Session(banco) as sessao:
+        series = coletar_series(sessao, company_id)
+    tier2 = indicadores_tier2(series, indicadores_tier1(series), None)
+    assert tier2["p_l"].valor is None
+    assert tier2["p_l"].motivo_nd is not None
+    assert tier2["market_cap"].valor is None
+
+
+def test_preco_mais_liquido_escolhe_por_volume(banco: sa.Engine) -> None:
+    """PETR3 vs PETR4 reais (2026-07-16): PETR4 tem ~3x o volume — é a régua."""
+    from api.numeros import preco_mais_liquido
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id = _empresa(sessao)
+        _preco(sessao, company_id, simbolo="PETR3", fechamento="44.849998", volume=5641900)
+        _preco(sessao, company_id, simbolo="PETR4", fechamento="40.23", volume=14776900)
+    with Session(banco) as sessao:
+        preco = preco_mais_liquido(sessao, company_id)
+    assert preco is not None
+    assert preco.simbolo == "PETR4"
+    assert preco.fechamento == Decimal("40.23")
 
 
 def test_individual_nao_contamina_consolidado(banco: sa.Engine) -> None:
