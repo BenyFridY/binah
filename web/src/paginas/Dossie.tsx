@@ -155,6 +155,7 @@ export function Dossie() {
   const [filtroDoc, setFiltroDoc] = useState({ categoria: "", q: "", ano: "", pagina: 1 });
   const [filtroFlag, setFiltroFlag] = useState("recentes");
   const [verAdormecidas, setVerAdormecidas] = useState(false);
+  const [verEncerradas, setVerEncerradas] = useState(false);
   const [speaker, setSpeaker] = useState<string>("");
   const [detalhe, setDetalhe] = useState<DetalheTom | null>(null);
   const [aba, setAba] = useState<AbaId>(() => {
@@ -212,7 +213,8 @@ export function Dossie() {
     p.historico.length > 0 ? p.historico[p.historico.length - 1].periodo : p.periodo_origem;
   const porMencao = (lista: Promessa[]) =>
     [...lista].sort((a, b) => ultimaMencao(b).localeCompare(ultimaMencao(a)));
-  const vivas = porMencao(promessas.filter((p) => !p.dormente));
+  const vivas = porMencao(promessas.filter((p) => !p.dormente && !p.vencida));
+  const encerradas = porMencao(promessas.filter((p) => !p.dormente && p.vencida));
   const adormecidas = porMencao(promessas.filter((p) => p.dormente));
   const anosFlags = [...new Set(flags.map((f) => f.quando.slice(0, 4)))].sort().reverse();
   const flagsVisiveis = [
@@ -679,8 +681,10 @@ export function Dossie() {
           <summary>como ler</summary>
           <p className="nota">
             <strong>Abandonada</strong> = a empresa parou de mencionar sem explicar
-            (historicamente, mau sinal). <strong>Adormecida</strong> = sem menção nos
-            últimos 4 trimestres; fica escondida por padrão. No “prometido × entregue”,
+            (historicamente, mau sinal). <strong>Encerrada</strong> = o prazo declarado
+            já passou; a guidance saiu do ar (o tema pode seguir na pauta, mas o guide
+            daquele ano fechou). <strong>Adormecida</strong> = sem menção nos últimos 4
+            trimestres. Encerradas e adormecidas ficam escondidas por padrão. No “prometido × entregue”,
             o veredito é 100% aritmético sobre as demonstrações CVM — promessa sem alvo
             verificável fica de fora com o motivo no tooltip. A evidência abre a fonte
             onde a promessa foi feita.
@@ -704,17 +708,33 @@ export function Dossie() {
                 </tr>
               </thead>
               <tbody>
-                {[...vivas, ...(verAdormecidas ? adormecidas : [])].map((p) => (
-                  <tr key={p.metrica} style={p.dormente ? { opacity: 0.65 } : undefined}>
+                {[
+                  ...vivas,
+                  ...(verEncerradas ? encerradas : []),
+                  ...(verAdormecidas ? adormecidas : []),
+                ].map((p) => (
+                  <tr
+                    key={p.metrica}
+                    style={p.dormente || p.vencida ? { opacity: 0.65 } : undefined}
+                  >
                     <td>{p.metrica}</td>
                     <td>“{p.texto_original}”</td>
                     <td>{p.periodo_origem}</td>
                     <td>
-                      <span
-                        className={`chip ${p.status_atual === "abandonada_silenciosamente" ? "alta" : "neutro"}`}
-                      >
-                        {p.status_atual.replace("_silenciosamente", "")}
-                      </span>{" "}
+                      {p.vencida ? (
+                        <span
+                          className="chip baixa"
+                          title={p.prazo_fim ? `prazo encerrado em ${p.prazo_fim}` : undefined}
+                        >
+                          encerrada{p.prazo_fim ? ` · ${p.prazo_fim.slice(0, 4)}` : ""}
+                        </span>
+                      ) : (
+                        <span
+                          className={`chip ${p.status_atual === "abandonada_silenciosamente" ? "alta" : "neutro"}`}
+                        >
+                          {p.status_atual.replace("_silenciosamente", "")}
+                        </span>
+                      )}{" "}
                       {p.dormente && <span className="chip baixa">adormecida</span>}{" "}
                       <span className="nota">
                         {p.historico.map((h) => h.periodo).join(" → ")}
@@ -732,16 +752,24 @@ export function Dossie() {
                 ))}
               </tbody>
             </table>
-            {adormecidas.length > 0 && (
+            {(encerradas.length > 0 || adormecidas.length > 0) && (
               <p>
-                <button onClick={() => setVerAdormecidas(!verAdormecidas)}>
-                  {verAdormecidas
-                    ? "esconder adormecidas"
-                    : `mostrar ${adormecidas.length} adormecida${adormecidas.length > 1 ? "s" : ""}`}
-                </button>{" "}
-                <span className="nota">
-                  adormecida = sem menção nos últimos 4 trimestres da empresa
-                </span>
+                {encerradas.length > 0 && (
+                  <>
+                    <button onClick={() => setVerEncerradas(!verEncerradas)}>
+                      {verEncerradas
+                        ? "esconder encerradas"
+                        : `mostrar ${encerradas.length} encerrada${encerradas.length > 1 ? "s" : ""} (prazo vencido)`}
+                    </button>{" "}
+                  </>
+                )}
+                {adormecidas.length > 0 && (
+                  <button onClick={() => setVerAdormecidas(!verAdormecidas)}>
+                    {verAdormecidas
+                      ? "esconder adormecidas"
+                      : `mostrar ${adormecidas.length} adormecida${adormecidas.length > 1 ? "s" : ""}`}
+                  </button>
+                )}
               </p>
             )}
           </>

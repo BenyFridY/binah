@@ -116,6 +116,8 @@ class Promessa(BaseModel):
     periodo_origem: str
     status_atual: str
     dormente: bool  # sem menção nos últimos 4 trimestres da própria empresa
+    vencida: bool  # horizonte declarado já passou — guidance encerrada, não é promessa viva
+    prazo_fim: str | None  # AAAA-MM-DD do fim do horizonte (declarado ou estimado)
     historico: list[StatusPeriodo]
     evidencia: Evidencia
     confronto: ConfrontoPromessa | None = None  # só quando o alvo foi estruturado (P3.3)

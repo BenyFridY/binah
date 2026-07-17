@@ -436,6 +436,48 @@ def test_promessas_com_status_atual_historico_e_evidencia_linkada(banco: sa.Engi
     assert item["evidencia"]["link"] == "https://www.youtube.com/watch?v=pr1&t=90s"
 
 
+def test_guidance_datada_com_prazo_vencido_e_encerrada_nao_conta_como_viva(
+    banco: sa.Engine,
+) -> None:
+    """A promessa de VSO "~20% em 2021" (Direcional, dita em 2020T3) NÃO segue
+    aberta em 2026: prazo vencido → encerrada e fora da contagem de vivas, mesmo
+    que o TEMA continue sendo citado call a call (continuidade ≠ guidance viva)."""
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        t = _call(sessao, company_id, titulo="3T20", url="https://www.youtube.com/watch?v=vso")
+        p = Promise(
+            company_id=company_id,
+            metrica="VSO",
+            texto_original="continuidade no crescimento da VSO para números mais próximos de 20%",
+            transcript_origem_id=t,
+            trecho="números mais próximos de 20%",
+            timestamp_inicio_seg=10.0,
+            periodo_origem="2020T3",
+            prazo_declarado="ao longo do ano de 2021",
+            vigente=True,
+            versao_pipeline=VERSAO_SINAIS_ATUAL,
+            criado_em=AGORA,
+        )
+        sessao.add(p)
+        sessao.flush()
+        # o TEMA segue citado até hoje (continuidade), mas o guide era de 2021
+        for periodo in ("2020T3", "2025T4"):
+            sessao.add(
+                PromiseStatus(
+                    promise_id=p.id, periodo=periodo, status="pendente", detalhe=None,
+                    vigente=True, versao_pipeline=VERSAO_SINAIS_ATUAL, criado_em=AGORA,
+                )
+            )
+
+    corpo = _cliente(banco).get(f"/api/empresas/{codigo}/promessas").json()
+    (item,) = corpo
+    assert item["vencida"] is True
+    assert item["prazo_fim"] == "2021-12-31"
+    # e não infla a contagem de promessas vivas do cabeçalho
+    cab = _cliente(banco).get(f"/api/empresas/{codigo}/dossie").json()
+    assert cab["contagens"]["promessas_vivas"] == 0
+
+
 def test_faxina_flags_recentes_e_promessas_adormecidas(banco: sa.Engine) -> None:
     """Evento antigo não é pendência: flag aberta há ~2 anos fica histórica
     (recente=False) e fora da contagem de topo; promessa sem menção nos últimos

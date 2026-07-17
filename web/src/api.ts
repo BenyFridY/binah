@@ -127,6 +127,8 @@ export interface Promessa {
   periodo_origem: string;
   status_atual: string;
   dormente: boolean;
+  vencida: boolean;
+  prazo_fim: string | null;
   historico: StatusPeriodo[];
   evidencia: Evidencia;
   confronto: ConfrontoPromessa | null;

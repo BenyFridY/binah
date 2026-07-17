@@ -6,6 +6,7 @@ vigentes vêm dos produtores (alerts.gerar_alertas.versoes_padrao) — filtro
 sempre duplo (versao_pipeline vigente E vigente=true).
 """
 
+import re
 from datetime import date, timedelta
 from itertools import pairwise
 from typing import Any
@@ -39,7 +40,7 @@ from core.models import (
 from core.textos import DISCLAIMER
 from extraction.guidance import SCHEMA_VERSAO_GUIDANCE
 from signals.computar_sinais import montar_pontos_tom
-from signals.guidance import Alvo, confrontar, formatar_alvo
+from signals.guidance import Alvo, confrontar, fim_do_periodo, formatar_alvo
 from signals.identidade import canonicalizar
 from signals.tom import estado_da_serie, preparar_pontos
 
@@ -60,6 +61,38 @@ Tri = tuple[int, int]
 
 def _tri_de_data(dia: date) -> Tri:
     return (dia.year, (dia.month - 1) // 3 + 1)
+
+
+_ANO_NO_PRAZO = re.compile(r"\b(20\d{2})\b")
+_TRI_NO_PRAZO = re.compile(r"\b([1-4])\s*[ºo°]?\s*(?:tri|trimestre|t)\b", re.IGNORECASE)
+GRACA_PRAZO_DIAS = 180  # folga (~2 tris) após o horizonte antes de dar a guidance por vencida
+VIDA_GUIDANCE_TRIS = 4  # sem ano declarado, uma guidance vale ~1 ano a partir da origem
+
+
+def _prazo_fim(prazo_declarado: str | None, periodo_origem: str) -> date | None:
+    """Data em que o horizonte da promessa se fecha (§ shelf-life de guidance).
+
+    Prefere o ano declarado no prazo ("ao longo de 2021" → fim de 2021), com
+    trimestre se houver; sem ano parseável, assume a vida útil de uma guidance
+    anual — origem + 4 trimestres. É a régua que separa "guidance datada"
+    (encerra) de "tema recorrente" (segue na pauta): analista de buy-side fecha
+    o guide quando o período passa, não o mantém aberto por anos.
+    """
+    if prazo_declarado:
+        ano = _ANO_NO_PRAZO.search(prazo_declarado)
+        if ano is not None:
+            tri = _TRI_NO_PRAZO.search(prazo_declarado)
+            token = f"{ano.group(1)}T{tri.group(1)}" if tri else ano.group(1)
+            try:
+                return fim_do_periodo(token)
+            except (ValueError, KeyError, IndexError):
+                return None
+    try:
+        origem_ano, origem_tri = _tri_de_quando(periodo_origem)
+    except (ValueError, IndexError):
+        return None
+    ordinal = origem_ano * 4 + (origem_tri - 1) + VIDA_GUIDANCE_TRIS
+    return fim_do_periodo(f"{ordinal // 4}T{ordinal % 4 + 1}")
 
 
 def _tri_de_quando(quando: str) -> Tri:
@@ -329,8 +362,13 @@ def _confrontos_por_promessa(
 
 
 def promessas(
-    sessao: Session, company: Company, versoes: Versoes, com_confronto: bool = False
+    sessao: Session,
+    company: Company,
+    versoes: Versoes,
+    com_confronto: bool = False,
+    hoje: date | None = None,
 ) -> list[esquemas.Promessa]:
+    hoje = hoje or date.today()
     mencoes = _ultimas_mencoes(sessao, company.id, versoes)
     corte = _corte_dormencia(mencoes)
     itens: list[esquemas.Promessa] = []
@@ -370,6 +408,15 @@ def promessas(
             doc = sessao.get(Document, promessa.doc_origem_id)
             link = doc.link_download if doc else None
         ultima = mencoes.get(promessa.id, promessa.periodo_origem)
+        confronto = confrontos.get(promessa.id)
+        prazo_fim = _prazo_fim(promessa.prazo_declarado, promessa.periodo_origem)
+        # guidance ainda confrontável e dentro do prazo NÃO vence por relógio
+        ainda_no_prazo = confronto is not None and confronto.status == "no_prazo"
+        vencida = (
+            prazo_fim is not None
+            and prazo_fim < hoje - timedelta(days=GRACA_PRAZO_DIAS)
+            and not ainda_no_prazo
+        )
         itens.append(
             esquemas.Promessa(
                 metrica=promessa.metrica,
@@ -378,6 +425,8 @@ def promessas(
                 periodo_origem=promessa.periodo_origem,
                 status_atual=statuses[-1].status if statuses else "pendente",
                 dormente=corte is not None and _tri_de_quando(ultima) < corte,
+                vencida=vencida,
+                prazo_fim=prazo_fim.isoformat() if prazo_fim else None,
                 historico=[
                     esquemas.StatusPeriodo(periodo=s.periodo, status=s.status, valor=s.valor)
                     for s in statuses
@@ -388,7 +437,7 @@ def promessas(
                     pagina=promessa.pagina,
                     timestamp_inicio_seg=promessa.timestamp_inicio_seg,
                 ),
-                confronto=confrontos.get(promessa.id),
+                confronto=confronto,
             )
         )
     return itens
@@ -649,8 +698,27 @@ def cabecalho(
     )
     mencoes = _ultimas_mencoes(sessao, company.id, versoes)
     corte = _corte_dormencia(mencoes)
+    # prazo/origem por promessa para excluir guidance vencida da contagem de vivas
+    prazos = {
+        pid: (prazo, origem)
+        for pid, prazo, origem in sessao.execute(
+            sa.select(Promise.id, Promise.prazo_declarado, Promise.periodo_origem).where(
+                Promise.company_id == company.id,
+                Promise.vigente.is_(True),
+                Promise.versao_pipeline == versoes.sinais,
+            )
+        ).all()
+    }
+
+    def _viva(promise_id: int, ultima: str) -> bool:
+        if corte is not None and _tri_de_quando(ultima) < corte:
+            return False  # adormecida (tema saiu da pauta)
+        prazo, origem = prazos.get(promise_id, (None, ultima))
+        fim = _prazo_fim(prazo, origem)
+        return fim is None or fim >= hoje - timedelta(days=GRACA_PRAZO_DIAS)
+
     contagens["promessas_vivas"] = sum(
-        1 for ultima in mencoes.values() if corte is None or _tri_de_quando(ultima) >= corte
+        1 for pid, ultima in mencoes.items() if _viva(pid, ultima)
     )
     simbolos = (
         sessao.execute(
