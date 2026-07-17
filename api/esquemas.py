@@ -20,8 +20,15 @@ class EmpresaResumo(BaseModel):
     nome_pregao: str
     setor: str | None
     situacao: str
+    tickers: list[str]  # papéis negociados na B3 (company_aliases tipo=ticker)
     na_carteira: bool
     tem_calls: bool  # cobertura profunda (tom/promessas) existe para esta empresa
+
+
+class TickerPreco(BaseModel):
+    simbolo: str
+    fechamento: float | None  # último fechamento carregado (Yahoo); None = sem série
+    data: str | None  # AAAA-MM-DD do fechamento
 
 
 class Cabecalho(BaseModel):
@@ -29,6 +36,7 @@ class Cabecalho(BaseModel):
     nome_pregao: str
     setor: str | None
     situacao: str
+    tickers: list[TickerPreco]
     ultima_atualizacao: dict[str, str | None]  # por fonte (documentos, fre, tom, red_flags)
     contagens: dict[str, int]
     disclaimer: str

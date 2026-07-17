@@ -270,6 +270,24 @@ export function Dossie() {
           dossiê · {cab.setor ?? "setor n/d"} · situação {cab.situacao}
         </div>
         <h1>{cab.nome_pregao}</h1>
+        {cab.tickers.length > 0 && (
+          <div className="tickers">
+            {cab.tickers.map((t) => (
+              <span key={t.simbolo} className="ticker-chip" title={t.data ? `fechamento de ${t.data}` : "sem série de preço carregada"}>
+                <strong>{t.simbolo}</strong>
+                {t.fechamento != null && (
+                  <>
+                    {" "}R${" "}
+                    {t.fechamento.toLocaleString("pt-BR", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </>
+                )}
+              </span>
+            ))}
+          </div>
+        )}
         <p className="explica">
           Tudo que a Binah leu sobre esta empresa — cada achado com link para a fonte.
         </p>

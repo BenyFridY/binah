@@ -19,11 +19,13 @@ from alerts.textos import DIMENSAO_HUMANA
 from api import esquemas
 from core.models import (
     Company,
+    CompanyAlias,
     CorporateEvent,
     Document,
     Extraction,
     FreDoc,
     MediaAsset,
+    Price,
     Promise,
     PromiseStatus,
     PromiseTarget,
@@ -598,11 +600,36 @@ def cabecalho(
     contagens["promessas_vivas"] = sum(
         1 for ultima in mencoes.values() if corte is None or _tri_de_quando(ultima) >= corte
     )
+    simbolos = (
+        sessao.execute(
+            sa.select(CompanyAlias.valor)
+            .where(CompanyAlias.company_id == company.id, CompanyAlias.tipo == "ticker")
+            .order_by(CompanyAlias.valor)
+        )
+        .scalars()
+        .all()
+    )
+    tickers = []
+    for simbolo in simbolos:
+        ultimo = sessao.execute(
+            sa.select(Price.fechamento, Price.data)
+            .where(Price.simbolo == simbolo)
+            .order_by(Price.data.desc())
+            .limit(1)
+        ).first()
+        tickers.append(
+            esquemas.TickerPreco(
+                simbolo=simbolo,
+                fechamento=None if ultimo is None else float(ultimo[0]),
+                data=None if ultimo is None else ultimo[1].isoformat(),
+            )
+        )
     return esquemas.Cabecalho(
         codigo_cvm=company.codigo_cvm,
         nome_pregao=company.nome_pregao,
         setor=company.setor,
         situacao=company.situacao,
+        tickers=tickers,
         ultima_atualizacao={
             "documentos": _max_iso(Document.data_entrega, Document.company_id == company.id),
             "fre": _max_iso(FreDoc.dt_receb, FreDoc.company_id == company.id),

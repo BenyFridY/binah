@@ -134,6 +134,16 @@ h1 {
   margin: 0.5rem 0 0.4rem;
   text-wrap: balance;
 }
+.tickers { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.35rem 0 0.15rem; }
+.ticker-chip {
+  font-size: 0.8rem;
+  padding: 0.14rem 0.6rem;
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--cartao);
+  color: var(--tinta-2);
+}
+.ticker-chip strong { color: var(--acento); letter-spacing: 0.03em; }
 .eyebrow {
   font-size: 0.72rem;
   font-weight: 600;

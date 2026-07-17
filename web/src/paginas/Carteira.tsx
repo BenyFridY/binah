@@ -155,6 +155,11 @@ export function Carteira() {
                     <Link to={`/empresas/${p.codigo_cvm}`}>
                       <strong>{p.nome_pregao}</strong>
                     </Link>
+                    {info && info.tickers.length > 0 && (
+                      <span className="nota" style={{ marginLeft: "0.5rem" }}>
+                        {info.tickers.join(" · ")}
+                      </span>
+                    )}
                   </td>
                   <td>
                     <span
@@ -198,6 +203,7 @@ export function Carteira() {
             {fora.map((e) => (
               <option key={e.codigo_cvm} value={e.codigo_cvm}>
                 {e.nome_pregao}
+                {e.tickers.length > 0 ? ` (${e.tickers.join(", ")})` : ""}
                 {e.tem_calls ? " · análise completa" : ""}
               </option>
             ))}

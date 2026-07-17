@@ -10,6 +10,7 @@ export interface EmpresaResumo {
   nome_pregao: string;
   setor: string | null;
   situacao: string;
+  tickers: string[];
   na_carteira: boolean;
   tem_calls: boolean;
 }
@@ -18,6 +19,7 @@ export interface Cabecalho {
   nome_pregao: string;
   setor: string | null;
   situacao: string;
+  tickers: TickerPreco[];
   ultima_atualizacao: Record<string, string | null>;
   contagens: Record<string, number>;
   disclaimer: string;
@@ -69,6 +71,11 @@ export interface StatusPeriodo {
   periodo: string;
   status: string;
   valor: string | null;
+}
+export interface TickerPreco {
+  simbolo: string;
+  fechamento: number | null;
+  data: string | null;
 }
 export interface PontoAluguel {
   data: string;

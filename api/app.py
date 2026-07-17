@@ -20,7 +20,15 @@ from api import aluguel, debentures, dossie, esquemas, numeros, placar
 from api.carteira import rotas_carteira
 from api.feedback import rotas_feedback
 from core.config import Settings
-from core.models import Company, Document, Financial, Portfolio, PortfolioPosition, ToneScore
+from core.models import (
+    Company,
+    CompanyAlias,
+    Document,
+    Financial,
+    Portfolio,
+    PortfolioPosition,
+    ToneScore,
+)
 from signals.identidade import carregar_seed_speakers
 
 _DIST_PADRAO = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -81,12 +89,20 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
                     sa.select(ToneScore.company_id).distinct()
                 ).all()
             }
+            tickers_por_empresa: dict[int, list[str]] = {}
+            for company_id, valor in sessao.execute(
+                sa.select(CompanyAlias.company_id, CompanyAlias.valor)
+                .where(CompanyAlias.tipo == "ticker")
+                .order_by(CompanyAlias.valor)
+            ).all():
+                tickers_por_empresa.setdefault(company_id, []).append(valor)
             return [
                 esquemas.EmpresaResumo(
                     codigo_cvm=c.codigo_cvm,
                     nome_pregao=c.nome_pregao,
                     setor=c.setor,
                     situacao=c.situacao,
+                    tickers=tickers_por_empresa.get(c.id, []),
                     na_carteira=c.id in na_carteira,
                     tem_calls=c.id in com_calls,
                 )
