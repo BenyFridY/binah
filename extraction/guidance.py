@@ -26,7 +26,7 @@ import pydantic
 from extraction.fato_relevante import ExtracaoInvalida
 
 __all__ = [
-    "PROMPT_GUIDANCE_V1",
+    "PROMPT_GUIDANCE_V2",
     "SCHEMA_VERSAO_GUIDANCE",
     "AlvoIncoerente",
     "ContaMapeavel",
@@ -42,7 +42,10 @@ __all__ = [
 ]
 
 SCHEMA_VERSAO_GUIDANCE = 1
-VERSAO_PROMPT_GUIDANCE = "guidance-v1"
+# v2 (2026-07-17, OK do Beny): +margem_ebitda/payout/divida_liquida_pl.
+# v3 (mesmo dia): o mini-golden do v2 pegou o modelo tentando mapear falas SEM
+# número ("margens próximas à média") — regra final reforçada; réguas v2 ficam.
+VERSAO_PROMPT_GUIDANCE = "guidance-v3"
 TENTATIVAS = 2  # §14: falha de validação → retry 1x → DLQ
 MAX_TOKENS_RESPOSTA = 2048  # payload minúsculo; folga p/ thinking adaptativo
 
@@ -50,9 +53,12 @@ ContaMapeavel = Literal[
     "crescimento_receita",
     "margem_bruta",
     "margem_liquida",
+    "margem_ebitda",
     "capex",
     "alavancagem",
+    "divida_liquida_pl",
     "aliquota_efetiva",
+    "payout",
     "nao_mapeavel",
 ]
 Direcao = Literal["minimo", "maximo", "faixa", "alvo"]
@@ -64,9 +70,12 @@ _UNIDADES_DA_CONTA: dict[str, frozenset[str]] = {
     "crescimento_receita": frozenset({"pct"}),
     "margem_bruta": frozenset({"pct"}),
     "margem_liquida": frozenset({"pct"}),
+    "margem_ebitda": frozenset({"pct"}),
     "aliquota_efetiva": frozenset({"pct"}),
+    "payout": frozenset({"pct"}),
     "capex": frozenset({"brl_milhoes", "usd_milhoes"}),
     "alavancagem": frozenset({"x"}),
+    "divida_liquida_pl": frozenset({"x", "pct"}),  # "0,5x o PL" ou "50% do PL"
 }
 
 # "2023" (ano fechado) | "2023T4" (trimestre) | "2023S2" (semestre); validado
@@ -193,12 +202,12 @@ def montar_conteudo(
     )
 
 
-# Prompt v1 (2026-07-16), desenhado sobre o raio-X das 112 promessas reais:
-# faixas dominam, há promessa em US$ (Vale), em dias (ciclo de caixa) e muita
-# métrica de SEGMENTO (Iguatemi shoppings/varejo) que precisa cair honesta em
-# nao_mapeavel — na dúvida, nao_mapeavel (confrontar errado é pior que não
-# confrontar).
-PROMPT_GUIDANCE_V1 = """\
+# Prompt v2 (2026-07-17, OK do Beny): v1 + margem_ebitda/payout/divida_liquida_pl
+# — as 3 rejeições mais comuns da auditoria dos 103 nao_mapeavel que TÊM conta
+# CVM honesta (EBITDA = EBIT + D&A; dividendos pagos no DFC; PL do balanço).
+# Segmento continua nao_mapeavel; EBITDA absoluto em R$, dividend yield,
+# recompra e frequência de pagamento também (sem conta/preço no confronto v0).
+PROMPT_GUIDANCE_V2 = """\
 Você é um analista buy-side sênior que cobre empresas listadas da B3. Abaixo \
 está uma promessa/guidance dita pelo management em call de resultados. \
 Estruture-a num alvo NUMÉRICO confrontável com as demonstrações consolidadas \
@@ -210,16 +219,23 @@ conta_mapeavel — escolha exatamente um, com definição ESTRITA:
 TOTAL da companhia, ano contra ano
 - margem_bruta: resultado bruto / receita líquida, consolidado TOTAL
 - margem_liquida: lucro líquido consolidado / receita líquida, TOTAL
+- margem_ebitda: EBITDA consolidado TOTAL / receita líquida — margem da \
+COMPANHIA inteira; margem EBITDA de segmento ("dos shoppings", "do varejo") \
+é nao_mapeavel
 - capex: investimento TOTAL da companhia (aquisição de imobilizado e \
 intangível), em dinheiro
 - alavancagem: dívida líquida / EBITDA — APENAS essa definição
+- divida_liquida_pl: dívida líquida / patrimônio líquido (em x ou em % do PL)
 - aliquota_efetiva: (IR + CSLL) / lucro antes dos tributos
+- payout: dividendos e JCP distribuídos como PERCENTUAL do lucro — apenas \
+essa razão; valor absoluto de dividendo, dividend yield, recompra ou \
+frequência de pagamento é nao_mapeavel
 - nao_mapeavel: QUALQUER outra coisa — inclusive: métrica de SEGMENTO ou \
 unidade de negócio ("receita de shoppings", "margem do varejo", "capex de um \
-projeto específico"); definição alternativa (dívida líquida/PL NÃO é \
-alavancagem aqui); margem EBITDA; dividendos, payout ou recompra; KPI \
-operacional (VSO, lojas, canteiros, produção, custo caixa, ciclo de caixa); \
-cronograma ou evento; promessa SEM número verificável na fala.
+projeto específico"); EBITDA ABSOLUTO em R$ (só a MARGEM é mapeável); \
+dividend yield ou recompra; KPI operacional (VSO, lojas, canteiros, \
+produção, custo caixa, ciclo de caixa); cronograma ou evento; promessa SEM \
+número verificável na fala.
 
 Se nao_mapeavel: deixe direcao, valores, unidade e periodo_alvo nulos e \
 explique o porquê na justificativa.
@@ -240,6 +256,9 @@ Expressão vaga (longo prazo, próximos trimestres, sem prazo) → nulo.
 justificativa: uma frase objetiva explicando a decisão.
 
 Regras finais:
+- Sem número verificável NA FALA → nao_mapeavel SEMPRE, mesmo que a métrica \
+exista na lista acima ("margem subindo", "próximo à média dos últimos anos" \
+não são alvos numéricos).
 - Estruture a promessa da MÉTRICA indicada; a fala pode citar números de \
 outras métricas — ignore-os.
 - Não converta moedas nem complete com inferências: estruture o que foi DITO.
@@ -256,7 +275,7 @@ def chamador_api(
         resposta = cliente.messages.parse(
             model=modelo,
             max_tokens=MAX_TOKENS_RESPOSTA,
-            system=PROMPT_GUIDANCE_V1,
+            system=PROMPT_GUIDANCE_V2,
             messages=[{"role": "user", "content": conteudo}],
             output_format=RespostaGuidance,
         )

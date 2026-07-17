@@ -94,6 +94,27 @@ _BP_2026T1 = {
     "caixa": {(2026, 1): _d(1662196000)},
     "aplicacoes": {(2026, 1): _d(758566000)},
 }
+# séries reais do guidance v2 (coletar_series da Direcional, conferidas 2026-07-17)
+_EBIT_2025 = {**_EBIT, (2025, 1): _d(196450000)}
+_DA_2025 = {**_DA, (2025, 1): _d(18020000)}
+_PL = {(2026, 1): _d(2550138000)}
+# dividendos_pagos: saída de caixa no DFC = NEGATIVO (mesma convenção do capex)
+_DIVIDENDOS_2025 = {
+    (2025, 1): _d(-299399000),
+    (2025, 2): _d(0),
+    (2025, 3): _d(-346664000),
+    (2025, 4): _d(-804708000),
+}
+_LUCRO_CTRL_2025 = {
+    (2025, 1): _d(164516000),
+    (2025, 2): _d(183742000),
+    (2025, 3): _d(229652000),
+    (2025, 4): _d(211432000),
+}
+_IGUATEMI_PAYOUT_2022 = {
+    "dividendos_pagos": {(2022, 1): _d(0), (2022, 2): _d(-29954000)},
+    "lucro_controladores": {(2022, 1): _d(-17333000), (2022, 2): _d(-133306000)},
+}
 _IGUATEMI_2022 = {
     "resultado_antes_tributos": {
         (2022, 1): _d(-17738000),
@@ -249,6 +270,90 @@ def test_alavancagem_sem_da_vira_venceu_sem_dado() -> None:
     confronto = confrontar(alvo, {**_BP_2026T1, "ebit": _EBIT}, hoje=HOJE)
     assert confronto.status == "venceu_sem_dado"
     assert confronto.motivo is not None and "deprecia" in confronto.motivo
+
+
+def test_margem_ebitda_real_do_periodo() -> None:
+    """Direcional 2025 real: EBITDA (1.003.135 + 80.743) / receita 4.343.008 = 24,96%."""
+    alvo = _alvo(
+        conta="margem_ebitda",
+        direcao="minimo",
+        valor_min=Decimal(24),
+        unidade="pct",
+        periodo_alvo="2025",
+    )
+    series = {"receita": _RECEITA, "ebit": _EBIT_2025, "da": _DA_2025}
+    confronto = confrontar(alvo, series, hoje=HOJE)
+    assert confronto.status == "cumprida"
+    assert confronto.realizado == Decimal("24.96")
+    assert confronto.metodo is not None and "EBITDA" in confronto.metodo
+
+
+def test_margem_ebitda_sem_da_vira_venceu_sem_dado() -> None:
+    alvo = _alvo(
+        conta="margem_ebitda",
+        direcao="minimo",
+        valor_min=Decimal(24),
+        unidade="pct",
+        periodo_alvo="2025",
+    )
+    confronto = confrontar(alvo, {"receita": _RECEITA, "ebit": _EBIT_2025}, hoje=HOJE)
+    assert confronto.status == "venceu_sem_dado"
+    assert confronto.motivo is not None and "deprecia" in confronto.motivo
+
+
+def test_payout_real_com_dividendo_extraordinario() -> None:
+    """Direcional 2025 real: pagou R$ 1.450,8 mi sobre lucro de R$ 789,3 mi = 183,79%."""
+    alvo = _alvo(
+        conta="payout",
+        direcao="minimo",
+        valor_min=Decimal(100),
+        unidade="pct",
+        periodo_alvo="2025",
+    )
+    series = {"dividendos_pagos": _DIVIDENDOS_2025, "lucro_controladores": _LUCRO_CTRL_2025}
+    confronto = confrontar(alvo, series, hoje=HOJE)
+    assert confronto.status == "cumprida"
+    assert confronto.realizado == Decimal("183.79")
+    assert confronto.metodo is not None and "regime caixa" in confronto.metodo
+
+
+def test_payout_sobre_lucro_negativo_nao_publica_numero() -> None:
+    """Iguatemi 2022S1 real: prejuízo de R$ 150,6 mi com dividendo pago — payout seria mentira."""
+    alvo = _alvo(
+        conta="payout",
+        direcao="minimo",
+        valor_min=Decimal(25),
+        unidade="pct",
+        periodo_alvo="2022S1",
+    )
+    confronto = confrontar(alvo, _IGUATEMI_PAYOUT_2022, hoje=HOJE)
+    assert confronto.status == "venceu_sem_dado"
+    assert confronto.motivo is not None and "não-positivo" in confronto.motivo
+
+
+def test_divida_liquida_pl_real_em_x_e_em_pct() -> None:
+    """Direcional 2026T1 real: DL 742.594 / PL 2.550.138 = 0,29x = 29,12% do PL."""
+    series = {**_BP_2026T1, "pl": _PL}
+    em_x = _alvo(
+        conta="divida_liquida_pl",
+        direcao="maximo",
+        valor_max=Decimal("0.5"),
+        unidade="x",
+        periodo_alvo="2026T1",
+    )
+    confronto = confrontar(em_x, series, hoje=HOJE)
+    assert confronto.status == "cumprida"
+    assert confronto.realizado == Decimal("0.29")
+    em_pct = _alvo(
+        conta="divida_liquida_pl",
+        direcao="maximo",
+        valor_max=Decimal(25),
+        unidade="pct",
+        periodo_alvo="2026T1",
+    )
+    confronto_pct = confrontar(em_pct, series, hoje=HOJE)
+    assert confronto_pct.status == "estourada"  # 29,12% do PL > teto de 25%
+    assert confronto_pct.realizado == Decimal("29.12")
 
 
 def test_aliquota_sobre_base_negativa_nao_publica_numero() -> None:

@@ -103,6 +103,39 @@ def test_minimo_maximo_e_alvo_exigem_o_valor_da_direcao() -> None:
         )
 
 
+def test_contas_do_v2_aceitam_e_recusam_unidades() -> None:
+    """v2 (2026-07-17): margem_ebitda/payout em pct; divida_liquida_pl em x OU pct."""
+    validar_coerencia(
+        _resposta(conta_mapeavel="margem_ebitda", direcao="minimo", valor_min=24.0, unidade="pct")
+    )
+    validar_coerencia(
+        _resposta(conta_mapeavel="payout", direcao="minimo", valor_min=25.0, unidade="pct")
+    )
+    validar_coerencia(
+        _resposta(
+            conta_mapeavel="divida_liquida_pl", direcao="maximo", valor_max=0.5, unidade="x"
+        )
+    )
+    validar_coerencia(
+        _resposta(
+            conta_mapeavel="divida_liquida_pl", direcao="maximo", valor_max=50.0, unidade="pct"
+        )
+    )
+    with pytest.raises(AlvoIncoerente, match="incompat"):
+        validar_coerencia(
+            _resposta(
+                conta_mapeavel="margem_ebitda",
+                direcao="minimo",
+                valor_min=500.0,
+                unidade="brl_milhoes",
+            )
+        )
+    with pytest.raises(AlvoIncoerente, match="incompat"):
+        validar_coerencia(
+            _resposta(conta_mapeavel="payout", direcao="alvo", valor_alvo=100.0, unidade="x")
+        )
+
+
 def test_mapeavel_sem_direcao_e_incoerente() -> None:
     with pytest.raises(AlvoIncoerente, match="direcao"):
         validar_coerencia(

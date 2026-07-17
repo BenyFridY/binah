@@ -129,6 +129,8 @@ _BASE_TRIBUTOS = (
     "resultado antes dos tributos não-positivo no período — alíquota efetiva não tem sentido"
 )
 _EBITDA_NAO_POSITIVO = "EBITDA não-positivo no período — alavancagem não tem sentido"
+_LUCRO_NAO_POSITIVO = "lucro dos controladores não-positivo no período — payout não tem sentido"
+_PL_NAO_POSITIVO = "patrimônio líquido não-positivo no fim do período — razão não tem sentido"
 
 _Realizado = tuple[Decimal | None, str | None, str | None]  # (valor, metodo, motivo)
 
@@ -143,7 +145,19 @@ def _margem(series: dict[str, Serie], tris: list[Tri], numerador: str, rotulo: s
     return (valor / receita * 100).quantize(_Q_PCT), f"{rotulo} / receita CVM do período", None
 
 
-def _realizado(conta: str, tris: list[Tri], series: dict[str, Serie]) -> _Realizado:
+def _divida_liquida(series: dict[str, Serie], fim: Tri) -> Decimal | None:
+    """Dívida líquida na posição do fim do período; None sem as contas de dívida."""
+    posicoes = [series.get("divida_cp", {}), series.get("divida_lp", {})]
+    if any(fim not in posicao for posicao in posicoes):
+        return None
+    caixa = series.get("caixa", {}).get(fim, Decimal(0))
+    aplicacoes = series.get("aplicacoes", {}).get(fim, Decimal(0))
+    return posicoes[0][fim] + posicoes[1][fim] - caixa - aplicacoes
+
+
+def _realizado(
+    conta: str, tris: list[Tri], series: dict[str, Serie], unidade: str | None = None
+) -> _Realizado:
     if conta == "crescimento_receita":
         atual = _soma(series.get("receita", {}), tris)
         base = _soma(series.get("receita", {}), [_recua(tri, 4) for tri in tris])
@@ -174,14 +188,39 @@ def _realizado(conta: str, tris: list[Tri], series: dict[str, Serie]) -> _Realiz
             return None, None, _BASE_TRIBUTOS
         valor = (-imposto / base * 100).quantize(_Q_PCT)
         return valor, "IR+CSLL (3.08) / resultado antes dos tributos (3.07) do período", None
+    if conta == "margem_ebitda":
+        receita = _soma(series.get("receita", {}), tris)
+        ebit = _soma(series.get("ebit", {}), tris)
+        if receita is None or ebit is None:
+            return None, None, _SEM_TRIMESTRES
+        da = _soma(series.get("da", {}), tris)
+        if da is None:
+            return None, None, _SEM_DA
+        if receita == 0:
+            return None, None, "receita zero no período"
+        valor = ((ebit + da) / receita * 100).quantize(_Q_PCT)
+        return valor, "EBITDA (EBIT + D&A do DFC) / receita CVM do período", None
+    if conta == "payout":
+        # dividendos_pagos vem do DFC com sinal de caixa (saída = negativo) —
+        # mesma inversão do capex; lucro dos CONTROLADORES, como o tier 2 (P3.1)
+        dividendos = _soma(series.get("dividendos_pagos", {}), tris)
+        lucro = _soma(series.get("lucro_controladores", {}), tris)
+        if dividendos is None or lucro is None:
+            return None, None, _SEM_TRIMESTRES
+        if lucro <= 0:
+            return None, None, _LUCRO_NAO_POSITIVO
+        valor = (-dividendos / lucro * 100).quantize(_Q_PCT)
+        return (
+            valor,
+            "dividendos e JCP pagos no DFC (regime caixa) / lucro dos controladores do período",
+            None,
+        )
     if conta == "alavancagem":
         fim = tris[-1]
         ltm = [_recua(fim, n) for n in range(3, -1, -1)]
-        posicoes = [series.get("divida_cp", {}), series.get("divida_lp", {})]
-        if any(fim not in posicao for posicao in posicoes):
+        divida_liquida = _divida_liquida(series, fim)
+        if divida_liquida is None:
             return None, None, _SEM_TRIMESTRES
-        caixa = series.get("caixa", {}).get(fim, Decimal(0))
-        aplicacoes = series.get("aplicacoes", {}).get(fim, Decimal(0))
         ebit = _soma(series.get("ebit", {}), ltm)
         if ebit is None:
             return None, None, _SEM_TRIMESTRES
@@ -191,9 +230,21 @@ def _realizado(conta: str, tris: list[Tri], series: dict[str, Serie]) -> _Realiz
         ebitda = ebit + da
         if ebitda <= 0:
             return None, None, _EBITDA_NAO_POSITIVO
-        divida_liquida = posicoes[0][fim] + posicoes[1][fim] - caixa - aplicacoes
         valor = (divida_liquida / ebitda).quantize(_Q_X)
         return valor, "dívida líquida no fim do período / EBITDA (EBIT + D&A do DFC) LTM", None
+    if conta == "divida_liquida_pl":
+        fim = tris[-1]
+        divida_liquida = _divida_liquida(series, fim)
+        pl = series.get("pl", {}).get(fim)
+        if divida_liquida is None or pl is None:
+            return None, None, _SEM_TRIMESTRES
+        if pl <= 0:
+            return None, None, _PL_NAO_POSITIVO
+        razao = divida_liquida / pl
+        metodo = "dívida líquida / patrimônio líquido, posições do fim do período"
+        if unidade == "pct":
+            return (razao * 100).quantize(_Q_PCT), metodo, None
+        return razao.quantize(_Q_X), metodo, None
     return None, None, f"conta {conta!r} sem regra de confronto"
 
 
@@ -274,7 +325,9 @@ def confrontar(
     fim = fim_do_periodo(alvo.periodo_alvo)
     if fim >= hoje:
         return Confronto("no_prazo", None, alvo.unidade, alvo.periodo_alvo, None, None)
-    valor, metodo, motivo = _realizado(alvo.conta, tris_do_periodo(alvo.periodo_alvo), series)
+    valor, metodo, motivo = _realizado(
+        alvo.conta, tris_do_periodo(alvo.periodo_alvo), series, alvo.unidade
+    )
     if valor is None:
         if (hoje - fim).days <= JANELA_PUBLICACAO_DIAS:
             return Confronto(
