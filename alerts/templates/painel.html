@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <title>Binah — fila de revisão</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 132'%3E%3Crect width='132' height='132' rx='26' fill='%231a1d21'/%3E%3Cpolyline points='24,92 52,88 74,80' fill='none' stroke='%23f6f3ed' stroke-width='11' stroke-linecap='round'/%3E%3Ccircle cx='100' cy='46' r='15' fill='%23e08a00'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132 132'%3E%3Crect width='132' height='132' rx='26' fill='%2314161c'/%3E%3Cpolyline points='24,92 52,88 74,80' fill='none' stroke='%23e8eaf0' stroke-width='11' stroke-linecap='round'/%3E%3Ccircle cx='100' cy='46' r='15' fill='%23eda100'/%3E%3C/svg%3E">
   <style>
     :root {
-      /* paleta Binah (direção A) */
-      --canvas: #f6f3ed; --cartao: #fffdf9; --tinta: #1a1d21; --tinta-2: #4c5560;
-      --tinta-3: #8a93a0; --linha: #e6e0d3; --acento: #24406e;
-      --ambar: #e08a00; --ambar-texto: #9a5b00;
-      --critico: #b00020; --alerta: #9a5b00; --ok: #1c7a44;
+      /* paleta Binah — direção C (escolha do Beny 2026-07-18) */
+      --canvas: #e8eaf0; --cartao: #fbfcfe; --tinta: #14161c; --tinta-2: #46505f;
+      --tinta-3: #7d8794; --linha: #d3d8e2; --acento: #2f7de1;
+      --ambar: #eda100; --ambar-texto: #8f6200;
+      --critico: #b00020; --alerta: #8f6200; --ok: #1c7a44;
       --serif: Georgia, "Times New Roman", serif;
       --sombra: 0 1px 2px rgba(26, 29, 33, .05);
     }
@@ -41,16 +41,16 @@
     .sev-media { background: var(--alerta); }
     .sev-baixa { background: var(--tinta-3); }
     .evidencia { border: 1px solid var(--linha); border-left: 3px solid var(--ambar);
-                 border-radius: 8px; background: #f7f4ec; padding: .8rem 1.1rem; margin: .7rem 0; }
+                 border-radius: 8px; background: #eef1f7; padding: .8rem 1.1rem; margin: .7rem 0; }
     blockquote { margin: .3rem 0; font-family: var(--serif); font-style: italic; font-size: 1rem; }
     .botoes { margin-top: .9rem; display: flex; gap: .6rem; align-items: center; }
     button { font: inherit; font-size: .9rem; padding: .4rem 1rem; border-radius: 6px;
-             border: 1px solid #c9ccc9; cursor: pointer; background: #fff; color: var(--tinta); }
+             border: 1px solid #c3cad6; cursor: pointer; background: #fff; color: var(--tinta); }
     button.aprovar { background: var(--ok); border-color: var(--ok); color: #fff; }
     button.aprovar:hover { background: #156035; }
     button.matar { background: #fff; border-color: #dcb6bc; color: var(--critico); }
     button.matar:hover { background: #fbf1f1; }
-    .vazio { background: var(--cartao); border: 1px dashed #cfccc4; border-radius: 12px;
+    .vazio { background: var(--cartao); border: 1px dashed #c3cad6; border-radius: 12px;
              box-shadow: var(--sombra); padding: 2.6rem; text-align: center;
              color: var(--tinta-2); margin-top: 1.5rem; }
     a { color: var(--acento); text-underline-offset: 2px; }
@@ -63,7 +63,7 @@
       <svg width="22" height="22" viewBox="0 0 132 132" aria-hidden="true">
         <polyline points="16,88 46,84 72,76" fill="none" stroke="currentColor"
                   stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="102" cy="48" r="14" fill="#e08a00"/>
+        <circle cx="102" cy="48" r="14" fill="#eda100"/>
       </svg>
       b<span style="color:var(--ambar-texto)">i</span>nah
     </span>

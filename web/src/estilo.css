@@ -4,24 +4,26 @@
    ponto âmbar de indicador, explicadores de 1 linha com "como ler" expansível,
    cartões mais compactos. Cores fortes seguem reservadas a severidade e dataviz. */
 :root {
-  /* paleta Binah (direção A): papel + tinta + índigo + âmbar-sinal */
-  --canvas: #f6f3ed;
-  --cartao: #fffdf9;
-  --tinta: #1a1d21;
-  --tinta-2: #4c5560;
-  --tinta-3: #8a93a0;
-  --linha: #e6e0d3;
-  --linha-forte: #1a1d21;
-  --acento: #24406e;
-  --ambar: #e08a00;
-  --ambar-texto: #9a5b00;
+  /* paleta Binah — direção C "três que viram um" (escolha do Beny 2026-07-18):
+     névoa fria + grafite + azul elétrico; o âmbar segue como cor de SINAL
+     (o ponto que acende) e nunca vira cor decorativa. */
+  --canvas: #e8eaf0;
+  --cartao: #fbfcfe;
+  --tinta: #14161c;
+  --tinta-2: #46505f;
+  --tinta-3: #7d8794;
+  --linha: #d3d8e2;
+  --linha-forte: #14161c;
+  --acento: #2f7de1;
+  --ambar: #eda100;
+  --ambar-texto: #8f6200;
   --critico: #b00020;
-  --critico-fundo: #fbf1f1;
-  --alerta: #9a5b00;
-  --alerta-fundo: #fbf6ec;
+  --critico-fundo: #fbf1f3;
+  --alerta: #8f6200;
+  --alerta-fundo: #f7f2e6;
   --ok: #1c7a44;
   --serif: Georgia, "Times New Roman", serif;
-  --sombra: 0 1px 2px rgba(26, 29, 33, 0.05);
+  --sombra: 0 1px 2px rgba(20, 22, 28, 0.06);
 }
 * { box-sizing: border-box; }
 html { font-size: 16px; }

@@ -14,7 +14,7 @@ export function Marca({ tamanho = 22 }: { tamanho?: number }) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle className="marca-ponto" cx="102" cy="48" r="14" fill="#e08a00" />
+        <circle className="marca-ponto" cx="102" cy="48" r="14" fill="#eda100" />
       </svg>
       b<span style={{ color: "var(--ambar-texto)" }}>i</span>nah
     </span>

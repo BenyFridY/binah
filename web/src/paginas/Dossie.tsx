@@ -455,7 +455,7 @@ export function Dossie() {
                           />
                           <Line
                             dataKey="valor"
-                            stroke="#24406e"
+                            stroke="#2f7de1"
                             strokeWidth={2}
                             dot={false}
                             activeDot={{ r: 5 }}
@@ -465,8 +465,8 @@ export function Dossie() {
                             x={ultimo.periodo}
                             y={ultimo.valor}
                             r={4}
-                            fill="#e08a00"
-                            stroke="#fffdf9"
+                            fill="#eda100"
+                            stroke="#fbfcfe"
                             strokeWidth={1.5}
                           />
                         </LineChart>
@@ -889,7 +889,7 @@ export function Dossie() {
                         />
                         <Line
                           dataKey="saldo_quantidade"
-                          stroke="#24406e"
+                          stroke="#2f7de1"
                           strokeWidth={2}
                           dot={false}
                           activeDot={{ r: 5 }}
@@ -899,8 +899,8 @@ export function Dossie() {
                           x={ultimo.data.slice(5)}
                           y={ultimo.saldo_quantidade}
                           r={4}
-                          fill="#e08a00"
-                          stroke="#fffdf9"
+                          fill="#eda100"
+                          stroke="#fbfcfe"
                           strokeWidth={1.5}
                         />
                       </LineChart>
@@ -988,7 +988,7 @@ export function Dossie() {
                           />
                           <Line
                             dataKey="taxa"
-                            stroke="#24406e"
+                            stroke="#2f7de1"
                             strokeWidth={2}
                             dot={false}
                             activeDot={{ r: 5 }}
@@ -998,8 +998,8 @@ export function Dossie() {
                             x={ultimo.data.slice(5)}
                             y={ultimo.taxa}
                             r={4}
-                            fill="#e08a00"
-                            stroke="#fffdf9"
+                            fill="#eda100"
+                            stroke="#fbfcfe"
                             strokeWidth={1.5}
                           />
                         </LineChart>
