@@ -18,6 +18,9 @@ from core.models import (
     Document,
     Extraction,
     FreDoc,
+    FreFator,
+    FreFatorCasamento,
+    FreParDiff,
     MediaAsset,
     Promise,
     PromiseStatus,
@@ -587,6 +590,64 @@ def test_red_flags_ativas_com_fallback_de_periodo_e_link_por_origem(banco: sa.En
 
     todas = cliente.get(f"/api/empresas/{codigo}/red-flags").json()
     assert {f["tipo"] for f in todas} == {"mudanca_fator_risco", "promessa_abandonada"}
+
+
+def test_red_flag_de_fre_ganha_manchete_com_titulo_e_o_que_mudou(banco: sa.Engine) -> None:
+    """Eventos legíveis: a flag de FRE mostra 'Fator de risco novo: <título>',
+    não o hunk cru — título e status recuperados dos fatores já persistidos."""
+    hash16 = "beefbeefbeefbeef"
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        doc_a = FreDoc(
+            company_id=company_id, dt_refer=date(2023, 12, 31), versao=1, id_doc=990023,
+            dt_receb=datetime(2025, 5, 1, 12, 0, tzinfo=UTC),
+            link_download="https://www.rad.cvm.gov.br/fre?d=990023", status="parseado",
+            criado_em=AGORA,
+        )
+        doc_b = FreDoc(
+            company_id=company_id, dt_refer=date(2024, 12, 31), versao=1, id_doc=990024,
+            dt_receb=datetime(2026, 5, 1, 12, 0, tzinfo=UTC),
+            link_download="https://www.rad.cvm.gov.br/fre?d=990024", status="parseado",
+            criado_em=AGORA,
+        )
+        sessao.add_all([doc_a, doc_b])
+        sessao.flush()
+        fator = FreFator(
+            fre_doc_id=doc_b.id, secao="4.1", bucket="fator",
+            categoria="Riscos de mercado", titulo="Endividamento e alavancagem",
+            corpo="A companhia possui endividamento relevante...",
+            hash="h" * 40, hash_mascarado=hash16 + "0" * 24, ordem=3,
+            offset_inicio=0, offset_fim=100, parser_versao="p1", criado_em=AGORA,
+        )
+        sessao.add(fator)
+        sessao.flush()
+        par = FreParDiff(
+            company_id=company_id, ano_a=2023, ano_b=2024,
+            fre_doc_a_id=doc_a.id, fre_doc_b_id=doc_b.id, versao_a=1, versao_b=1,
+            parser_versao="p1", matcher_versao="m1", status="ok",
+            vigente=True, versao_pipeline=VERSAO_DIFF_ATUAL, criado_em=AGORA,
+        )
+        sessao.add(par)
+        sessao.flush()
+        sessao.add(
+            FreFatorCasamento(
+                par_id=par.id, fator_b_id=fator.id, status="novo", mudanca_categoria=False,
+                vigente=True, criado_em=AGORA,
+            )
+        )
+        sessao.add(
+            RedFlag(
+                company_id=company_id, tipo="mudanca_fator_risco", severidade="media",
+                fre_doc_origem_id=doc_b.id, trecho="a companhia possui endividamento relevante…",
+                referencia=f"2023->2024:{hash16}", ativa=True, periodo_abertura="2024",
+                vigente=True, versao_pipeline=VERSAO_DIFF_ATUAL, criado_em=AGORA,
+            )
+        )
+
+    cliente = _cliente(banco)
+    (flag,) = cliente.get(f"/api/empresas/{codigo}/red-flags").json()
+    assert flag["resumo"] == "Fator de risco novo: Endividamento e alavancagem"
+    assert flag["trecho"]  # a evidência literal continua disponível
 
 
 def test_documentos_filtra_pagina_e_expoe_cadeia_de_versoes_e_fre(banco: sa.Engine) -> None:

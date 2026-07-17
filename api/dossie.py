@@ -24,6 +24,8 @@ from core.models import (
     Document,
     Extraction,
     FreDoc,
+    FreFator,
+    FreFatorCasamento,
     MediaAsset,
     Price,
     Promise,
@@ -392,6 +394,50 @@ def promessas(
     return itens
 
 
+_VERBO_FATOR = {
+    "novo": "novo",
+    "removido": "removido",
+    "alterado": "reescrito",
+    "alterado_numerico": "reescrito",
+    "fundido": "fundido",
+    "dividido": "desmembrado",
+}
+
+
+def _resumo_fator_risco(sessao: Session, company_id: int, referencia: str) -> str | None:
+    """Manchete legível de uma flag de FRE, recuperada dos fatores já persistidos.
+
+    A referência é `{ano_a}->{ano_b}:{hash_mascarado[:16]}`; o hash identifica o
+    fator (lado B preferido) — dele vêm o TÍTULO e, pelo casamento, o que mudou
+    (novo/removido/reescrito). Enriquecimento de leitura: nada é recomputado nem
+    persistido, a taxonomia §13 fica intacta.
+    """
+    _, _, hash16 = referencia.partition(":")
+    if not hash16:
+        return None
+    fator = sessao.execute(
+        sa.select(FreFator)
+        .join(FreDoc, FreDoc.id == FreFator.fre_doc_id)
+        .where(
+            FreDoc.company_id == company_id,
+            FreFator.hash_mascarado.like(f"{hash16}%"),
+        )
+    ).scalars().first()
+    if fator is None or not fator.titulo:
+        return None
+    titulo = " ".join(fator.titulo.split())
+    status = sessao.execute(
+        sa.select(FreFatorCasamento.status).where(
+            sa.or_(
+                FreFatorCasamento.fator_a_id == fator.id,
+                FreFatorCasamento.fator_b_id == fator.id,
+            )
+        )
+    ).scalars().first()
+    verbo = _VERBO_FATOR.get(status or "", "alterado")
+    return f"Fator de risco {verbo}: {titulo}"
+
+
 def red_flags(
     sessao: Session,
     company: Company,
@@ -414,11 +460,17 @@ def red_flags(
     itens = []
     for flag in sessao.execute(consulta).scalars():
         quando = flag.data_abertura.isoformat() if flag.data_abertura else flag.periodo_abertura
+        resumo = (
+            _resumo_fator_risco(sessao, company.id, flag.referencia)
+            if flag.tipo == "mudanca_fator_risco"
+            else None
+        )
         itens.append(
             esquemas.RedFlagItem(
                 tipo=flag.tipo,
                 severidade=flag.severidade,
                 quando=quando,
+                resumo=resumo,
                 trecho=flag.trecho,
                 link=_link_da_flag(sessao, flag),
                 ativa=flag.ativa,

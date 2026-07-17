@@ -125,7 +125,8 @@ class RedFlagItem(BaseModel):
     tipo: str
     severidade: str
     quando: str  # data_abertura ISO ou, sem data, o período de abertura
-    trecho: str | None
+    resumo: str | None  # manchete curada (ex.: "Fator de risco novo: Endividamento")
+    trecho: str | None  # evidência literal — fica secundária ao resumo
     link: str | None
     ativa: bool
     recente: bool  # abriu no último ano — evento antigo não é pendência atual

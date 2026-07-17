@@ -788,15 +788,29 @@ export function Dossie() {
             {flagsVisiveis.map((f, i) => (
               <div key={i} className={`achado ${f.ativa && f.recente ? "critico" : ""}`}>
                 <span className={`chip ${f.severidade}`}>{f.severidade}</span>{" "}
-                <strong>{f.tipo.replaceAll("_", " ")}</strong> · {f.quando}
+                <strong>{f.resumo ?? f.tipo.replaceAll("_", " ")}</strong> · {f.quando}
                 {!f.ativa && " · resolvida"}
                 {f.ativa && !f.recente && " · histórica"}
-                <br />
-                {f.trecho && <em className="nota">“{f.trecho.slice(0, 220)}”</em>}{" "}
-                {f.link && (
-                  <a href={f.link} target="_blank" rel="noopener noreferrer">
-                    fonte
-                  </a>
+                {f.trecho && (
+                  <details className="como-ler">
+                    <summary>evidência</summary>
+                    <p className="nota">
+                      “{f.trecho.slice(0, 300)}”{" "}
+                      {f.link && (
+                        <a href={f.link} target="_blank" rel="noopener noreferrer">
+                          abrir fonte ↗
+                        </a>
+                      )}
+                    </p>
+                  </details>
+                )}
+                {!f.trecho && f.link && (
+                  <>
+                    {" "}
+                    <a href={f.link} target="_blank" rel="noopener noreferrer">
+                      fonte ↗
+                    </a>
+                  </>
                 )}
               </div>
             ))}

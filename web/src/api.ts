@@ -135,6 +135,7 @@ export interface RedFlagItem {
   tipo: string;
   severidade: string;
   quando: string;
+  resumo: string | null;
   trecho: string | null;
   link: string | null;
   ativa: boolean;
