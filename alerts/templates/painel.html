@@ -25,8 +25,18 @@
     .explica { color: var(--tinta-2); font-size: .95rem; max-width: 68ch; margin: .4rem 0 0; }
     .meta { color: var(--tinta-2); font-size: .85rem; }
     .cabecalho { padding-bottom: .6rem; }
-    .marca { display: inline-flex; align-items: center; gap: .45rem;
-             font-family: var(--serif); font-size: 1.2rem; color: var(--tinta); }
+    .marca { display: inline-flex; align-items: center; gap: .75rem;
+             font-family: var(--serif); font-size: 2rem; letter-spacing: -.02em;
+             line-height: 1; color: var(--tinta); }
+    .marca .emblema { flex: 0 0 auto; border-radius: 10px; box-shadow: var(--sombra); }
+    @media (prefers-reduced-motion: no-preference) {
+      .marca .ponto { animation: acende 900ms ease-out 1 both; }
+      @keyframes acende {
+        from { opacity: 0; r: 5; }
+        60% { opacity: 1; r: 17; }
+        to { opacity: 1; r: 15; }
+      }
+    }
     .lote { display: flex; gap: .8rem; align-items: center; background: var(--cartao);
             border: 1px solid var(--linha); border-radius: 10px; box-shadow: var(--sombra);
             padding: .8rem 1.3rem; margin-top: 1.2rem; }
@@ -60,10 +70,11 @@
   <main>
   <div class="cabecalho">
     <span class="marca">
-      <svg width="22" height="22" viewBox="0 0 132 132" aria-hidden="true">
-        <polyline points="16,88 46,84 72,76" fill="none" stroke="currentColor"
-                  stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="102" cy="48" r="14" fill="#eda100"/>
+      <svg class="emblema" width="42" height="42" viewBox="0 0 132 132" aria-hidden="true">
+        <rect width="132" height="132" rx="28" fill="#14161c"/>
+        <polyline points="24,92 52,88 74,80" fill="none" stroke="#e8eaf0"
+                  stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle class="ponto" cx="100" cy="46" r="15" fill="#eda100"/>
       </svg>
       b<span style="color:var(--ambar-texto)">i</span>nah
     </span>
