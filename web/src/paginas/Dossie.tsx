@@ -14,6 +14,7 @@ import {
 import {
   buscar,
   type AluguelResposta,
+  type DebenturesResposta,
   type Cabecalho,
   type ConfrontoPromessa,
   type DetalheTom,
@@ -138,6 +139,7 @@ export function Dossie() {
   const [flags, setFlags] = useState<RedFlagItem[]>([]);
   const [insiders, setInsiders] = useState<InsidersResposta | null>(null);
   const [aluguel, setAluguel] = useState<AluguelResposta | null>(null);
+  const [deb, setDeb] = useState<DebenturesResposta | null>(null);
   const [nums, setNums] = useState<NumerosResposta | null>(null);
   const [placar, setPlacar] = useState<PlacarResposta | null>(null);
   const [docs, setDocs] = useState<PaginaDocumentos | null>(null);
@@ -164,6 +166,7 @@ export function Dossie() {
     void buscar<RedFlagItem[]>(`/api/empresas/${codigoCvm}/red-flags`).then(setFlags);
     void buscar<InsidersResposta>(`/api/empresas/${codigoCvm}/insiders`).then(setInsiders);
     void buscar<AluguelResposta>(`/api/empresas/${codigoCvm}/aluguel`).then(setAluguel);
+    void buscar<DebenturesResposta>(`/api/empresas/${codigoCvm}/debentures`).then(setDeb);
     void buscar<NumerosResposta>(`/api/empresas/${codigoCvm}/numeros`).then(setNums);
     void buscar<PlacarResposta>(`/api/empresas/${codigoCvm}/placar`).then(setPlacar);
   }, [codigoCvm]);
@@ -912,6 +915,112 @@ export function Dossie() {
             </div>
             <p className="nota" style={{ marginTop: "0.7rem" }}>
               {aluguel.nota}
+            </p>
+          </>
+        )}
+      </section>
+
+      <section className="secao">
+        <div className="eyebrow">anbima · crédito</div>
+        <h2>O que o crédito cobra da empresa (debêntures)</h2>
+        <p className="explica">
+          Taxa dos papéis de dívida da empresa no mercado secundário — o crédito costuma
+          sentir o stress antes da ação.
+        </p>
+        <details className="como-ler">
+          <summary>como ler</summary>
+          <p className="nota">
+            Em papéis <strong>DI +</strong>, a taxa é o spread de crédito puro: abrindo ={" "}
+            mercado cobrando mais pelo risco. Em <strong>IPCA +</strong>, é taxa real (move
+            também com o juro longo). <strong>% do par</strong> bem abaixo de 100 = papel
+            negociando com desconto. Papéis ordenados pela maior variação na janela.
+          </p>
+        </details>
+        {!deb || deb.series.length === 0 ? (
+          <p className="nota">
+            Sem debêntures desta empresa no secundário ANBIMA — nem toda companhia emite
+            dívida listada.
+          </p>
+        ) : (
+          <>
+            <div className="grade-tom">
+              {deb.series.slice(0, 8).map((s) => {
+                const ultimo = s.pontos[s.pontos.length - 1];
+                const abriu = s.variacao_bps != null && s.variacao_bps >= 25;
+                return (
+                  <div key={s.codigo} className="painel-tom">
+                    <h3>
+                      {s.codigo}{" "}
+                      <span className="direcao">
+                        · {s.indice}
+                        {s.vencimento && <> · vence {s.vencimento.slice(0, 4)}</>}
+                        {s.taxa_atual != null && (
+                          <>
+                            {" "}· {s.taxa_atual.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}
+                            {s.familia === "%DI" ? "% do DI" : "%"}
+                          </>
+                        )}
+                        {s.variacao_bps != null && (
+                          <span className={abriu ? "chip alta" : "chip neutro"} style={{ marginLeft: "0.4rem" }}>
+                            {s.variacao_bps > 0 ? "+" : ""}
+                            {s.familia === "%DI"
+                              ? `${(s.variacao_bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} p.p. do DI`
+                              : `${s.variacao_bps.toLocaleString("pt-BR")} bps`}
+                          </span>
+                        )}
+                        {s.percentual_pu_par != null && s.percentual_pu_par < 95 && (
+                          <span className="chip alta" style={{ marginLeft: "0.4rem" }}>
+                            {s.percentual_pu_par.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do par
+                          </span>
+                        )}
+                      </span>
+                    </h3>
+                    {s.pontos.length >= 2 && ultimo && (
+                      <ResponsiveContainer width="100%" height={64}>
+                        <LineChart
+                          data={s.pontos.map((p) => ({ ...p, rotulo: p.data.slice(5) }))}
+                          margin={{ top: 8, right: 12, bottom: 0, left: 12 }}
+                        >
+                          <XAxis dataKey="rotulo" hide />
+                          <YAxis hide domain={["auto", "auto"]} />
+                          <Tooltip
+                            formatter={(v) => [
+                              `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}%`,
+                              "taxa indicativa",
+                            ]}
+                            labelFormatter={(r) => String(r)}
+                          />
+                          <Line
+                            dataKey="taxa"
+                            stroke="#24406e"
+                            strokeWidth={2}
+                            dot={false}
+                            activeDot={{ r: 5 }}
+                            isAnimationActive={false}
+                          />
+                          <ReferenceDot
+                            x={ultimo.data.slice(5)}
+                            y={ultimo.taxa}
+                            r={4}
+                            fill="#e08a00"
+                            stroke="#fffdf9"
+                            strokeWidth={1.5}
+                          />
+                        </LineChart>
+                      </ResponsiveContainer>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {deb.series.length > 8 && (
+              <p className="nota" style={{ marginTop: "0.5rem" }}>
+                Mostrando os 8 papéis com maior variação — a empresa tem {deb.series.length}{" "}
+                debêntures no secundário.
+              </p>
+            )}
+            <p className="nota" style={{ marginTop: "0.7rem" }}>
+              {deb.nota}
             </p>
           </>
         )}

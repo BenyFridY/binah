@@ -86,6 +86,24 @@ export interface AluguelResposta {
   series: SerieAluguel[];
   nota: string;
 }
+export interface PontoDebenture {
+  data: string;
+  taxa: number;
+}
+export interface SerieDebenture {
+  codigo: string;
+  indice: string;
+  familia: string; // "DI+" | "IPCA+" | "PREFIXADO" | "%DI" | "OUTRO"
+  vencimento: string | null;
+  pontos: PontoDebenture[];
+  taxa_atual: number | null;
+  variacao_bps: number | null;
+  percentual_pu_par: number | null;
+}
+export interface DebenturesResposta {
+  series: SerieDebenture[];
+  nota: string;
+}
 export interface ConfrontoPromessa {
   status: string; // cumprida | estourada | no_prazo | venceu_sem_dado | nao_confrontavel
   alvo: string | null;

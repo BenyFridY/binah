@@ -660,6 +660,46 @@ class LendingPosition(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class DebentureQuote(Base):
+    """Taxa indicativa diária de debênture no secundário — ANBIMA (P5, item 2).
+
+    Fonte: TXT público diário `anbima.com.br/informacoes/merc-sec-debentures/
+    arqs/dbAAMMDD.txt` (validada 2026-07-17 com amostra real; ~1.246 papéis/dia,
+    separador `@`, latin-1). A ANBIMA só serve ~100 pregões retroativos e o
+    arquivo antigo SOME — por isso a linha é guardada completa. Para papéis
+    "DI + X%" a taxa indicativa É o spread de crédito sobre o DI; para "IPCA +"
+    é a taxa real (move também com juros) — a leitura separa por família, nunca
+    mistura. Só emissores do universo entram, casados por razão social
+    NORMALIZADA e EXATA (substring casaria "TIM" dentro de "VOTORANTIM").
+    """
+
+    __tablename__ = "debenture_quotes"
+    __table_args__ = (
+        UniqueConstraint("codigo", "data"),
+        Index("ix_debenture_quotes_company_id_data", "company_id", "data"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    codigo: Mapped[str]
+    data: Mapped[date] = mapped_column(Date)
+    emissor: Mapped[str]
+    vencimento: Mapped[date | None] = mapped_column(Date)
+    indice: Mapped[str]
+    taxa_compra: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    taxa_venda: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    taxa_indicativa: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    desvio_padrao: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    intervalo_minimo: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    intervalo_maximo: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    pu: Mapped[Decimal | None] = mapped_column(Numeric(20, 10))
+    percentual_pu_par: Mapped[Decimal | None] = mapped_column(Numeric(12, 6))
+    duration_dias: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    percentual_reune: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
+    referencia_ntnb: Mapped[date | None] = mapped_column(Date)
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class PromiseTarget(Base):
     """Alvo estruturado de uma promessa (P3.3) — o LLM estrutura, o código confronta.
 

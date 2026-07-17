@@ -182,6 +182,27 @@ class AluguelResposta(BaseModel):
     nota: str
 
 
+class PontoDebenture(BaseModel):
+    data: str  # AAAA-MM-DD
+    taxa: float  # taxa indicativa ANBIMA (% a.a.)
+
+
+class SerieDebenture(BaseModel):
+    codigo: str
+    indice: str  # texto real da ANBIMA ("DI + 1,6%", "IPCA + 3,9%")
+    familia: str  # "DI+" | "IPCA+" | "PREFIXADO" | "%DI" | "OUTRO"
+    vencimento: str | None  # AAAA-MM-DD
+    pontos: list[PontoDebenture]  # só dias com taxa indicativa
+    taxa_atual: float | None
+    variacao_bps: float | None  # última - primeira da janela disponível
+    percentual_pu_par: float | None  # <100 = mercado descontando o papel
+
+
+class DebenturesResposta(BaseModel):
+    series: list[SerieDebenture]  # maior variação absoluta primeiro
+    nota: str
+
+
 class IndicadorNumero(BaseModel):
     chave: str
     rotulo: str
