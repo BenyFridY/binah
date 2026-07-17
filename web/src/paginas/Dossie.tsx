@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import {
   buscar,
+  type AluguelResposta,
   type Cabecalho,
   type ConfrontoPromessa,
   type DetalheTom,
@@ -136,6 +137,7 @@ export function Dossie() {
   const [promessas, setPromessas] = useState<Promessa[]>([]);
   const [flags, setFlags] = useState<RedFlagItem[]>([]);
   const [insiders, setInsiders] = useState<InsidersResposta | null>(null);
+  const [aluguel, setAluguel] = useState<AluguelResposta | null>(null);
   const [nums, setNums] = useState<NumerosResposta | null>(null);
   const [placar, setPlacar] = useState<PlacarResposta | null>(null);
   const [docs, setDocs] = useState<PaginaDocumentos | null>(null);
@@ -161,6 +163,7 @@ export function Dossie() {
     void buscar<Promessa[]>(`/api/empresas/${codigoCvm}/promessas`).then(setPromessas);
     void buscar<RedFlagItem[]>(`/api/empresas/${codigoCvm}/red-flags`).then(setFlags);
     void buscar<InsidersResposta>(`/api/empresas/${codigoCvm}/insiders`).then(setInsiders);
+    void buscar<AluguelResposta>(`/api/empresas/${codigoCvm}/aluguel`).then(setAluguel);
     void buscar<NumerosResposta>(`/api/empresas/${codigoCvm}/numeros`).then(setNums);
     void buscar<PlacarResposta>(`/api/empresas/${codigoCvm}/placar`).then(setPlacar);
   }, [codigoCvm]);
@@ -823,6 +826,94 @@ export function Dossie() {
                 ))}
             </tbody>
           </table>
+        )}
+      </section>
+
+      <section className="secao">
+        <div className="eyebrow">b3 · aluguel de ações</div>
+        <h2>Quanto do papel está alugado (short em aberto)</h2>
+        <p className="explica">
+          Estoque de empréstimo de ativos em aberto na B3 — o teto do short no papel,
+          dia a dia.
+        </p>
+        <details className="como-ler">
+          <summary>como ler</summary>
+          <p className="nota">
+            Aluguel subindo = mais gente apostando contra (ou fazendo hedge).{" "}
+            <strong>Days-to-cover</strong> = quantos pregões de volume mediano seriam
+            necessários para recomprar tudo — quanto maior, mais apertado o short. A B3
+            publica só ~21 dias retroativos; a série cresce daqui para frente.
+          </p>
+        </details>
+        {!aluguel || aluguel.series.length === 0 ? (
+          <p className="nota">
+            Sem posições de aluguel carregadas para esta empresa — a série começa a
+            existir com a carga diária da B3.
+          </p>
+        ) : (
+          <>
+            <div className="grade-tom">
+              {aluguel.series.map((s) => {
+                const ultimo = s.pontos[s.pontos.length - 1];
+                return (
+                  <div key={s.ticker} className="painel-tom">
+                    <h3>
+                      {s.ticker}{" "}
+                      <span className="direcao">
+                        · {s.saldo_atual_brl != null &&
+                          fmtPonto(s.saldo_atual_brl, "R$")}{" "}
+                        em aberto
+                        {s.variacao_pct != null && (
+                          <>
+                            {" "}· {s.variacao_pct > 0 ? "+" : ""}
+                            {s.variacao_pct.toLocaleString("pt-BR")}% na janela
+                          </>
+                        )}
+                        {s.days_to_cover != null && (
+                          <> · {s.days_to_cover.toLocaleString("pt-BR")} pregões p/ cobrir</>
+                        )}
+                      </span>
+                    </h3>
+                    <ResponsiveContainer width="100%" height={84}>
+                      <LineChart
+                        data={s.pontos.map((p) => ({ ...p, rotulo: p.data.slice(5) }))}
+                        margin={{ top: 8, right: 12, bottom: 0, left: 12 }}
+                      >
+                        <XAxis dataKey="rotulo" hide />
+                        <YAxis hide domain={["auto", "auto"]} />
+                        <Tooltip
+                          formatter={(v) => [
+                            `${(Number(v) / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mi ações`,
+                            "em aberto",
+                          ]}
+                          labelFormatter={(r) => String(r)}
+                        />
+                        <Line
+                          dataKey="saldo_quantidade"
+                          stroke="#24406e"
+                          strokeWidth={2}
+                          dot={false}
+                          activeDot={{ r: 5 }}
+                          isAnimationActive={false}
+                        />
+                        <ReferenceDot
+                          x={ultimo.data.slice(5)}
+                          y={ultimo.saldo_quantidade}
+                          r={4}
+                          fill="#e08a00"
+                          stroke="#fffdf9"
+                          strokeWidth={1.5}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="nota" style={{ marginTop: "0.7rem" }}>
+              {aluguel.nota}
+            </p>
+          </>
         )}
       </section>
       </>

@@ -70,6 +70,22 @@ export interface StatusPeriodo {
   status: string;
   valor: string | null;
 }
+export interface PontoAluguel {
+  data: string;
+  saldo_quantidade: number;
+  saldo_brl: number | null;
+}
+export interface SerieAluguel {
+  ticker: string;
+  pontos: PontoAluguel[];
+  saldo_atual_brl: number | null;
+  variacao_pct: number | null;
+  days_to_cover: number | null;
+}
+export interface AluguelResposta {
+  series: SerieAluguel[];
+  nota: string;
+}
 export interface ConfrontoPromessa {
   status: string; // cumprida | estourada | no_prazo | venceu_sem_dado | nao_confrontavel
   alvo: string | null;

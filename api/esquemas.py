@@ -163,6 +163,25 @@ class InsidersResposta(BaseModel):
     dizer_fazer: list[AchadoDizerFazer]
 
 
+class PontoAluguel(BaseModel):
+    data: str  # AAAA-MM-DD
+    saldo_quantidade: float
+    saldo_brl: float | None
+
+
+class SerieAluguel(BaseModel):
+    ticker: str
+    pontos: list[PontoAluguel]  # linha 'Total' da B3, em ordem de data
+    saldo_atual_brl: float | None
+    variacao_pct: float | None  # último vs primeiro da janela disponível
+    days_to_cover: float | None  # saldo / volume diário mediano (21 pregões)
+
+
+class AluguelResposta(BaseModel):
+    series: list[SerieAluguel]
+    nota: str
+
+
 class IndicadorNumero(BaseModel):
     chave: str
     rotulo: str

@@ -630,6 +630,36 @@ class PromiseStatus(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class LendingPosition(Base):
+    """Posição em aberto de empréstimo de ativos — B3 BTB (P4, roadmap item 3).
+
+    Fonte: POST arquivos.b3.com.br/bdi/table/BTBLendingOpenPosition (validada
+    2026-07-17 com amostra real; layout no glossário oficial de Dados Públicos
+    de 05/09/2023). Uma linha por (ticker, data, mercado) — a B3 publica
+    Registro / Neg. Eletrônica D+0 / D+1 e a linha 'Total' por ativo; tudo é
+    guardado (nada se perde), a leitura usa 'Total'. A B3 só serve ~21 dias
+    retroativos (limitDate D-21): a série longitudinal se constrói com a carga
+    diária, como o insider CVM 44. Só tickers do universo entram (resolvidos
+    por company_aliases na carga).
+    """
+
+    __tablename__ = "lending_positions"
+    __table_args__ = (
+        UniqueConstraint("ticker", "data", "mercado"),
+        Index("ix_lending_positions_company_id_data", "company_id", "data"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
+    ticker: Mapped[str]
+    data: Mapped[date] = mapped_column(Date)
+    mercado: Mapped[str]
+    saldo_quantidade: Mapped[Decimal] = mapped_column(Numeric(24, 4))
+    preco_medio: Mapped[Decimal | None] = mapped_column(Numeric(20, 10))
+    saldo_brl: Mapped[Decimal | None] = mapped_column(Numeric(24, 6))
+    criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class PromiseTarget(Base):
     """Alvo estruturado de uma promessa (P3.3) — o LLM estrutura, o código confronta.
 
