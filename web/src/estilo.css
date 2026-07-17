@@ -33,7 +33,70 @@ body {
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
-main.pagina { max-width: 980px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
+main.pagina { max-width: 980px; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+
+/* top bar — a marca mora aqui, em todas as páginas (pedido 2026-07-17) */
+header.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--canvas) 85%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--linha);
+}
+.topbar-inner {
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.65rem 1.5rem;
+}
+.topbar-marca { text-decoration: none; color: var(--tinta); }
+.topbar-marca .marca { font-size: 1.5rem; gap: 0.55rem; }
+.topbar-tag {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--tinta-3);
+  border-left: 1px solid var(--linha);
+  padding-left: 0.9rem;
+}
+.topbar-nav {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.topbar-nav a {
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--tinta-2);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  padding-bottom: 0.1rem;
+}
+.topbar-nav a:hover { color: var(--tinta); border-bottom-color: var(--ambar); }
+.topbar-hebraico {
+  font-family: var(--serif);
+  font-size: 1.02rem;
+  color: var(--tinta-3);
+  user-select: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .topbar .marca-ponto { animation: acende 900ms ease-out 1 both; }
+  @keyframes acende {
+    from { opacity: 0; r: 4; }
+    60% { opacity: 1; r: 16; }
+    to { opacity: 1; r: 14; }
+  }
+}
+@media (max-width: 640px) {
+  .topbar-tag { display: none; }
+}
 
 /* cabeçalho da página — direto no canvas, sem caixa */
 .cabecalho { padding-bottom: 0.4rem; }
@@ -101,7 +164,7 @@ h1 {
 /* abas — navegação sticky; o ativo acende o filete âmbar (a marca em movimento) */
 nav.abas {
   position: sticky;
-  top: 0;
+  top: 54px; /* logo abaixo da topbar */
   z-index: 10;
   display: flex;
   gap: 0.25rem;

@@ -9,7 +9,6 @@ import {
   type PosicaoResumo,
   type Saude,
 } from "../api";
-import { Marca } from "../Marca";
 
 export function Carteira() {
   const [carteira, setCarteira] = useState<CarteiraResumo | null>(null);
@@ -50,8 +49,7 @@ export function Carteira() {
   return (
     <main className="pagina">
       <header className="cabecalho">
-        <Marca />
-        <div className="eyebrow" style={{ marginTop: "0.9rem" }}>
+        <div className="eyebrow" style={{ marginTop: "0.4rem" }}>
           análise de disclosure B3 · piloto
         </div>
         <h1>Cobertura contínua da sua carteira</h1>

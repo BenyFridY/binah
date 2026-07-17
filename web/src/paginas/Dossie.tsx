@@ -27,7 +27,6 @@ import {
   type RedFlagItem,
   type SerieTom,
 } from "../api";
-import { Marca } from "../Marca";
 
 // Paleta categórica validada (dataviz: ordem fixa; contraste coberto por rótulos).
 const DIMENSOES = [
@@ -264,12 +263,9 @@ export function Dossie() {
   return (
     <main className="pagina">
       <header className="cabecalho">
-        <div className="marca-linha">
-          <Marca />
-          <Link className="volta" to="/">
-            ← carteira
-          </Link>
-        </div>
+        <Link className="volta" to="/">
+          ← carteira
+        </Link>
         <div className="eyebrow" style={{ marginTop: "0.9rem" }}>
           dossiê · {cab.setor ?? "setor n/d"} · situação {cab.situacao}
         </div>
