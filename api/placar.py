@@ -44,7 +44,8 @@ NOTA_PLACAR = (
     "últimos 12 meses (piora de tom confirmada, promessa abandonada, red "
     "flags, vendas relevantes de insiders) e fatos relevantes materiais dos "
     "últimos 90 dias. 100 = nada fora do padrão. O placar é a soma dos "
-    "descontos ao lado — sem mágica; pesos v0 em calibração."
+    "descontos ao lado — sem mágica. Empresas sem calls analisadas ainda não "
+    "pontuam tom nem promessas: cobertura cresce com o corpus."
 )
 
 

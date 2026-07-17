@@ -11,9 +11,10 @@ dossiê (12 meses, api.dossie._e_recente); fato relevante material usa 90 dias
 (evento pontual — o estudo de evento P1 mostrou que a deriva se esgota em
 ~60 pregões). Cortes (caps) são DECLARADOS no breakdown, nunca silenciosos.
 
-PESOS v0 EM CALIBRAÇÃO: valores iniciais abaixo; a distribuição nas 96
-empresas reais é apresentada ao Beny antes de fixar (mesma disciplina do
-limiar insider = P90 real). Mudar peso = mudar VERSAO_PLACAR.
+PESOS v0 FIXADOS pelo Beny em 2026-07-17, com a distribuição real nas 96 na
+mesa (43 empresas em 100; 30 em 90-99; 16 em 80-89; 6 em 70-79; piso Iguatemi
+30 — em parte assimetria de cobertura: só 5 empresas têm calls analisadas,
+então tom/promessa só descontam nelas). Mudar peso = mudar VERSAO_PLACAR.
 """
 
 from __future__ import annotations
