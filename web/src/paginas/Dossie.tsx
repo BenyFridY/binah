@@ -115,8 +115,18 @@ const CHIP_CONFRONTO: Record<string, { classe: string; rotulo: string }> = {
 };
 
 function renderConfronto(c: ConfrontoPromessa | null) {
-  if (!c || c.status === "nao_confrontavel" || !c.alvo) {
-    return <span className="nota" title={c?.motivo ?? undefined}>—</span>;
+  if (!c) {
+    return (
+      <span
+        className="nota"
+        title="alvo ainda não estruturado — a fala não trouxe número verificável (carta aberta na fila de reprocesso)"
+      >
+        sem alvo
+      </span>
+    );
+  }
+  if (c.status === "nao_confrontavel" || !c.alvo) {
+    return <span className="nota" title={c.motivo ?? undefined}>—</span>;
   }
   const chip = CHIP_CONFRONTO[c.status] ?? { classe: "neutro", rotulo: c.status };
   return (
