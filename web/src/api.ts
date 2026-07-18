@@ -208,9 +208,15 @@ export interface DescontoPlacar {
   quando: string;
   pontos: number;
 }
+export interface PilarCobertura {
+  pilar: string; // insider | fato_relevante | mudanca_fator_risco | tom | promessa | guidance
+  avaliavel: boolean;
+  motivo: string | null;
+}
 export interface PlacarResposta {
   valor: number;
   descontos: DescontoPlacar[];
+  cobertura: PilarCobertura[];
   nota: string;
 }
 export interface PlacarResumo {

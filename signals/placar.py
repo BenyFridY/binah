@@ -1,4 +1,4 @@
-"""Placar Binah v0 (P3.2) — score determinístico por empresa, 100% código (§14).
+"""Placar Binah v1 (P-Placar-v1a) — score determinístico por empresa, 100% código (§14).
 
 Desenho combinado com o Beny (2026-07-16; a spec §16 não define score de
 empresa — desvio registrado, precedente financials_derived): a empresa começa
@@ -11,10 +11,22 @@ dossiê (12 meses, api.dossie._e_recente); fato relevante material usa 90 dias
 (evento pontual — o estudo de evento P1 mostrou que a deriva se esgota em
 ~60 pregões). Cortes (caps) são DECLARADOS no breakdown, nunca silenciosos.
 
-PESOS v0 FIXADOS pelo Beny em 2026-07-17, com a distribuição real nas 96 na
-mesa (43 empresas em 100; 30 em 90-99; 16 em 80-89; 6 em 70-79; piso Iguatemi
-30 — em parte assimetria de cobertura: só 5 empresas têm calls analisadas,
-então tom/promessa só descontam nelas). Mudar peso = mudar VERSAO_PLACAR.
+PESOS RE-ANCORADOS NO ESTUDO DE EVENTO (v1a, 2026-07-18). O v0 fixou pesos a
+olho e o Beny disse "não acho que tá bom"; o estudo de evento
+(saidas/estudo_evento_20260716_2036.md) mostrou que estavam quase invertidos:
+- insider venda relevante (N=184) tem a queda anormal mais clara e ampla
+  (CAR +1..+20 mediana -1,07%, 59% negativo) → vira o peso MAIOR;
+- red flag de diff de FRE (N=154) é não-direcional (CAR +1,93%, 29% negativo)
+  → vira TOKEN (PESO_FATOR_RISCO_FRE), separado dos flags discretos de
+  governança (troca de auditor/CFO), que seguem como PRIOR rotulado (não
+  medidos pelo estudo);
+- FR material: a materialidade *alta* não é a classe adversa → peso menor;
+- tom (N=4), promessa e guidance têm âncora fora do estudo (N insuficiente ou
+  trimestral) → PRIOR rotulado, honesto.
+Regra: peso ∝ queda anormal medida onde N é adequado; prior rotulado onde não
+é; sinal com CAR não-adverso → token. Os números abaixo são PROPOSTOS pela
+regra e FIXADOS pelo Beny após ver a distribuição nas 96 (ritual do v0).
+Mudar peso = mudar VERSAO_PLACAR.
 """
 
 from __future__ import annotations
@@ -22,14 +34,16 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-VERSAO_PLACAR = "placar-v0"
+VERSAO_PLACAR = "placar-v1"
 
-PESO_TOM_DRIFT = 15  # piora de tom confirmada pela régua estatística (§7.3)
-PESO_PROMESSA_ABANDONADA = 10  # promessa viva que sumiu do discurso sem explicação
-PESOS_RED_FLAG = {"alta": 15, "media": 6, "baixa": 2}  # enum §13.1: alta/media/baixa
-PESO_INSIDER_VENDA = 8  # mês de venda >= 20% do saldo (P90 real) por Diretoria/Conselho
+PESO_TOM_DRIFT = 8  # prior rotulado: N=4 no estudo é insuficiente; melhora com o corpus de calls
+PESO_PROMESSA_ABANDONADA = 8  # prior: promessa viva que sumiu sem explicação (âncora trimestral)
+PESO_GUIDANCE_ESTOURADA = 6  # prior: guidance datada não cumprida (shelf-life filtra as velhas)
+PESOS_RED_FLAG = {"alta": 10, "media": 5, "baixa": 2}  # flags DISCRETOS de governança (prior)
+PESO_FATOR_RISCO_FRE = 1  # diff de FRE: não-direcional no estudo (CAR +1,93%) → token declarado
+PESO_INSIDER_VENDA = 12  # a queda anormal mais clara e ampla do estudo (N=184, -1,07%, 59% neg)
 CAP_INSIDER_MESES = 3  # meses descontados por ano; o excedente é declarado
-PESO_FR_MATERIAL = 4  # fato relevante de materialidade alta (régua do alerta §13.2)
+PESO_FR_MATERIAL = 3  # FR material; a materialidade alta não é a classe adversa (estudo)
 CAP_FR_MATERIAIS = 3
 JANELA_FR_DIAS = 90
 
@@ -38,7 +52,8 @@ JANELA_FR_DIAS = 90
 class Desconto:
     """Um achado que tira pontos: tipo + descrição humana + quando + pontos (<0)."""
 
-    tipo: str  # tom_drift | promessa_abandonada | red_flag | insider_venda | fato_relevante
+    # tom_drift|promessa_abandonada|guidance_estourada|red_flag|insider_venda|fato_relevante
+    tipo: str
     descricao: str
     quando: str
     pontos: int

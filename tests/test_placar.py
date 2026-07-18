@@ -19,16 +19,20 @@ from core.models import (
     Company,
     Document,
     Extraction,
+    Financial,
+    FinancialDerived,
     InsiderMove,
     MediaAsset,
     Promise,
     PromiseStatus,
+    PromiseTarget,
     RedFlag,
     ToneDrift,
     Transcript,
 )
 from extraction.fato_relevante import SCHEMA_TYPE_FR, SCHEMA_VERSAO_FR
 from extraction.fato_relevante import versao_pipeline as versao_pipeline_fr
+from extraction.guidance import versao_pipeline_guidance
 from extraction.schemas import ExtracaoFatoRelevante, Materialidade, Trecho
 from signals.computar_diff_fre import versao_pipeline_diff
 from signals.computar_sinais import VERSAO_FONTE_PADRAO, versao_pipeline_sinais
@@ -36,7 +40,9 @@ from signals.identidade import carregar_seed_speakers
 from signals.placar import (
     CAP_FR_MATERIAIS,
     CAP_INSIDER_MESES,
+    PESO_FATOR_RISCO_FRE,
     PESO_FR_MATERIAL,
+    PESO_GUIDANCE_ESTOURADA,
     PESO_INSIDER_VENDA,
     PESO_PROMESSA_ABANDONADA,
     PESO_TOM_DRIFT,
@@ -50,6 +56,7 @@ pytestmark = pytest.mark.integration
 VERSAO_SINAIS_ATUAL = versao_pipeline_sinais(VERSAO_FONTE_PADRAO, carregar_seed_speakers()[0])
 VERSAO_DIFF_ATUAL = versao_pipeline_diff("claude-sonnet-5")
 VERSAO_FR_ATUAL = versao_pipeline_fr("claude-sonnet-5")
+VERSAO_GUIDANCE_ATUAL = versao_pipeline_guidance("claude-sonnet-5")
 AGORA = datetime(2026, 7, 16, 12, 0, tzinfo=UTC)
 HOJE = date(2026, 7, 16)
 _contador = 0
@@ -265,7 +272,7 @@ def _fr_material(
     )
 
 
-def _descontos(banco: sa.Engine, company_id: int) -> list[Desconto]:
+def _descontos(banco: sa.Engine, company_id: int, hoje: date = HOJE) -> list[Desconto]:
     from alerts.gerar_alertas import versoes_padrao
     from api.placar import descontos_da_empresa
     from core.config import Settings
@@ -274,7 +281,7 @@ def _descontos(banco: sa.Engine, company_id: int) -> list[Desconto]:
     with Session(banco) as sessao:
         company = sessao.get(Company, company_id)
         assert company is not None
-        return descontos_da_empresa(sessao, company, versoes, hoje=HOJE)
+        return descontos_da_empresa(sessao, company, versoes, hoje=hoje)
 
 
 def test_drift_recente_desconta_uma_vez_por_periodo_e_dimensao(banco: sa.Engine) -> None:
@@ -382,10 +389,19 @@ def test_red_flag_recente_por_severidade_sem_contar_promessa_duas_vezes(
     assert "troca_auditor" in flags[0].descricao or "auditor" in flags[0].descricao
 
 
-def test_mudancas_de_fator_de_risco_do_mesmo_fre_contam_uma_vez(banco: sa.Engine) -> None:
+def test_insider_pesa_mais_que_diff_de_fre() -> None:
+    """A lição do estudo de evento travada em teste: o insider vendendo (queda
+    anormal clara, N=184) NUNCA pode voltar a pesar menos que um diff de FRE
+    (CAR +1,93%, não-direcional). A inversão do v0 não se repete."""
+    assert PESO_INSIDER_VENDA > PESO_FATOR_RISCO_FRE
+    assert PESOS_RED_FLAG["media"] < PESO_INSIDER_VENDA
+
+
+def test_diff_de_fre_vira_token_declarado(banco: sa.Engine) -> None:
     """A entrega anual do FRE muda N fatores de risco de uma vez — é UM evento,
-    não N pendências (a faxina e o estudo P1 já mostraram: sazonal, não
-    direcional). Sem agrupar, um FRE zera o placar de qualquer empresa."""
+    não N pendências, e o estudo de evento mostrou que essa classe é não-
+    direcional (CAR +1,93%). No v1 o desconto vira TOKEN (PESO_FATOR_RISCO_FRE),
+    distinto dos red flags discretos de governança, com a contagem declarada."""
     with Session(banco) as sessao, sessao.begin():
         company_id, _ = _empresa(sessao)
         t = _call(sessao, company_id, titulo="1T26", url="https://y/pl5")
@@ -409,8 +425,9 @@ def test_mudancas_de_fator_de_risco_do_mesmo_fre_contam_uma_vez(banco: sa.Engine
     descontos = _descontos(banco, company_id)
     flags = [d for d in descontos if d.tipo == "red_flag"]
     assert len(flags) == 1
-    assert flags[0].pontos == -PESOS_RED_FLAG["media"]
+    assert flags[0].pontos == -PESO_FATOR_RISCO_FRE  # token, não o peso de governança
     assert "3" in flags[0].descricao  # a contagem é declarada, nunca escondida
+    assert "não" in flags[0].descricao  # "atenção, não sinal direcional"
 
 
 def test_insider_vendas_relevantes_com_cap_explicito(banco: sa.Engine) -> None:
@@ -447,6 +464,163 @@ def test_fr_material_so_na_janela_de_90_dias(banco: sa.Engine) -> None:
     assert CAP_FR_MATERIAIS >= 1  # constante existe e é positiva (usada no corte)
 
 
+# ---------------------------------------------------------------------------
+# guidance estourada (P-Placar-v1a) — números REAIS da Direcional 2025:
+# margem bruta 1.722.417 / receita 4.343.008 = 39,66%; a promessa era 33-34%.
+# ---------------------------------------------------------------------------
+
+_RECEITA_2025 = {
+    (2025, 1): Decimal(894132000),
+    (2025, 2): Decimal(1065210000),
+    (2025, 3): Decimal(1157823000),
+    (2025, 4): Decimal(1225843000),
+}
+_LUCRO_BRUTO_2025 = {
+    (2025, 1): Decimal(345281000),
+    (2025, 2): Decimal(414228000),
+    (2025, 3): Decimal(463800000),
+    (2025, 4): Decimal(499108000),
+}
+
+
+def _guidance_estourada_margem_bruta(sessao: Session, company_id: int) -> None:
+    """Semeia margem bruta prometida 33-34% em 2025 e o realizado real (39,66%),
+    de modo que o confronto determinístico dê 'estourada' — o insumo do desconto."""
+    t = _call(sessao, company_id, titulo="3T20", url="https://y/guid")
+    promessa = Promise(
+        company_id=company_id,
+        metrica="margem bruta",
+        texto_original="margem bruta entre 33% e 34% em 2025",
+        transcript_origem_id=t,
+        trecho="margem bruta entre 33% e 34%",
+        timestamp_inicio_seg=1.0,
+        periodo_origem="2020T3",
+        vigente=True,
+        versao_pipeline=VERSAO_SINAIS_ATUAL,
+        criado_em=AGORA,
+    )
+    sessao.add(promessa)
+    sessao.flush()
+    payload = {
+        "conta_mapeavel": "margem_bruta",
+        "direcao": "faixa",
+        "valor_alvo": None,
+        "valor_min": 33.0,
+        "valor_max": 34.0,
+        "unidade": "pct",
+        "periodo_alvo": "2025",
+        "justificativa": "guidance explícito",
+    }
+    for passada in (1, 2):
+        sessao.add(
+            PromiseTarget(
+                promise_id=promessa.id,
+                schema_versao=1,
+                versao_pipeline=VERSAO_GUIDANCE_ATUAL,
+                passada=passada,
+                payload=payload,
+                divergencia=False,
+                criado_em=AGORA,
+            )
+        )
+    entrega = datetime(2026, 5, 1, tzinfo=UTC)
+    for (ano, tri), receita in _RECEITA_2025.items():
+        if tri == 4:  # o 4T vem derivado (DFP - 9M), como no dado real
+            continue
+        fim = date(ano, tri * 3, (31, 30, 30)[tri - 1])
+        ini = date(ano, tri * 3 - 2, 1)
+        for conta, ds, valor in (
+            ("3.01", "Receita de Venda de Bens e/ou Serviços", receita),
+            ("3.03", "Resultado Bruto", _LUCRO_BRUTO_2025[(ano, tri)]),
+        ):
+            sessao.add(
+                Financial(
+                    company_id=company_id,
+                    doc_type="ITR",
+                    dt_refer=fim,
+                    dt_entrega=entrega,
+                    versao=1,
+                    consolidado=True,
+                    demonstracao="DRE",
+                    moeda="REAL",
+                    escala_aplicada=True,
+                    dt_ini_exerc=ini,
+                    dt_fim_exerc=fim,
+                    coluna_df=None,
+                    cd_conta=conta,
+                    ds_conta=ds,
+                    vl_conta=valor,
+                )
+            )
+    for conta, ds, valor in (
+        ("3.01", "Receita de Venda de Bens e/ou Serviços", _RECEITA_2025[(2025, 4)]),
+        ("3.03", "Resultado Bruto", _LUCRO_BRUTO_2025[(2025, 4)]),
+    ):
+        sessao.add(
+            FinancialDerived(
+                company_id=company_id,
+                periodo="2025T4",
+                metrica=None,
+                demonstracao="DRE",
+                cd_conta=conta,
+                ds_conta=ds,
+                consolidado=True,
+                valor=valor,
+                metodo="derivado_4t",
+                versao_pipeline="4t-v1",
+            )
+        )
+
+
+def test_guidance_estourada_recente_desconta_com_prometido_x_entregue(banco: sa.Engine) -> None:
+    """Guidance datada de período fechado e não cumprida entra no placar com o
+    prometido x entregue ao lado (mesma filosofia de citação dos outros buckets)."""
+    with Session(banco) as sessao, sessao.begin():
+        company_id, _ = _empresa(sessao)
+        _guidance_estourada_margem_bruta(sessao, company_id)
+    descontos = _descontos(banco, company_id)
+    guidance = [d for d in descontos if d.tipo == "guidance_estourada"]
+    assert len(guidance) == 1
+    assert guidance[0].pontos == -PESO_GUIDANCE_ESTOURADA
+    assert guidance[0].quando == "2025"
+    assert "33% e 34%" in guidance[0].descricao  # o prometido
+    assert "39,66" in guidance[0].descricao  # o entregue, na unidade do alvo
+    # a promessa não tem status de abandono → não pode contar duas vezes
+    assert not [d for d in descontos if d.tipo == "promessa_abandonada"]
+
+
+def test_guidance_estourada_velha_nao_desconta(banco: sa.Engine) -> None:
+    """Shelf-life do placar: um miss cujo período fechou há mais de 12 meses não é
+    pendência de hoje (um analista fecha o guide quando o período passa)."""
+    with Session(banco) as sessao, sessao.begin():
+        company_id, _ = _empresa(sessao)
+        _guidance_estourada_margem_bruta(sessao, company_id)
+    # mesmo dado estourado, mas olhando de 2028: 2025 já saiu da janela de 12m
+    descontos = _descontos(banco, company_id, hoje=date(2028, 1, 1))
+    assert not [d for d in descontos if d.tipo == "guidance_estourada"]
+
+
+def test_cobertura_declara_pilares_sem_calls(banco: sa.Engine) -> None:
+    """Um 100 de empresa sem calls não pode ler como 'impecável': a cobertura
+    declara que tom/promessa/guidance não foram avaliáveis (e por quê)."""
+    from alerts.gerar_alertas import versoes_padrao
+    from api.placar import cobertura_da_empresa, descontos_da_empresa
+    from core.config import Settings
+
+    versoes = versoes_padrao(Settings().extraction_modelo)
+    with Session(banco) as sessao:
+        company_id, _ = _empresa(sessao)
+        company = sessao.get(Company, company_id)
+        assert company is not None
+        assert calcular_placar(descontos_da_empresa(sessao, company, versoes, hoje=HOJE)).valor == 100
+        cobertura = {pilar.pilar: pilar for pilar in cobertura_da_empresa(sessao, company, versoes)}
+    assert cobertura["insider"].avaliavel is True
+    assert cobertura["fato_relevante"].avaliavel is True
+    for pilar in ("tom", "promessa", "guidance"):
+        assert cobertura[pilar].avaliavel is False
+        assert cobertura[pilar].motivo  # o porquê é dito, nunca mudo
+
+
 def test_endpoint_placar_e_ranking(banco: sa.Engine) -> None:
     from api.app import criar_app
     from core.config import Settings
@@ -462,6 +636,9 @@ def test_endpoint_placar_e_ranking(banco: sa.Engine) -> None:
     assert len(corpo["descontos"]) == 1
     assert corpo["descontos"][0]["tipo"] == "tom_drift"
     assert corpo["nota"]
+    # a cobertura vem junto: esta empresa TEM call, logo tom é avaliável
+    cobertura = {p["pilar"]: p for p in corpo["cobertura"]}
+    assert cobertura["tom"]["avaliavel"] is True
 
     ranking = cliente.get("/api/placares").json()
     por_codigo = {item["codigo_cvm"]: item["valor"] for item in ranking}

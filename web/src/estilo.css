@@ -347,6 +347,14 @@ details.placar-detalhe .desconto .pontos {
   font-variant-numeric: tabular-nums;
   color: var(--critico);
 }
+details.placar-detalhe .cobertura-nota {
+  margin: 0.6rem 0 0 1rem;
+  padding-left: 0.7rem;
+  border-left: 3px solid var(--ambar);
+  font-size: 0.9rem;
+  color: var(--ambar-texto);
+  max-width: 78ch;
+}
 details.placar-detalhe .nota { margin: 0.7rem 0 0 1rem; }
 th.ordenavel { cursor: pointer; user-select: none; }
 th.ordenavel:hover { color: var(--acento); }

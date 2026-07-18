@@ -16,14 +16,26 @@ from sqlalchemy.orm import Session
 
 from alerts.regras import Versoes
 from api import dossie, esquemas
-from core.models import Company, Document, Extraction, ToneDrift
+from core.models import (
+    Company,
+    Document,
+    Extraction,
+    MediaAsset,
+    Promise,
+    PromiseTarget,
+    ToneDrift,
+    Transcript,
+)
 from extraction.fato_relevante import SCHEMA_TYPE_FR
+from extraction.guidance import SCHEMA_VERSAO_GUIDANCE
 from signals.insiders import resumo_insiders
 from signals.placar import (
     CAP_FR_MATERIAIS,
     CAP_INSIDER_MESES,
     JANELA_FR_DIAS,
+    PESO_FATOR_RISCO_FRE,
     PESO_FR_MATERIAL,
+    PESO_GUIDANCE_ESTOURADA,
     PESO_INSIDER_VENDA,
     PESO_PROMESSA_ABANDONADA,
     PESO_TOM_DRIFT,
@@ -40,12 +52,16 @@ _DIMENSAO_HUMANA = {
 }
 
 NOTA_PLACAR = (
-    "Placar Binah v0: começa em 100 e desconta o que fugiu do padrão nos "
-    "últimos 12 meses (piora de tom confirmada, promessa abandonada, red "
-    "flags, vendas relevantes de insiders) e fatos relevantes materiais dos "
-    "últimos 90 dias. 100 = nada fora do padrão. O placar é a soma dos "
-    "descontos ao lado — sem mágica. Empresas sem calls analisadas ainda não "
-    "pontuam tom nem promessas: cobertura cresce com o corpus."
+    "Placar Binah v1: começa em 100 e desconta o que fugiu do padrão nos "
+    "últimos 12 meses (venda relevante de insider, guidance datada não "
+    "cumprida, piora de tom confirmada, promessa abandonada, red flags) e "
+    "fatos relevantes materiais dos últimos 90 dias. Os pesos foram re-"
+    "ancorados no estudo de evento: quem prevê queda anormal (insider) pesa "
+    "mais; mudança de fator de risco no FRE, que o estudo mostrou não ser "
+    "direcional, virou token. 100 = nada fora do padrão. O placar é a soma "
+    "dos descontos ao lado — sem mágica. Veja a cobertura: empresa sem calls "
+    "analisadas ainda não pontua tom nem promessas — um 100 aí é ausência de "
+    "dado, não atestado de saúde."
 )
 
 
@@ -97,6 +113,54 @@ def _descontos_promessas(sessao: Session, company: Company, versoes: Versoes) ->
     return descontos
 
 
+_UNIDADE_HUMANA = {
+    "pct": "{n}%",
+    "brl_milhoes": "R$ {n} mi",
+    "usd_milhoes": "US$ {n} mi",
+    "x": "{n}x",
+    "dias": "{n} dias",
+}
+
+
+def _realizado_humano(valor: float, unidade: str | None) -> str:
+    numero = f"{valor:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+    return _UNIDADE_HUMANA.get(unidade or "", "{n}").format(n=numero)
+
+
+def _descontos_guidance(
+    sessao: Session, company: Company, versoes: Versoes, hoje: date
+) -> list[Desconto]:
+    """Guidance datada NÃO cumprida (confronto == 'estourada') e RECENTE.
+
+    Lê o confronto já pronto do dossiê — não recomputa nada (§14). Shelf-life:
+    um miss cujo período fechou há mais de 12 meses não é pendência de hoje (um
+    analista fecha o guide quando o período passa). Só 'estourada' desconta:
+    'no_prazo' ainda corre e 'venceu_sem_dado' pode ser lacuna nossa, não miss.
+    """
+    descontos = []
+    for promessa in dossie.promessas(sessao, company, versoes, com_confronto=True, hoje=hoje):
+        confronto = promessa.confronto
+        if confronto is None or confronto.status != "estourada":
+            continue
+        if confronto.periodo is None or not dossie._e_recente(confronto.periodo, hoje):
+            continue
+        prometido = confronto.alvo or promessa.texto_original[:80]
+        entregue = (
+            _realizado_humano(confronto.realizado, confronto.unidade)
+            if confronto.realizado is not None
+            else "fora do alvo"
+        )
+        descontos.append(
+            Desconto(
+                "guidance_estourada",
+                f"guidance não cumprida: prometeu {prometido}, entregou {entregue}",
+                confronto.periodo,
+                -PESO_GUIDANCE_ESTOURADA,
+            )
+        )
+    return descontos
+
+
 def _descontos_flags(
     sessao: Session, company: Company, versoes: Versoes, hoje: date
 ) -> list[Desconto]:
@@ -133,9 +197,10 @@ def _descontos_flags(
         descontos.append(
             Desconto(
                 "red_flag",
-                f"{texto} (um evento — atenção, não sinal direcional)",
+                f"{texto} (um evento — atenção, não sinal direcional: o estudo "
+                "de evento não achou queda anormal depois)",
                 quando,
-                -PESOS_RED_FLAG["media"],
+                -PESO_FATOR_RISCO_FRE,
             )
         )
     return descontos
@@ -232,6 +297,60 @@ def _descontos_fatos_relevantes(
     return descontos
 
 
+_SEM_CALLS = "sem calls analisadas — a cobertura profunda cresce com o corpus"
+
+
+def cobertura_da_empresa(
+    sessao: Session, company: Company, versoes: Versoes
+) -> list[esquemas.PilarCobertura]:
+    """Quais pilares do placar eram AVALIÁVEIS para esta empresa — para que um
+    100 por ausência de dado (empresa sem calls) não se confunda com atestado
+    de saúde. Read-model puro: não persiste nada, não recomputa sinal.
+
+    Insider, fato relevante e diff de FRE são de universo (todos têm CVM); tom e
+    promessa dependem de call analisada; guidance depende de alvo estruturado.
+    """
+    tem_calls = bool(
+        sessao.execute(
+            sa.select(
+                sa.exists().where(
+                    Transcript.media_asset_id == MediaAsset.id,
+                    MediaAsset.company_id == company.id,
+                )
+            )
+        ).scalar_one()
+    )
+    tem_alvos = bool(versoes.guidance) and bool(
+        sessao.execute(
+            sa.select(
+                sa.exists().where(
+                    PromiseTarget.promise_id == Promise.id,
+                    Promise.company_id == company.id,
+                    PromiseTarget.schema_versao == SCHEMA_VERSAO_GUIDANCE,
+                    PromiseTarget.versao_pipeline == versoes.guidance,
+                    PromiseTarget.passada == 1,
+                )
+            )
+        ).scalar_one()
+    )
+    return [
+        esquemas.PilarCobertura(pilar="insider", avaliavel=True, motivo=None),
+        esquemas.PilarCobertura(pilar="fato_relevante", avaliavel=True, motivo=None),
+        esquemas.PilarCobertura(pilar="mudanca_fator_risco", avaliavel=True, motivo=None),
+        esquemas.PilarCobertura(
+            pilar="tom", avaliavel=tem_calls, motivo=None if tem_calls else _SEM_CALLS
+        ),
+        esquemas.PilarCobertura(
+            pilar="promessa", avaliavel=tem_calls, motivo=None if tem_calls else _SEM_CALLS
+        ),
+        esquemas.PilarCobertura(
+            pilar="guidance",
+            avaliavel=tem_alvos,
+            motivo=None if tem_alvos else "sem guidance estruturada mapeável a conta CVM",
+        ),
+    ]
+
+
 def descontos_da_empresa(
     sessao: Session, company: Company, versoes: Versoes, hoje: date | None = None
 ) -> list[Desconto]:
@@ -239,6 +358,7 @@ def descontos_da_empresa(
     return [
         *_descontos_tom(sessao, company, versoes, hoje),
         *_descontos_promessas(sessao, company, versoes),
+        *_descontos_guidance(sessao, company, versoes, hoje),
         *_descontos_flags(sessao, company, versoes, hoje),
         *_descontos_insiders(sessao, company, hoje),
         *_descontos_fatos_relevantes(sessao, company, versoes, hoje),
@@ -260,6 +380,7 @@ def montar_placar(
             )
             for desconto in placar.descontos
         ],
+        cobertura=cobertura_da_empresa(sessao, company, versoes),
         nota=NOTA_PLACAR,
     )
 

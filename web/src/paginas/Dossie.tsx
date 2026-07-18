@@ -114,6 +114,13 @@ const CHIP_CONFRONTO: Record<string, { classe: string; rotulo: string }> = {
   venceu_sem_dado: { classe: "baixa", rotulo: "venceu sem dado" },
 };
 
+// pilares que dependem de cobertura profunda (universo tem CVM; estes, não)
+const ROTULO_PILAR: Record<string, string> = {
+  tom: "tom das calls",
+  promessa: "promessas",
+  guidance: "guidance vs realizado",
+};
+
 function renderConfronto(c: ConfrontoPromessa | null) {
   if (!c) {
     return (
@@ -343,7 +350,11 @@ export function Dossie() {
           <details className="placar-detalhe">
             <summary>
               {placar.valor === 100
-                ? "placar 100 — nada fora do padrão nos últimos 12 meses"
+                ? placar.cobertura.some((p) => !p.avaliavel)
+                  ? `placar 100 nos pilares cobertos — ${
+                      placar.cobertura.filter((p) => !p.avaliavel).length
+                    } sem dado`
+                  : "placar 100 — nada fora do padrão nos últimos 12 meses"
                 : `como o placar chegou a ${placar.valor} (${placar.descontos.length} desconto${
                     placar.descontos.length > 1 ? "s" : ""
                   })`}
@@ -353,6 +364,16 @@ export function Dossie() {
                 <span className="pontos">{d.pontos}</span> {d.descricao}
               </div>
             ))}
+            {placar.cobertura.some((p) => !p.avaliavel) && (
+              <p className="cobertura-nota">
+                sem cobertura de{" "}
+                {placar.cobertura
+                  .filter((p) => !p.avaliavel)
+                  .map((p) => ROTULO_PILAR[p.pilar] ?? p.pilar)
+                  .join(", ")}{" "}
+                — um 100 aqui é ausência de dado, não atestado de saúde.
+              </p>
+            )}
             <p className="nota">{placar.nota}</p>
           </details>
         )}

@@ -243,15 +243,23 @@ class NumerosResposta(BaseModel):
 
 
 class DescontoPlacar(BaseModel):
-    tipo: str  # tom_drift | promessa_abandonada | red_flag | insider_venda | fato_relevante
+    # tom_drift|promessa_abandonada|guidance_estourada|red_flag|insider_venda|fato_relevante
+    tipo: str
     descricao: str
     quando: str
     pontos: int  # negativo — o placar é 100 + soma
 
 
+class PilarCobertura(BaseModel):
+    pilar: str  # insider | fato_relevante | mudanca_fator_risco | tom | promessa | guidance
+    avaliavel: bool  # havia dado para este pilar descontar? (ausência não é saúde)
+    motivo: str | None  # por que não é avaliável — dito, nunca mudo
+
+
 class PlacarResposta(BaseModel):
     valor: int  # 0..100; 100 = nada fora do padrão nos últimos 12 meses
     descontos: list[DescontoPlacar]
+    cobertura: list[PilarCobertura]  # quais pilares eram avaliáveis para esta empresa
     nota: str
 
 
