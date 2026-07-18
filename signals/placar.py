@@ -24,9 +24,11 @@ olho e o Beny disse "não acho que tá bom"; o estudo de evento
 - tom (N=4), promessa e guidance têm âncora fora do estudo (N insuficiente ou
   trimestral) → PRIOR rotulado, honesto.
 Regra: peso ∝ queda anormal medida onde N é adequado; prior rotulado onde não
-é; sinal com CAR não-adverso → token. Os números abaixo são PROPOSTOS pela
-regra e FIXADOS pelo Beny após ver a distribuição nas 96 (ritual do v0).
-Mudar peso = mudar VERSAO_PLACAR.
+é; sinal com CAR não-adverso → token. Pesos FIXADOS pelo Beny em 2026-07-18
+com a distribuição nas 96 na mesa (ritual do v0). Decisão dele no fechamento:
+FR material rebaixado a token (como o diff de FRE) — o estudo mostrou que a
+classe de materialidade *alta*, justamente a que o placar dispara, não é a
+adversa (sobe +1,50%). Mudar peso = mudar VERSAO_PLACAR.
 """
 
 from __future__ import annotations
@@ -43,7 +45,7 @@ PESOS_RED_FLAG = {"alta": 10, "media": 5, "baixa": 2}  # flags DISCRETOS de gove
 PESO_FATOR_RISCO_FRE = 1  # diff de FRE: não-direcional no estudo (CAR +1,93%) → token declarado
 PESO_INSIDER_VENDA = 12  # a queda anormal mais clara e ampla do estudo (N=184, -1,07%, 59% neg)
 CAP_INSIDER_MESES = 3  # meses descontados por ano; o excedente é declarado
-PESO_FR_MATERIAL = 3  # FR material; a materialidade alta não é a classe adversa (estudo)
+PESO_FR_MATERIAL = 1  # token: a classe alta (a que dispara) não é adversa no estudo (sobe +1,50%)
 CAP_FR_MATERIAIS = 3
 JANELA_FR_DIAS = 90
 
