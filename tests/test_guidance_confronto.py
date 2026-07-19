@@ -246,6 +246,37 @@ def test_capex_miss_moderado_ainda_estoura() -> None:
     assert confronto.status == "estourada"
 
 
+def test_guarda_moeda_nao_engole_estouro_de_teto() -> None:
+    """S2: a guarda de moeda vale só p/ alvo pontual/faixa. Num TETO (maximo),
+    ficar >3x acima é estouro REAL, não erro de unidade — o placar precisa
+    descontar o miss, não engoli-lo como nao_confrontavel."""
+    capex = {(2025, t): Decimal(-875_000_000) for t in (1, 2, 3, 4)}  # 3.500 mi = 3,5x o teto
+    alvo = _alvo(
+        conta="capex",
+        direcao="maximo",
+        valor_max=Decimal(1000),
+        unidade="brl_milhoes",
+        periodo_alvo="2025",
+    )
+    confronto = confrontar(alvo, {"capex_dfc": capex}, hoje=HOJE)
+    assert confronto.status == "estourada"
+
+
+def test_guarda_moeda_nao_engole_beat_de_piso() -> None:
+    """S2: num PISO (minimo), ficar >3x acima é um beat REAL (cumprida), não
+    erro de unidade — a guarda não pode marcá-lo nao_confrontavel."""
+    capex = {(2025, t): Decimal(-1_000_000_000) for t in (1, 2, 3, 4)}  # 4.000 mi = 4x o piso
+    alvo = _alvo(
+        conta="capex",
+        direcao="minimo",
+        valor_min=Decimal(1000),
+        unidade="brl_milhoes",
+        periodo_alvo="2025",
+    )
+    confronto = confrontar(alvo, {"capex_dfc": capex}, hoje=HOJE)
+    assert confronto.status == "cumprida"
+
+
 def test_aliquota_real_estoura_o_teto_por_pouco() -> None:
     alvo = _alvo(
         conta="aliquota_efetiva",

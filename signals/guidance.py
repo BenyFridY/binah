@@ -322,7 +322,15 @@ def _magnitude_alvo(alvo: Alvo) -> Decimal | None:
 
 
 def _descasamento_de_escala(alvo: Alvo, valor: Decimal) -> Confronto | None:
-    """Guarda de moeda/escala: só para valores absolutos; None se está tudo bem."""
+    """Guarda de moeda/escala: só para valores absolutos; None se está tudo bem.
+
+    Vale apenas para alvo PONTUAL/faixa, onde o realizado deveria ficar perto do
+    número e "3x fora" cheira a erro de unidade (caso VALE). Num PISO/TETO
+    (minimo/maximo) ficar longe do limite é o próprio sinal — beat ou estouro
+    real —, então a guarda NÃO se aplica (senão engoliria o miss/beat).
+    """
+    if alvo.direcao in ("minimo", "maximo"):
+        return None
     if alvo.unidade not in _UNIDADES_ABSOLUTAS:
         return None
     magnitude = _magnitude_alvo(alvo)
