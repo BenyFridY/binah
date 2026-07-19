@@ -1,0 +1,12 @@
+{
+ "tipo_evento": "executivo",
+ "materialidade_nivel": "alta",
+ "entidades_obrigatorias": [
+  "Petrobras",
+  "Ministério das Minas e Energia",
+  "Jean-Paul Terra Prates",
+  "Casa Civil da Presidência da República",
+  "Comitê de Elegibilidade"
+ ],
+ "fonte": "snapshot da produção validada (lote fr-v1/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

@@ -1,0 +1,12 @@
+{
+ "tipo_evento": "ma",
+ "materialidade_nivel": "baixa",
+ "entidades_obrigatorias": [
+  "TIM S.A.",
+  "Cozani RJ Infraestrutura e Redes de Telecomunicações S.A.",
+  "Oi S.A. – Em Recuperação Judicial",
+  "ANATEL",
+  "Alberto Mario Griselli"
+ ],
+ "fonte": "snapshot da produção validada (lote fr-v1/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

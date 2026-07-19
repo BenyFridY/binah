@@ -1,0 +1,50 @@
+# Gate de evals do golden dataset (§7.1): "sem eval passando, nada muda em
+# produção". Ligado quando o golden passou de ≥30 casos (marco do §19). Roda SÓ
+# quando extração/prompt/schema/golden mudam (filtro de path) — não em todo PR.
+#
+# Gate bloqueante = os runners SELF-CONTAINED e validados: guidance (conta 100%)
+# e fato_relevante (tipo ≥90% — tolera 1 flip de LLM, regressão real derruba
+# muito mais). O golden é versionado, então esses evals não tocam no banco: só
+# precisam da chave da Anthropic (secret). call (tom subjetivo, ±1) e fre_diff
+# (depende de dados no banco) seguem como eval LOCAL/on-demand, fora do gate.
+#
+# Falha = merge bloqueado. Variância de borda perto do limiar → re-executar o job.
+name: Evals (golden §7.1)
+
+on:
+  pull_request:
+    paths:
+      - "extraction/**"
+      - "evals/**"
+      - "core/config.py"
+  push:
+    branches: [main]
+    paths:
+      - "extraction/**"
+      - "evals/**"
+      - "core/config.py"
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    env:
+      # golden é self-contained; a URL existe só porque Settings() a exige (nunca consultada)
+      DATABASE_URL: postgresql+psycopg://x:x@localhost:5432/x
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v8.3.1
+
+      - name: Sincronizar dependências (lockfile estrito)
+        run: uv sync --locked
+
+      - name: Integridade do golden (offline, ≥30 casos)
+        run: uv run pytest tests/test_golden_bem_formado.py -q
+
+      - name: Eval guidance (regressão de estruturação)
+        run: uv run python -m evals.guidance
+
+      - name: Eval fato relevante (regressão de classificação)
+        run: uv run python -m evals.fato_relevante

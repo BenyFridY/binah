@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "aliquota_efetiva",
+ "direcao": "alvo",
+ "valor_alvo": 20.0,
+ "valor_min": null,
+ "valor_max": null,
+ "unidade": "pct",
+ "periodo_alvo": null,
+ "justificativa": "A fala menciona alíquota efetiva em torno de 20%, sem prazo declarado explícito, então período fica nulo.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

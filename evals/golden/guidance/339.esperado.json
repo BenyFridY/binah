@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "capex",
+ "direcao": "alvo",
+ "valor_alvo": 5900.0,
+ "valor_min": null,
+ "valor_max": null,
+ "unidade": "brl_milhoes",
+ "periodo_alvo": "2025",
+ "justificativa": "A fala indica um valor-alvo explícito de capex total de R$ 5,9 bilhões para o ano de 2025, expresso como guidance da companhia.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

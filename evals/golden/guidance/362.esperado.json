@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "crescimento_receita",
+ "direcao": "minimo",
+ "valor_alvo": null,
+ "valor_min": 10.0,
+ "valor_max": null,
+ "unidade": "pct",
+ "periodo_alvo": null,
+ "justificativa": "Meta de crescimento de receita em dois dígitos (mínimo de 10%) foi dita com número verificável, mas prazo é vago ('médio e longo prazo'), logo periodo_alvo nulo.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

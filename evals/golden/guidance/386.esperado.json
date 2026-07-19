@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "capex",
+ "direcao": "faixa",
+ "valor_alvo": null,
+ "valor_min": 140.0,
+ "valor_max": 180.0,
+ "unidade": "brl_milhoes",
+ "periodo_alvo": "2023",
+ "justificativa": "Guidance de capex total da companhia dado como faixa de R$140 a R$180 milhões para 2023, conforme dito literalmente na fala.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

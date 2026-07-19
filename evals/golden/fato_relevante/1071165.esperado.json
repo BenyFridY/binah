@@ -1,0 +1,11 @@
+{
+ "tipo_evento": "investigacao",
+ "materialidade_nivel": "media",
+ "entidades_obrigatorias": [
+  "Magazine Luiza S.A.",
+  "Roberto Bellissimo Rodrigues",
+  "Comitê de Auditoria, Riscos e Compliance",
+  "Conselho de Administração"
+ ],
+ "fonte": "snapshot da produção validada (lote fr-v1/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "nao_mapeavel",
+ "direcao": null,
+ "valor_alvo": null,
+ "valor_min": null,
+ "valor_max": null,
+ "unidade": null,
+ "periodo_alvo": null,
+ "justificativa": "A fala menciona 'crescimento de renda', termo ambíguo que não corresponde de forma clara e estrita a 'crescimento de receita líquida consolidada total' exigido pela definição, podendo se referir a renda de segmento ou outra métrica não mapeável.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "aliquota_efetiva",
+ "direcao": "maximo",
+ "valor_alvo": null,
+ "valor_min": null,
+ "valor_max": 9.0,
+ "unidade": "pct",
+ "periodo_alvo": "2022",
+ "justificativa": "Management declarou alíquota efetiva abaixo de 9% para o ano de 2022, configurando um teto numérico verificável.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

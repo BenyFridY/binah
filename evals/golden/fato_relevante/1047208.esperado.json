@@ -1,0 +1,11 @@
+{
+ "tipo_evento": "executivo",
+ "materialidade_nivel": "media",
+ "entidades_obrigatorias": [
+  "COPASA MG",
+  "André Macêdo Facó",
+  "Hamilton Amadeo",
+  "Carlos Augusto Botrel Berto"
+ ],
+ "fonte": "snapshot da produção validada (lote fr-v1/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

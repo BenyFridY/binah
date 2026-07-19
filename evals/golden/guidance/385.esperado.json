@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "margem_ebitda",
+ "direcao": "faixa",
+ "valor_alvo": null,
+ "valor_min": 69.0,
+ "valor_max": 72.0,
+ "unidade": "pct",
+ "periodo_alvo": "2023",
+ "justificativa": "Fala explicitamente indica margem EBITDA entre 69% e 72% para a companhia como um todo, atendendo à definição estrita de margem EBITDA consolidada total.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

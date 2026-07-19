@@ -1,0 +1,12 @@
+{
+ "tipo_evento": "outro",
+ "materialidade_nivel": "alta",
+ "entidades_obrigatorias": [
+  "Companhia de Saneamento do Paraná – Sanepar",
+  "União",
+  "Advocacia Bettiol",
+  "Tribunal Regional Federal da 1ª Região",
+  "Abel Demetrio"
+ ],
+ "fonte": "snapshot da produção validada (lote fr-v1/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

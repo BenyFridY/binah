@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "payout",
+ "direcao": "minimo",
+ "valor_alvo": null,
+ "valor_min": 60.0,
+ "valor_max": null,
+ "unidade": "pct",
+ "periodo_alvo": null,
+ "justificativa": "A fala menciona explicitamente payout acima de 60%, caracterizando um mínimo numérico, mas o prazo 'próximos anos' é vago e não permite definir um período_alvo específico.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

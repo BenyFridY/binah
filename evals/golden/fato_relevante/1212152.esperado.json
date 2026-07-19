@@ -1,0 +1,16 @@
+{
+ "tipo_evento": "auditor",
+ "materialidade_nivel": "alta",
+ "entidades_obrigatorias": [
+  "Cosan S.A.",
+  "BDO RCS Auditores Independentes SS Ltda.",
+  "Rumo",
+  "Compass",
+  "Radar",
+  "Raízen",
+  "Ernst Young Auditores Independentes SS Ltda.",
+  "Moove",
+  "Rodrigo Araujo Alves"
+ ],
+ "fonte": "snapshot da produção validada (lote fr-v1/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

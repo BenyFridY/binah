@@ -1,0 +1,10 @@
+{
+ "tipo_evento": "guidance",
+ "materialidade_nivel": "alta",
+ "entidades_obrigatorias": [
+  "Aliansce Sonae Shopping Centers S.A.",
+  "BR Malls Participações S.A.",
+  "Daniella de Souza Guanabara Santos"
+ ],
+ "fonte": "snapshot da produção validada (lote fr-v1/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

@@ -1,0 +1,15 @@
+{
+ "tipo_evento": "outro",
+ "materialidade_nivel": "media",
+ "entidades_obrigatorias": [
+  "Rede D'Or São Luiz S.A.",
+  "Qualicorp Consultoria e Corretora de Seguros S.A.",
+  "Prisma Capital",
+  "PrismaQuali Gestão Ativa de Participações S.A.",
+  "Heráclito de Brito Gomes Júnior",
+  "Mauro Teixeira Sampaio",
+  "Martha Maria Soares Savedra",
+  "Otávio de Garcia Lazcano"
+ ],
+ "fonte": "snapshot da produção validada (lote fr-v1/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

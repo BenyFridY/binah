@@ -43,6 +43,12 @@ Serie = dict[Tri, Decimal]
 VERSAO_CONFRONTO = "confronto-v1"
 TOLERANCIA_ALVO_REL = Decimal("0.10")  # "em torno de X" → ±10% relativos, rotulado
 JANELA_PUBLICACAO_DIAS = 100  # prazo legal: ITR 45 dias, DFP 3 meses — folga p/ ambos
+# §14: num valor ABSOLUTO (capex em R$/US$), realizado que destoa do alvo por
+# mais que este fator é implausível para um miss de guidance — é quase certo erro
+# de unidade/moeda (a fala da VALE veio "R$ 5,9 bi" para um capex dado em US$) e o
+# código marca nao_confrontavel para revisão, em vez de cravar "estourada".
+FATOR_MAGNITUDE_IMPLAUSIVEL = Decimal(3)
+_UNIDADES_ABSOLUTAS = frozenset({"brl_milhoes", "usd_milhoes"})
 
 _MILHAO = Decimal(1_000_000)
 _Q_PCT = Decimal("0.01")
@@ -94,7 +100,7 @@ class Confronto:
 
 
 def tris_do_periodo(periodo: str) -> list[Tri]:
-    """"2025" → 4 tris; "2025T4" → 1; "2025S2" → T3+T4. Formato já validado na borda."""
+    """ "2025" → 4 tris; "2025T4" → 1; "2025S2" → T3+T4. Formato já validado na borda."""
     ano = int(periodo[:4])
     if len(periodo) == 4:
         return [(ano, t) for t in (1, 2, 3, 4)]
@@ -307,6 +313,32 @@ def _nao_confrontavel(alvo: Alvo, motivo: str) -> Confronto:
     return Confronto("nao_confrontavel", None, alvo.unidade, alvo.periodo_alvo, None, motivo)
 
 
+def _magnitude_alvo(alvo: Alvo) -> Decimal | None:
+    """Uma magnitude positiva de referência do alvo (alvo pontual, ou um dos limites)."""
+    for valor in (alvo.valor_alvo, alvo.valor_min, alvo.valor_max):
+        if valor is not None:
+            return abs(valor)
+    return None
+
+
+def _descasamento_de_escala(alvo: Alvo, valor: Decimal) -> Confronto | None:
+    """Guarda de moeda/escala: só para valores absolutos; None se está tudo bem."""
+    if alvo.unidade not in _UNIDADES_ABSOLUTAS:
+        return None
+    magnitude = _magnitude_alvo(alvo)
+    if magnitude is None or magnitude == 0 or valor == 0:
+        return None
+    razao = max(abs(valor) / magnitude, magnitude / abs(valor))
+    if razao < FATOR_MAGNITUDE_IMPLAUSIVEL:
+        return None
+    return _nao_confrontavel(
+        alvo,
+        f"realizado ({valor}) destoa do alvo (~{magnitude}) por ~{razao.quantize(Decimal('0.1'))}x "
+        "— implausível para um valor absoluto; suspeita de erro de unidade/moeda "
+        "(o alvo pode estar em outra moeda) — requer revisão",
+    )
+
+
 def confrontar(
     alvo: Alvo, series: dict[str, Serie], hoje: date, divergente: bool = False
 ) -> Confronto:
@@ -339,6 +371,9 @@ def confrontar(
                 "período fechado; demonstração ainda dentro do prazo legal de publicação",
             )
         return Confronto("venceu_sem_dado", None, alvo.unidade, alvo.periodo_alvo, None, motivo)
+    descasamento = _descasamento_de_escala(alvo, valor)
+    if descasamento is not None:
+        return descasamento
     status = "cumprida" if _dentro(alvo, valor) else "estourada"
     if alvo.direcao == "alvo":
         assert metodo is not None

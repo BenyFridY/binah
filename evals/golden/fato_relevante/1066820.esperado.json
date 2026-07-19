@@ -1,0 +1,11 @@
+{
+ "tipo_evento": "guidance",
+ "materialidade_nivel": "media",
+ "entidades_obrigatorias": [
+  "Gerdau S.A.",
+  "Metalúrgica Gerdau S.A.",
+  "Conselho de Administração da Gerdau S.A.",
+  "Rafael Dorneles Japur"
+ ],
+ "fonte": "snapshot da produção validada (lote fr-v1/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

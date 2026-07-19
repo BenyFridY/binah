@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "capex",
+ "direcao": "maximo",
+ "valor_alvo": null,
+ "valor_min": null,
+ "valor_max": 6000.0,
+ "unidade": "usd_milhoes",
+ "periodo_alvo": null,
+ "justificativa": "Guidance de CAPEX total abaixo de US$ 6 bilhões, mas sem prazo definido (longo prazo é vago), então periodo_alvo fica nulo.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

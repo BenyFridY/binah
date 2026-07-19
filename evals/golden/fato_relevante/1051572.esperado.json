@@ -1,0 +1,13 @@
+{
+ "tipo_evento": "ma",
+ "materialidade_nivel": "media",
+ "entidades_obrigatorias": [
+  "Orizon Valorização de Resíduos S.A.",
+  "Orizon Meio Ambiente S.A.",
+  "CTR Porto Velho S.A.",
+  "Ecofort Engenharia Ambiental Ltda.",
+  "Leonardo Santos",
+  "CVM"
+ ],
+ "fonte": "snapshot da produção validada (lote fr-v1/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

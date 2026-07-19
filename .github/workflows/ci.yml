@@ -1,5 +1,6 @@
-# CI (§18): lint + tipos + testes. Evals do golden dataset (§7.1) entram como
-# job obrigatório quando o dataset existir (Etapa 6+) — eval falhou, merge bloqueado.
+# CI (§18): lint + tipos + testes. O gate de evals do golden dataset (§7.1) vive
+# em evals.yml (ligado no marco ≥30 casos) — roda os runners de LLM com filtro de
+# path; eval falhou, merge bloqueado.
 name: CI
 
 on:

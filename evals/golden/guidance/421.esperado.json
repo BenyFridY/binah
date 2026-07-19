@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "divida_liquida_pl",
+ "direcao": "alvo",
+ "valor_alvo": 15.0,
+ "valor_min": null,
+ "valor_max": null,
+ "unidade": "pct",
+ "periodo_alvo": null,
+ "justificativa": "A fala indica alavancagem (dívida líquida/PL) em torno de 15% na média, sem prazo declarado, classificada como alvo em percentual do PL.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

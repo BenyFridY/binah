@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "capex",
+ "direcao": "alvo",
+ "valor_alvo": 3600.0,
+ "valor_min": null,
+ "valor_max": null,
+ "unidade": "brl_milhoes",
+ "periodo_alvo": "2026",
+ "justificativa": "Fala declara CapEx total da companhia para 2026 de R$ 3,6 bilhões, valor numérico único e verificável, mapeado como alvo.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

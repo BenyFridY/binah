@@ -1,0 +1,11 @@
+{
+ "conta_mapeavel": "margem_bruta",
+ "direcao": "faixa",
+ "valor_alvo": null,
+ "valor_min": 33.0,
+ "valor_max": 34.0,
+ "unidade": "pct",
+ "periodo_alvo": null,
+ "justificativa": "Fala indica faixa explícita de margem bruta recorrente entre 33% e 34%, sem prazo definido para o alvo.",
+ "fonte": "snapshot da produção validada (lote guidance-v3/claude-sonnet-5); baseline de regressão §7.1, revisável pelo Beny editando este arquivo"
+}

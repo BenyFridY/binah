@@ -209,6 +209,43 @@ def test_capex_real_abaixo_do_teto_cumprida() -> None:
     assert confronto.realizado == Decimal("79.3")  # em milhões
 
 
+def test_capex_realizado_implausivel_suspeita_moeda_nao_confronta() -> None:
+    """A classe do falso-positivo da VALE (§14): a fala transcrita disse
+    'R$ 5,9 bilhões' para um capex que a Vale dá em US$ (realizado real ~R$ 33 bi).
+    Um valor ABSOLUTO que destoa do alvo por >3x é implausível para um miss de
+    guidance — é quase certo erro de escala/moeda; o código NÃO crava 'estourada',
+    marca nao_confrontavel para revisão, em vez de gerar alerta/desconto falso."""
+    # capex_dfc somando -33.390 mi (saída de caixa negativa) → realizado 33.390 mi
+    capex = {(2025, t): Decimal(-8_347_500_000) for t in (1, 2, 3, 4)}
+    alvo = _alvo(
+        conta="capex",
+        direcao="alvo",
+        valor_alvo=Decimal(5900),
+        unidade="brl_milhoes",
+        periodo_alvo="2025",
+    )
+    confronto = confrontar(alvo, {"capex_dfc": capex}, hoje=HOJE)
+    assert confronto.status == "nao_confrontavel"
+    assert confronto.motivo is not None and (
+        "moeda" in confronto.motivo or "unidade" in confronto.motivo
+    )
+
+
+def test_capex_miss_moderado_ainda_estoura() -> None:
+    """A guarda não engole miss real: 2x acima do alvo (dentro do plausível)
+    continua 'estourada' — só o descasamento implausível (>3x) vira revisão."""
+    capex = {(2025, t): Decimal(-2_950_000_000) for t in (1, 2, 3, 4)}  # 11.800 mi ≈ 2x
+    alvo = _alvo(
+        conta="capex",
+        direcao="maximo",
+        valor_max=Decimal(5900),
+        unidade="brl_milhoes",
+        periodo_alvo="2025",
+    )
+    confronto = confrontar(alvo, {"capex_dfc": capex}, hoje=HOJE)
+    assert confronto.status == "estourada"
+
+
 def test_aliquota_real_estoura_o_teto_por_pouco() -> None:
     alvo = _alvo(
         conta="aliquota_efetiva",
