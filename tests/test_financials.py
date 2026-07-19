@@ -202,6 +202,54 @@ def test_derivar_4t_sem_3t_nao_deriva() -> None:
     assert resultado.anomalias > 0
 
 
+def _fluxo(cd_conta: str, ds_conta: str, *, doc_type: str, dt_fim: date, vl: str) -> LinhaFinancial:
+    return LinhaFinancial(
+        codigo_cvm=PETROBRAS,
+        doc_type=doc_type,
+        dt_refer=dt_fim,
+        versao=1,
+        consolidado=True,
+        demonstracao="DFC_MI",
+        moeda="REAL",
+        escala_aplicada=False,
+        dt_ini_exerc=date(2025, 1, 1),
+        dt_fim_exerc=dt_fim,
+        coluna_df=None,
+        cd_conta=cd_conta,
+        ds_conta=ds_conta,
+        vl_conta=Decimal(vl),
+    )
+
+
+def test_derivar_4t_recusa_casamento_com_ds_conta_divergente() -> None:
+    """D1: a CVM renumera a MESMA rubrica entre ITR e DFP ('Dividendos pagos' é
+    6.03.02 no ITR e 6.03.03 na DFP, achado real). Casar por cd_conta e subtrair
+    cego gravaria um 4T LIXO rotulado com o nome certo. Se o cd_conta bate mas o
+    ds_conta diverge, NÃO deriva (conta anomalia); ds_conta igual segue derivando."""
+    dez, setembro = date(2025, 12, 31), date(2025, 9, 30)
+    linhas = [
+        # armadilha: mesmo cd_conta, ds_conta diferente entre DFP e ITR
+        _fluxo("6.03.03", "Dividendos pagos", doc_type="DFP", dt_fim=dez, vl="-1450"),
+        _fluxo(
+            "6.03.03",
+            "Juros sobre capital próprio pagos",
+            doc_type="ITR",
+            dt_fim=setembro,
+            vl="-2900",
+        ),
+        # legítimo: cd_conta E ds_conta iguais → deriva normal (300 = 1000 - 700)
+        _fluxo("6.01.01", "Recebimentos de clientes", doc_type="DFP", dt_fim=dez, vl="1000"),
+        _fluxo("6.01.01", "Recebimentos de clientes", doc_type="ITR", dt_fim=setembro, vl="700"),
+    ]
+    resultado = derivar_4t(linhas)
+    contas = {d.cd_conta for d in resultado.derivadas}
+    assert "6.03.03" not in contas  # a armadilha NÃO vira número
+    assert "6.01.01" in contas  # o casamento legítimo passa
+    legitima = next(d for d in resultado.derivadas if d.cd_conta == "6.01.01")
+    assert legitima.valor == Decimal("300")
+    assert resultado.anomalias >= 1  # a armadilha é contada, nunca muda
+
+
 def test_baixar_financials_retry_404_e_arquivo_ausente() -> None:
     metadado = (FIXTURES / "itr_meta_2025_amostra.csv").read_bytes()
     dre = (FIXTURES / "itr_dre_con_2025_amostra.csv").read_bytes()

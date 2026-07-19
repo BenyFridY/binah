@@ -227,6 +227,11 @@ def _vigentes(linhas: Iterable[LinhaFinancial]) -> list[LinhaFinancial]:
     ]
 
 
+def _norm_conta(ds_conta: str) -> str:
+    """Descrição da conta normalizada p/ comparar ITR vs DFP (espaços/caixa)."""
+    return " ".join(ds_conta.split()).casefold()
+
+
 def derivar_4t(linhas: Iterable[LinhaFinancial]) -> Resultado4T:
     """4T por conta consolidada de fluxo: DFP (anual) - acumulado 3T do ITR (§15.5).
 
@@ -257,9 +262,13 @@ def derivar_4t(linhas: Iterable[LinhaFinancial]) -> Resultado4T:
             if itr.dt_fim_exerc < anual.dt_fim_exerc
         ]
         terceiro_tri = max(candidatos, key=lambda itr: itr.dt_fim_exerc, default=None)
+        # cd_conta igual NÃO garante mesma rubrica: a CVM renumera subitens de
+        # DFC/DVA entre ITR e DFP (§15.5). Sem ds_conta concordante, subtrair
+        # gravaria 4T lixo rotulado certo — melhor não derivar e contar a anomalia.
         if (
             terceiro_tri is None
             or (anual.dt_fim_exerc - terceiro_tri.dt_fim_exerc).days not in _JANELA_3T_DIAS
+            or _norm_conta(terceiro_tri.ds_conta) != _norm_conta(anual.ds_conta)
         ):
             anomalias += 1
             continue
