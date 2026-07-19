@@ -90,17 +90,13 @@ def test_faixa_exige_min_e_max_ordenados() -> None:
 
 def test_minimo_maximo_e_alvo_exigem_o_valor_da_direcao() -> None:
     with pytest.raises(AlvoIncoerente, match="minimo"):
-        validar_coerencia(
-            _resposta(conta_mapeavel="margem_bruta", direcao="minimo", unidade="pct")
-        )
+        validar_coerencia(_resposta(conta_mapeavel="margem_bruta", direcao="minimo", unidade="pct"))
     with pytest.raises(AlvoIncoerente, match="maximo"):
         validar_coerencia(
             _resposta(conta_mapeavel="aliquota_efetiva", direcao="maximo", unidade="pct")
         )
     with pytest.raises(AlvoIncoerente, match="alvo"):
-        validar_coerencia(
-            _resposta(conta_mapeavel="alavancagem", direcao="alvo", unidade="x")
-        )
+        validar_coerencia(_resposta(conta_mapeavel="alavancagem", direcao="alvo", unidade="x"))
 
 
 def test_contas_do_v2_aceitam_e_recusam_unidades() -> None:
@@ -112,9 +108,7 @@ def test_contas_do_v2_aceitam_e_recusam_unidades() -> None:
         _resposta(conta_mapeavel="payout", direcao="minimo", valor_min=25.0, unidade="pct")
     )
     validar_coerencia(
-        _resposta(
-            conta_mapeavel="divida_liquida_pl", direcao="maximo", valor_max=0.5, unidade="x"
-        )
+        _resposta(conta_mapeavel="divida_liquida_pl", direcao="maximo", valor_max=0.5, unidade="x")
     )
     validar_coerencia(
         _resposta(
@@ -317,11 +311,7 @@ def test_job_grava_duas_passadas_por_promessa(banco: sa.Engine) -> None:
         vigencia = versao_pipeline_guidance(MODELO_DUBLE)
         assert {a.versao_pipeline for a in alvos} == {vigencia}
         assert {a.schema_versao for a in alvos} == {SCHEMA_VERSAO_GUIDANCE}
-        capex = [
-            a
-            for a in alvos
-            if ids[a.promise_id] == "capex" and a.passada == 1
-        ]
+        capex = [a for a in alvos if ids[a.promise_id] == "capex" and a.passada == 1]
         assert capex[0].payload["valor_min"] == 140.0
         assert capex[0].payload["periodo_alvo"] == "2023"
         assert capex[0].divergencia is False
@@ -347,9 +337,7 @@ def test_job_marca_divergencia_quando_passadas_discordam(banco: sa.Engine) -> No
         respostas = iter(
             [
                 GuidanceComUso(_resposta(**FAIXA_CAPEX_2023), 500, 60),
-                GuidanceComUso(
-                    _resposta(**{**FAIXA_CAPEX_2023, "periodo_alvo": "2024"}), 500, 60
-                ),
+                GuidanceComUso(_resposta(**{**FAIXA_CAPEX_2023, "periodo_alvo": "2024"}), 500, 60),
             ]
         )
         return lambda: next(respostas)
@@ -378,7 +366,7 @@ def test_falha_vira_carta_dlq_e_promessa_sai_dos_pendentes(banco: sa.Engine) -> 
         banco,
         modelo=MODELO_DUBLE,
         versao_sinais=VERSAO_SINAIS_TESTE,
-        fabrica_chamador=lambda promise_id, conteudo: (lambda: incoerente),
+        fabrica_chamador=lambda promise_id, conteudo: lambda: incoerente,
     )
     assert resultado.estruturadas == 0
     assert resultado.falhas == 2

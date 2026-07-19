@@ -90,9 +90,7 @@ def test_enviar_alertas_marca_enviado_e_e_idempotente(banco: sa.Engine) -> None:
     assert len(enviador.emails) == 1
     assert enviador.emails[0].para == ["beny@example.com"]
     with Session(banco) as sessao:
-        enviado = sessao.execute(
-            sa.select(Alert).where(Alert.referencia == "ok")
-        ).scalar_one()
+        enviado = sessao.execute(sa.select(Alert).where(Alert.referencia == "ok")).scalar_one()
         assert enviado.status == "enviado" and enviado.enviado_em is not None
         assert (
             sessao.execute(
@@ -123,9 +121,7 @@ def test_falha_de_envio_vira_carta_e_mantem_aprovado(banco: sa.Engine) -> None:
         def enviar(self, email: object) -> str:
             raise RuntimeError("provedor fora do ar")
 
-    resultado = executar_envio(
-        banco, EnviadorQuebrado(), de="x@resend.dev", para=["b@example.com"]
-    )
+    resultado = executar_envio(banco, EnviadorQuebrado(), de="x@resend.dev", para=["b@example.com"])
     assert resultado.enviados == 0 and resultado.falhas == 1
     with Session(banco) as sessao:
         recarregado = sessao.get(Alert, alerta_id)
@@ -135,9 +131,7 @@ def test_falha_de_envio_vira_carta_e_mantem_aprovado(banco: sa.Engine) -> None:
         ).scalar_one()
         assert carta.referencia == f"alerta-{alerta_id}" and carta.resolvido_em is None
 
-    resultado2 = executar_envio(
-        banco, EnviadorConsole(), de="x@resend.dev", para=["b@example.com"]
-    )
+    resultado2 = executar_envio(banco, EnviadorConsole(), de="x@resend.dev", para=["b@example.com"])
     assert resultado2.enviados == 1
     with Session(banco) as sessao:
         carta = sessao.execute(

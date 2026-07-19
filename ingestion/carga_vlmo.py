@@ -103,9 +103,7 @@ def parse_consolidado(conteudo: bytes) -> list[LinhaVlmo]:
     linhas: list[LinhaVlmo] = []
     for bruto in leitor:
         hash_linha = hashlib.sha256(
-            ";".join((bruto.get(campo) or "") for campo in leitor.fieldnames or []).encode(
-                "utf-8"
-            )
+            ";".join((bruto.get(campo) or "") for campo in leitor.fieldnames or []).encode("utf-8")
         ).hexdigest()
         linhas.append(
             LinhaVlmo(
@@ -174,9 +172,7 @@ def executar_carga_vlmo(
         with Session(engine) as sessao:
             company_por_cnpj = {
                 cnpj: company_id
-                for cnpj, company_id in sessao.execute(
-                    sa.select(Company.cnpj, Company.id)
-                ).all()
+                for cnpj, company_id in sessao.execute(sa.select(Company.cnpj, Company.id)).all()
             }
 
         gravadas = 0
@@ -200,9 +196,7 @@ def executar_carga_vlmo(
                         if company_id is None:
                             fora += 1
                             continue
-                        entrega = entregas.get(
-                            (linha.cnpj, linha.data_referencia, linha.versao)
-                        )
+                        entrega = entregas.get((linha.cnpj, linha.data_referencia, linha.versao))
                         criada = sessao.execute(
                             insert(InsiderMove)
                             .values(

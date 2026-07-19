@@ -612,7 +612,8 @@ def test_cobertura_declara_pilares_sem_calls(banco: sa.Engine) -> None:
         company_id, _ = _empresa(sessao)
         company = sessao.get(Company, company_id)
         assert company is not None
-        assert calcular_placar(descontos_da_empresa(sessao, company, versoes, hoje=HOJE)).valor == 100
+        placar = calcular_placar(descontos_da_empresa(sessao, company, versoes, hoje=HOJE))
+        assert placar.valor == 100
         cobertura = {pilar.pilar: pilar for pilar in cobertura_da_empresa(sessao, company, versoes)}
     assert cobertura["insider"].avaliavel is True
     assert cobertura["fato_relevante"].avaliavel is True

@@ -84,9 +84,10 @@ def test_carga_grava_universo_e_benchmark_sem_company_id(banco: sa.Engine) -> No
     assert resultado.falhas == 0
 
     with Session(banco) as sessao:
-        assert sessao.execute(
-            sa.select(sa.func.count()).select_from(Price)
-        ).scalar_one() == (len(tickers) + 1) * 15
+        assert (
+            sessao.execute(sa.select(sa.func.count()).select_from(Price)).scalar_one()
+            == (len(tickers) + 1) * 15
+        )
         petrobras = sessao.execute(
             sa.select(Price).where(Price.simbolo == "PETR4").limit(1)
         ).scalar_one()

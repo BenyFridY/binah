@@ -167,8 +167,12 @@ def baixar_pacotes_fre(
     with Session(engine) as sessao:
         pendentes = sessao.execute(
             sa.select(
-                FreDoc.id, FreDoc.id_doc, FreDoc.dt_refer, FreDoc.link_download,
-                FreDoc.versao, FreDoc.company_id,
+                FreDoc.id,
+                FreDoc.id_doc,
+                FreDoc.dt_refer,
+                FreDoc.link_download,
+                FreDoc.versao,
+                FreDoc.company_id,
             )
             .join(Company, Company.id == FreDoc.company_id)
             .where(Company.codigo_cvm.in_(codigos_cvm), FreDoc.status.in_(statuses))

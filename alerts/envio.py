@@ -39,9 +39,7 @@ class Enviador(Protocol):
         ...
 
 
-def render_email(
-    alerta: Alert, *, nome_empresa: str, feedback_base_url: str | None
-) -> EmailAlerta:
+def render_email(alerta: Alert, *, nome_empresa: str, feedback_base_url: str | None) -> EmailAlerta:
     """Monta o e-mail §16.2 a partir do alerta (determinístico, sem banco)."""
     assunto = f"[Binah] {alerta.titulo}"
 

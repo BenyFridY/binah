@@ -145,7 +145,7 @@ def test_saude_lista_reguas_e_empresas_do_universo(banco: sa.Engine) -> None:
 
 
 def test_saude_expoe_cobertura_real_e_empresas_marcam_tem_calls(banco: sa.Engine) -> None:
-    """"Temos todas as empresas? Todas as fontes?" se responde NA interface,
+    """ "Temos todas as empresas? Todas as fontes?" se responde NA interface,
     com contagens vindas do banco — nunca prosa estática que envelhece."""
     from decimal import Decimal
 
@@ -464,8 +464,13 @@ def test_guidance_datada_com_prazo_vencido_e_encerrada_nao_conta_como_viva(
         for periodo in ("2020T3", "2025T4"):
             sessao.add(
                 PromiseStatus(
-                    promise_id=p.id, periodo=periodo, status="pendente", detalhe=None,
-                    vigente=True, versao_pipeline=VERSAO_SINAIS_ATUAL, criado_em=AGORA,
+                    promise_id=p.id,
+                    periodo=periodo,
+                    status="pendente",
+                    detalhe=None,
+                    vigente=True,
+                    versao_pipeline=VERSAO_SINAIS_ATUAL,
+                    criado_em=AGORA,
                 )
             )
 
@@ -641,48 +646,84 @@ def test_red_flag_de_fre_ganha_manchete_com_titulo_e_o_que_mudou(banco: sa.Engin
     with Session(banco) as sessao, sessao.begin():
         company_id, codigo = _empresa(sessao)
         doc_a = FreDoc(
-            company_id=company_id, dt_refer=date(2023, 12, 31), versao=1, id_doc=990023,
+            company_id=company_id,
+            dt_refer=date(2023, 12, 31),
+            versao=1,
+            id_doc=990023,
             dt_receb=datetime(2025, 5, 1, 12, 0, tzinfo=UTC),
-            link_download="https://www.rad.cvm.gov.br/fre?d=990023", status="parseado",
+            link_download="https://www.rad.cvm.gov.br/fre?d=990023",
+            status="parseado",
             criado_em=AGORA,
         )
         doc_b = FreDoc(
-            company_id=company_id, dt_refer=date(2024, 12, 31), versao=1, id_doc=990024,
+            company_id=company_id,
+            dt_refer=date(2024, 12, 31),
+            versao=1,
+            id_doc=990024,
             dt_receb=datetime(2026, 5, 1, 12, 0, tzinfo=UTC),
-            link_download="https://www.rad.cvm.gov.br/fre?d=990024", status="parseado",
+            link_download="https://www.rad.cvm.gov.br/fre?d=990024",
+            status="parseado",
             criado_em=AGORA,
         )
         sessao.add_all([doc_a, doc_b])
         sessao.flush()
         fator = FreFator(
-            fre_doc_id=doc_b.id, secao="4.1", bucket="fator",
-            categoria="Riscos de mercado", titulo="Endividamento e alavancagem",
+            fre_doc_id=doc_b.id,
+            secao="4.1",
+            bucket="fator",
+            categoria="Riscos de mercado",
+            titulo="Endividamento e alavancagem",
             corpo="A companhia possui endividamento relevante...",
-            hash="h" * 40, hash_mascarado=hash16 + "0" * 24, ordem=3,
-            offset_inicio=0, offset_fim=100, parser_versao="p1", criado_em=AGORA,
+            hash="h" * 40,
+            hash_mascarado=hash16 + "0" * 24,
+            ordem=3,
+            offset_inicio=0,
+            offset_fim=100,
+            parser_versao="p1",
+            criado_em=AGORA,
         )
         sessao.add(fator)
         sessao.flush()
         par = FreParDiff(
-            company_id=company_id, ano_a=2023, ano_b=2024,
-            fre_doc_a_id=doc_a.id, fre_doc_b_id=doc_b.id, versao_a=1, versao_b=1,
-            parser_versao="p1", matcher_versao="m1", status="ok",
-            vigente=True, versao_pipeline=VERSAO_DIFF_ATUAL, criado_em=AGORA,
+            company_id=company_id,
+            ano_a=2023,
+            ano_b=2024,
+            fre_doc_a_id=doc_a.id,
+            fre_doc_b_id=doc_b.id,
+            versao_a=1,
+            versao_b=1,
+            parser_versao="p1",
+            matcher_versao="m1",
+            status="ok",
+            vigente=True,
+            versao_pipeline=VERSAO_DIFF_ATUAL,
+            criado_em=AGORA,
         )
         sessao.add(par)
         sessao.flush()
         sessao.add(
             FreFatorCasamento(
-                par_id=par.id, fator_b_id=fator.id, status="novo", mudanca_categoria=False,
-                vigente=True, criado_em=AGORA,
+                par_id=par.id,
+                fator_b_id=fator.id,
+                status="novo",
+                mudanca_categoria=False,
+                vigente=True,
+                criado_em=AGORA,
             )
         )
         sessao.add(
             RedFlag(
-                company_id=company_id, tipo="mudanca_fator_risco", severidade="media",
-                fre_doc_origem_id=doc_b.id, trecho="a companhia possui endividamento relevante…",
-                referencia=f"2023->2024:{hash16}", ativa=True, periodo_abertura="2024",
-                vigente=True, versao_pipeline=VERSAO_DIFF_ATUAL, criado_em=AGORA,
+                company_id=company_id,
+                tipo="mudanca_fator_risco",
+                severidade="media",
+                fre_doc_origem_id=doc_b.id,
+                trecho="a companhia possui endividamento relevante…",
+                referencia=f"2023->2024:{hash16}",
+                ativa=True,
+                periodo_abertura="2024",
+                vigente=True,
+                versao_pipeline=VERSAO_DIFF_ATUAL,
+                criado_em=AGORA,
             )
         )
 

@@ -100,8 +100,7 @@ def test_carga_grava_universo_conta_fora_e_e_idempotente(banco: sa.Engine) -> No
     assert de_novo.gravadas == 0  # nada novo — idempotente por conteúdo
     with Session(banco) as sessao:
         assert (
-            sessao.execute(sa.select(sa.func.count()).select_from(InsiderMove)).scalar_one()
-            == 119
+            sessao.execute(sa.select(sa.func.count()).select_from(InsiderMove)).scalar_one() == 119
         )
 
 
@@ -132,7 +131,11 @@ def test_reapresentacao_convive_versoes_no_banco(banco: sa.Engine) -> None:
                 )
             )
     with Session(banco) as sessao:
-        versoes = sessao.execute(
-            sa.select(InsiderMove.versao).where(InsiderMove.data_referencia == date(2026, 3, 1))
-        ).scalars().all()
+        versoes = (
+            sessao.execute(
+                sa.select(InsiderMove.versao).where(InsiderMove.data_referencia == date(2026, 3, 1))
+            )
+            .scalars()
+            .all()
+        )
         assert sorted(versoes) == [1, 2]  # nada é deletado; a LEITURA escolhe a última

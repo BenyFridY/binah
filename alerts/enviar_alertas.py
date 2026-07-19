@@ -41,12 +41,16 @@ def executar_envio(
 ) -> ResultadoEnvio:
     with registrar_execucao(engine, JOB_ENVIO) as execucao:
         with Session(engine) as sessao:
-            pendentes = sessao.execute(
-                sa.select(Alert.id)
-                .where(Alert.status == "aprovado")
-                .order_by(Alert.id)
-                .limit(limite)
-            ).scalars().all()
+            pendentes = (
+                sessao.execute(
+                    sa.select(Alert.id)
+                    .where(Alert.status == "aprovado")
+                    .order_by(Alert.id)
+                    .limit(limite)
+                )
+                .scalars()
+                .all()
+            )
 
         enviados = 0
         falhas: dict[str, str] = {}
@@ -97,9 +101,7 @@ def main() -> int:
     if not settings.alerts_email_para:
         raise SystemExit("ALERTS_EMAIL_PARA ausente no .env — sem destinatário não há envio")
     enviador: Enviador = (
-        EnviadorResend(settings.resend_api_key)
-        if settings.resend_api_key
-        else EnviadorConsole()
+        EnviadorResend(settings.resend_api_key) if settings.resend_api_key else EnviadorConsole()
     )
     engine = sa.create_engine(settings.database_url)
     resultado = executar_envio(

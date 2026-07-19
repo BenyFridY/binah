@@ -210,9 +210,7 @@ def _fabrica_producao(
         base = chamador_api(cliente, modelo, conteudo)
 
         def chamar() -> GuidanceComUso:
-            with observabilidade.geracao(
-                f"guidance/{promise_id}", modelo, conteudo
-            ) as geracao:
+            with observabilidade.geracao(f"guidance/{promise_id}", modelo, conteudo) as geracao:
                 resposta = base()
                 geracao.update(
                     output=resposta.resposta.model_dump(mode="json"),

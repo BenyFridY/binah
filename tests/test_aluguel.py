@@ -125,9 +125,7 @@ def test_falha_de_um_dia_vira_carta_dlq_e_nao_derruba_o_lote(banco: sa.Engine) -
             raise RuntimeError("HTTP 500 da B3")
         return _baixar_fixture(dia, pagina)
 
-    resultado = executar_carga(
-        banco, baixar=baixar_quebrando, de=date(2026, 7, 14), ate=DIA
-    )
+    resultado = executar_carga(banco, baixar=baixar_quebrando, de=date(2026, 7, 14), ate=DIA)
     assert resultado.falhas == 1
     assert resultado.gravadas == 4  # o dia bom entrou mesmo com o dia ruim quebrado
     with Session(banco) as sessao:
@@ -164,9 +162,11 @@ def test_endpoint_aluguel_series_e_derivadas(banco: sa.Engine) -> None:
 
     agora = datetime(2026, 7, 17, 12, 0, tzinfo=UTC)
     with Session(banco) as sessao, sessao.begin():
-        empresa = sessao.execute(
-            sa.select(Company).where(Company.nome_pregao.ilike("%PETRO%"))
-        ).scalars().first()
+        empresa = (
+            sessao.execute(sa.select(Company).where(Company.nome_pregao.ilike("%PETRO%")))
+            .scalars()
+            .first()
+        )
         assert empresa is not None
         codigo = empresa.codigo_cvm
         for dia, saldo, brl in (

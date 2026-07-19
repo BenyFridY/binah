@@ -69,7 +69,11 @@ def test_resumo_mensal_pct_do_saldo_e_regua_conferidos_a_mao(banco: sa.Engine) -
         # fev: saldo 10.000, vende 2.500 (25%) → relevante (limiar 20% ≈ P90)
         _mov(sessao, empresa_id, mes=fev, tipo="Saldo Inicial", quantidade="10000")
         _mov(
-            sessao, empresa_id, mes=fev, tipo="Venda", quantidade="2500",
+            sessao,
+            empresa_id,
+            mes=fev,
+            tipo="Venda",
+            quantidade="2500",
             entrega=date(2026, 3, 10),
         )
         # opção NÃO entra na régua (só Ações)
@@ -120,8 +124,12 @@ def test_endpoint_insiders_com_achado_dizer_fazer(banco: sa.Engine) -> None:
         for empresa in (com_call, sem_call):
             _mov(sessao, empresa.id, mes=date(2026, 2, 1), tipo="Saldo Inicial", quantidade="1000")
             _mov(
-                sessao, empresa.id, mes=date(2026, 2, 1), tipo="Venda à vista",
-                quantidade="400", entrega=date(2026, 3, 10),
+                sessao,
+                empresa.id,
+                mes=date(2026, 2, 1),
+                tipo="Venda à vista",
+                quantidade="400",
+                entrega=date(2026, 3, 10),
             )
         ma = MediaAsset(
             company_id=com_call.id,
@@ -190,8 +198,12 @@ def test_eventos_insider_para_estudo_ancorados_na_entrega(banco: sa.Engine) -> N
         empresa_id = empresa.id
         _mov(sessao, empresa_id, mes=date(2026, 2, 1), tipo="Saldo Inicial", quantidade="1000")
         _mov(
-            sessao, empresa_id, mes=date(2026, 2, 1), tipo="Venda à vista",
-            quantidade="500", entrega=date(2026, 3, 10),
+            sessao,
+            empresa_id,
+            mes=date(2026, 2, 1),
+            tipo="Venda à vista",
+            quantidade="500",
+            entrega=date(2026, 3, 10),
         )
         # relevante mas SEM data de entrega → não vira evento (contado pelo estudo)
         _mov(sessao, empresa_id, mes=date(2026, 5, 1), tipo="Saldo Inicial", quantidade="1000")

@@ -333,14 +333,18 @@ def _confrontos_por_promessa(
 
     if not versoes.guidance or not promise_ids:
         return {}
-    alvos = sessao.execute(
-        sa.select(PromiseTarget).where(
-            PromiseTarget.promise_id.in_(promise_ids),
-            PromiseTarget.schema_versao == SCHEMA_VERSAO_GUIDANCE,
-            PromiseTarget.versao_pipeline == versoes.guidance,
-            PromiseTarget.passada == 1,
+    alvos = (
+        sessao.execute(
+            sa.select(PromiseTarget).where(
+                PromiseTarget.promise_id.in_(promise_ids),
+                PromiseTarget.schema_versao == SCHEMA_VERSAO_GUIDANCE,
+                PromiseTarget.versao_pipeline == versoes.guidance,
+                PromiseTarget.passada == 1,
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     if not alvos:
         return {}
     series = coletar_series(sessao, company.id)
@@ -464,25 +468,33 @@ def _resumo_fator_risco(sessao: Session, company_id: int, referencia: str) -> st
     _, _, hash16 = referencia.partition(":")
     if not hash16:
         return None
-    fator = sessao.execute(
-        sa.select(FreFator)
-        .join(FreDoc, FreDoc.id == FreFator.fre_doc_id)
-        .where(
-            FreDoc.company_id == company_id,
-            FreFator.hash_mascarado.like(f"{hash16}%"),
+    fator = (
+        sessao.execute(
+            sa.select(FreFator)
+            .join(FreDoc, FreDoc.id == FreFator.fre_doc_id)
+            .where(
+                FreDoc.company_id == company_id,
+                FreFator.hash_mascarado.like(f"{hash16}%"),
+            )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     if fator is None or not fator.titulo:
         return None
     titulo = " ".join(fator.titulo.split())
-    status = sessao.execute(
-        sa.select(FreFatorCasamento.status).where(
-            sa.or_(
-                FreFatorCasamento.fator_a_id == fator.id,
-                FreFatorCasamento.fator_b_id == fator.id,
+    status = (
+        sessao.execute(
+            sa.select(FreFatorCasamento.status).where(
+                sa.or_(
+                    FreFatorCasamento.fator_a_id == fator.id,
+                    FreFatorCasamento.fator_b_id == fator.id,
+                )
             )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     verbo = _VERBO_FATOR.get(status or "", "alterado")
     return f"Fator de risco {verbo}: {titulo}"
 
@@ -717,9 +729,7 @@ def cabecalho(
         fim = _prazo_fim(prazo, origem)
         return fim is None or fim >= hoje - timedelta(days=GRACA_PRAZO_DIAS)
 
-    contagens["promessas_vivas"] = sum(
-        1 for pid, ultima in mencoes.items() if _viva(pid, ultima)
-    )
+    contagens["promessas_vivas"] = sum(1 for pid, ultima in mencoes.items() if _viva(pid, ultima))
     simbolos = (
         sessao.execute(
             sa.select(CompanyAlias.valor)

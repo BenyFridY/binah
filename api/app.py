@@ -202,9 +202,7 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
 
         dia = date.fromisoformat(data) if data else datetime.now(tz=FUSO_SP).date()
         with Session(engine) as sessao:
-            carteira = sessao.execute(
-                sa.select(Portfolio).order_by(Portfolio.id)
-            ).scalars().first()
+            carteira = sessao.execute(sa.select(Portfolio).order_by(Portfolio.id)).scalars().first()
         if carteira is None:
             raise HTTPException(status_code=404, detail="nenhuma carteira — rode o seed")
         briefing = montar_briefing(
