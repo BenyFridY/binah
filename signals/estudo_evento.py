@@ -21,6 +21,7 @@ Uso: uv run python -m signals.estudo_evento  (custo de LLM: zero)
 """
 
 from collections import Counter
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -39,15 +40,25 @@ from alerts.regras import (
     candidatos_tom_drift,
 )
 from core.config import Settings
-from core.models import MediaAsset, Price, Transcript
+from core.models import Company, DebentureQuote, LendingPosition, MediaAsset, Price, Transcript
 from ingestion.carga_precos import BENCHMARK
 from ingestion.pipeline import registrar_execucao
+from signals.aluguel import series_aluguel, variacao_pct
+from signals.debentures import familia_do_indice, series_debentures, variacao_bps
 from signals.identidade import carregar_seed_speakers
 
 JOB_ESTUDO = "estudo_evento"
 JANELAS: tuple[tuple[int, int], ...] = ((1, 1), (1, 5), (1, 20), (1, 60))
 PRE_JANELA = (-5, -1)
 FUSO_SP = ZoneInfo("America/Sao_Paulo")
+
+# Régua v0 dos sinais de mercado (aprovada pelo Beny 2026-07-19; medir antes de
+# pesar). O "evento" é o cruzamento datado da alta sobre LOOKBACK_MERCADO
+# pregões — o lookback é o que torna a régua "na janela" dateável point-in-time.
+LOOKBACK_MERCADO = 5  # uma semana de pregões
+LIMIAR_SHORT_PCT = Decimal(30)  # saldo de aluguel em aberto (linha Total)
+LIMIAR_SPREAD_BPS = Decimal(50)  # taxa indicativa DI+ (a taxa É o spread)
+FAMILIA_SPREAD = "DI+"
 
 
 @dataclass(frozen=True)
@@ -140,6 +151,32 @@ def escolher_simbolo(series: dict[str, Serie]) -> str:
     return min(series, key=lambda s: (-mediana_de_volume(s), s))
 
 
+def detectar_cruzamentos(
+    valores: Sequence[Decimal],
+    *,
+    medir: Callable[[list[Decimal]], Decimal | None],
+    limiar: Decimal,
+    lookback: int,
+) -> list[int]:
+    """Índices em que a medida da janela [i-lookback, i] cruza `limiar` de baixo
+    para cima (rising edge). Um evento por EPISÓDIO: dispara ao cruzar e só
+    re-arma quando a medida da janela volta abaixo do limiar — evita N inflado
+    por dias correlacionados de uma mesma alta. Janela sem medida (base zero ou
+    curta) não altera o estado de armado."""
+    indices: list[int] = []
+    armado = True
+    for i in range(lookback, len(valores)):
+        medida = medir(list(valores[i - lookback : i + 1]))
+        if medida is None:
+            continue
+        if armado and medida >= limiar:
+            indices.append(i)
+            armado = False
+        elif not armado and medida < limiar:
+            armado = True
+    return indices
+
+
 # ---------------------------------------------------------------------------
 # montagem sobre o banco
 # ---------------------------------------------------------------------------
@@ -153,6 +190,18 @@ class _Evento:
     codigo_cvm: int
     empresa: str
     ancora: date
+
+
+@dataclass(frozen=True)
+class EventoMercado:
+    """Cruzamento de régua de short/crédito, ancorado no dia em que o mercado
+    pôde ver o nível elevado (point-in-time)."""
+
+    company_id: int
+    codigo_cvm: int
+    ancora: date
+    referencia: str  # ticker (short) ou código do papel (crédito)
+    magnitude: Decimal  # variação no cruzamento (% no short, bps no crédito)
 
 
 def _carregar_series(sessao: Session) -> tuple[dict[int, tuple[str, Serie]], Serie | None]:
@@ -177,6 +226,80 @@ def _carregar_series(sessao: Session) -> tuple[dict[int, tuple[str, Serie]], Ser
         simbolo = escolher_simbolo(series)
         por_empresa[company_id] = (simbolo, series[simbolo])
     return por_empresa, ibov
+
+
+def _codigos_cvm(sessao: Session) -> dict[int, int]:
+    return {
+        company_id: codigo
+        for company_id, codigo in sessao.execute(sa.select(Company.id, Company.codigo_cvm)).all()
+    }
+
+
+def eventos_short_spike(
+    sessao: Session, *, limiar: Decimal = LIMIAR_SHORT_PCT, lookback: int = LOOKBACK_MERCADO
+) -> tuple[list[EventoMercado], int]:
+    """Picos de aluguel em aberto (linha Total) de TODO o universo: alta do saldo
+    que cruza `limiar` sobre `lookback` pregões. Série curta demais para o
+    lookback é CONTADA (o problema de N do short, honesto), nunca muda."""
+    codigos = _codigos_cvm(sessao)
+    company_ids = sessao.execute(sa.select(LendingPosition.company_id).distinct()).scalars().all()
+    eventos: list[EventoMercado] = []
+    serie_curta = 0
+    for company_id in company_ids:
+        for serie in series_aluguel(sessao, company_id):
+            valores = [ponto.saldo_quantidade for ponto in serie.pontos]
+            datas = [ponto.data for ponto in serie.pontos]
+            if len(valores) <= lookback:
+                serie_curta += 1
+                continue
+            for i in detectar_cruzamentos(
+                valores, medir=variacao_pct, limiar=limiar, lookback=lookback
+            ):
+                magnitude = variacao_pct(valores[i - lookback : i + 1])
+                assert magnitude is not None  # o cruzamento garante medida >= limiar
+                eventos.append(
+                    EventoMercado(
+                        company_id, codigos[company_id], datas[i], serie.ticker, magnitude
+                    )
+                )
+    return eventos, serie_curta
+
+
+def eventos_spread_widening(
+    sessao: Session,
+    *,
+    limiar: Decimal = LIMIAR_SPREAD_BPS,
+    lookback: int = LOOKBACK_MERCADO,
+    familia: str = FAMILIA_SPREAD,
+) -> tuple[list[EventoMercado], int]:
+    """Aberturas de spread de crédito de TODO o universo: só a família onde a
+    taxa É o spread (DI+); IPCA+/prefixado ficam fora (§14, nunca mistura). Alta
+    da taxa indicativa que cruza `limiar` bps sobre `lookback` pregões. Papel
+    curto demais para o lookback é contado."""
+    codigos = _codigos_cvm(sessao)
+    company_ids = sessao.execute(sa.select(DebentureQuote.company_id).distinct()).scalars().all()
+    eventos: list[EventoMercado] = []
+    serie_curta = 0
+    for company_id in company_ids:
+        for serie in series_debentures(sessao, company_id):
+            if familia_do_indice(serie.indice) != familia:
+                continue
+            valores = [ponto.taxa for ponto in serie.pontos]
+            datas = [ponto.data for ponto in serie.pontos]
+            if len(valores) <= lookback:
+                serie_curta += 1
+                continue
+            for i in detectar_cruzamentos(
+                valores, medir=variacao_bps, limiar=limiar, lookback=lookback
+            ):
+                magnitude = variacao_bps(valores[i - lookback : i + 1])
+                assert magnitude is not None
+                eventos.append(
+                    EventoMercado(
+                        company_id, codigos[company_id], datas[i], serie.codigo, magnitude
+                    )
+                )
+    return eventos, serie_curta
 
 
 def _eventos_dos_sinais(sessao: Session, versoes: Versoes) -> tuple[list[_Evento], Counter[str]]:
@@ -248,6 +371,36 @@ def _eventos_dos_sinais(sessao: Session, versoes: Versoes) -> tuple[list[_Evento
                 codigo_cvm=candidato.codigo_cvm,
                 empresa="",
                 ancora=max(validas),
+            )
+        )
+
+    spikes, curta_short = eventos_short_spike(sessao)
+    if curta_short:
+        excluidos["aluguel_pico_relevante:serie_curta"] = curta_short
+    for spike in spikes:
+        eventos.append(
+            _Evento(
+                tipo="aluguel_pico_relevante",
+                severidade="regua-v0",
+                company_id=spike.company_id,
+                codigo_cvm=spike.codigo_cvm,
+                empresa="",
+                ancora=spike.ancora,
+            )
+        )
+
+    aberturas, curta_credito = eventos_spread_widening(sessao)
+    if curta_credito:
+        excluidos["spread_credito_abertura:serie_curta"] = curta_credito
+    for abertura in aberturas:
+        eventos.append(
+            _Evento(
+                tipo="spread_credito_abertura",
+                severidade="regua-v0",
+                company_id=abertura.company_id,
+                codigo_cvm=abertura.codigo_cvm,
+                empresa="",
+                ancora=abertura.ancora,
             )
         )
     return eventos, excluidos
@@ -336,9 +489,17 @@ def render_relatorio(relatorio: Relatorio) -> str:
         "trimestral). Isto valida DIREÇÃO — não é backtest de estratégia e não há "
         "teste de significância.",
         "",
+        "**Clustering por emissor:** sinais de mercado contam por SÉRIE — ticker no "
+        "short, papel no crédito. Vários papéis de um mesmo emissor viram vários "
+        "eventos correlacionados; leia o N ao lado das empresas distintas do grupo.",
+        "",
     ]
     for (tipo, severidade), linhas in sorted(grupos.items()):
-        partes.append(f"## {tipo} · severidade {severidade} (N={len(linhas)})")
+        emissores = len({linha.codigo_cvm for linha in linhas})
+        rotulo_emp = "empresa" if emissores == 1 else "empresas"
+        partes.append(
+            f"## {tipo} · severidade {severidade} (N={len(linhas)} · {emissores} {rotulo_emp})"
+        )
         partes.append("")
         partes.append("| janela | N | CAR médio | CAR mediano | % negativo |")
         partes.append("|---|---|---|---|---|")
