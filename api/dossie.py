@@ -132,6 +132,18 @@ def _linhas_tom(sessao: Session, company_id: int, versao_fonte: str) -> list[Any
     )
 
 
+def estado_tom(sessao: Session, company: Company, versoes: Versoes, seed: SeedSpeakers) -> str:
+    """Estado do monitoramento de tom (ok | em_formacao | degradado) — a MESMA
+    leitura que o dossiê expõe, para a cobertura do placar não afirmar prontidão
+    que o baseline não tem (§7.7)."""
+    linhas = _linhas_tom(sessao, company.id, versoes.fonte)
+    identidades = canonicalizar(
+        sorted({linha[0].speaker for linha in linhas}), seed.get(company.codigo_cvm, {})
+    )
+    pontos, _quarentenas, _discrepancias = montar_pontos_tom(linhas, identidades)
+    return estado_da_serie(pontos)
+
+
 def serie_de_tom(
     sessao: Session, company: Company, versoes: Versoes, seed: SeedSpeakers
 ) -> esquemas.SerieTom:

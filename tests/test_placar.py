@@ -28,6 +28,7 @@ from core.models import (
     PromiseTarget,
     RedFlag,
     ToneDrift,
+    ToneScore,
     Transcript,
 )
 from extraction.fato_relevante import SCHEMA_TYPE_FR, SCHEMA_VERSAO_FR
@@ -127,6 +128,27 @@ def _call(sessao: Session, company_id: int, *, titulo: str, url: str) -> int:
     sessao.add(t)
     sessao.flush()
     return t.id
+
+
+def _tone(sessao: Session, company_id: int, transcript_id: int, speaker: str) -> None:
+    sessao.add(
+        ToneScore(
+            company_id=company_id,
+            transcript_id=transcript_id,
+            speaker=speaker,
+            event_type="tri",
+            dim_confianca=4,
+            dim_hedging=2,
+            dim_evasao=2,
+            dim_especificidade=4,
+            incerto=False,
+            fonte_degradada=False,
+            versao_pipeline=VERSAO_FONTE_PADRAO,
+            data_evento=None,
+            data_entrega=AGORA,
+            criado_em=AGORA,
+        )
+    )
 
 
 def _drift(
@@ -620,6 +642,41 @@ def test_cobertura_declara_pilares_sem_calls(banco: sa.Engine) -> None:
     for pilar in ("tom", "promessa", "guidance"):
         assert cobertura[pilar].avaliavel is False
         assert cobertura[pilar].motivo  # o porquê é dito, nunca mudo
+
+
+def test_cobertura_exige_baseline_de_calls_para_tom_e_promessa(banco: sa.Engine) -> None:
+    """S1: 1 call NÃO torna tom/promessa avaliáveis. O drift precisa de baseline
+    de 5 calls/speaker e o abandono de ~5 calls — a cobertura tem que refletir a
+    prontidão REAL do sinal, não a mera existência de um transcript."""
+    from alerts.gerar_alertas import versoes_padrao
+    from api.placar import cobertura_da_empresa
+    from core.config import Settings
+
+    versoes = versoes_padrao(Settings().extraction_modelo)
+    periodos = ["3T24", "4T24", "1T25", "2T25", "3T25"]
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id, _ = _empresa(sessao)
+        for periodo in periodos[:4]:  # 4 calls: raso demais para tom E promessa
+            tid = _call(sessao, company_id, titulo=periodo, url=f"https://y/{periodo}")
+            _tone(sessao, company_id, tid, "Paulo Sousa")
+    with Session(banco) as sessao:
+        company = sessao.get(Company, company_id)
+        assert company is not None
+        cob = {p.pilar: p for p in cobertura_da_empresa(sessao, company, versoes)}
+    assert cob["tom"].avaliavel is False
+    assert cob["promessa"].avaliavel is False
+    assert cob["tom"].motivo and cob["promessa"].motivo
+
+    with Session(banco) as sessao, sessao.begin():
+        tid = _call(sessao, company_id, titulo=periodos[4], url="https://y/q5")
+        _tone(sessao, company_id, tid, "Paulo Sousa")
+    with Session(banco) as sessao:
+        company = sessao.get(Company, company_id)
+        assert company is not None
+        cob = {p.pilar: p for p in cobertura_da_empresa(sessao, company, versoes)}
+    assert cob["tom"].avaliavel is True  # 5 calls/speaker → estado "ok"
+    assert cob["promessa"].avaliavel is True  # 5 calls → abandono é detectável
 
 
 def test_endpoint_placar_e_ranking(banco: sa.Engine) -> None:

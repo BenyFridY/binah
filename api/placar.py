@@ -28,6 +28,7 @@ from core.models import (
 )
 from extraction.fato_relevante import SCHEMA_TYPE_FR
 from extraction.guidance import SCHEMA_VERSAO_GUIDANCE
+from signals.identidade import carregar_seed_speakers
 from signals.insiders import resumo_insiders
 from signals.placar import (
     CAP_FR_MATERIAIS,
@@ -43,6 +44,7 @@ from signals.placar import (
     Desconto,
     calcular_placar,
 )
+from signals.promessas import AUSENCIAS_ABANDONO, MINIMO_PERIODOS_CITADA
 
 _DIMENSAO_HUMANA = {
     "confianca": "confiança",
@@ -298,6 +300,26 @@ def _descontos_fatos_relevantes(
 
 
 _SEM_CALLS = "sem calls analisadas — a cobertura profunda cresce com o corpus"
+_TOM_RASO = "série de tom ainda em formação — baseline insuficiente para veredito"
+_PROMESSA_RASA = "poucas calls para detectar promessa abandonada — histórico curto"
+# abandono exige a promessa citada N vezes e depois ausente M — sem esse fundo de
+# calls o pilar não pode ser avaliado (§7.7); alinhado à régua de signals/promessas
+_MINIMO_CALLS_PROMESSA = MINIMO_PERIODOS_CITADA + AUSENCIAS_ABANDONO
+
+
+def _tem_drift_confirmado(sessao: Session, company: Company, versoes: Versoes) -> bool:
+    return bool(
+        sessao.execute(
+            sa.select(
+                sa.exists().where(
+                    ToneDrift.company_id == company.id,
+                    ToneDrift.confirmado.is_(True),
+                    ToneDrift.vigente.is_(True),
+                    ToneDrift.versao_pipeline == versoes.sinais,
+                )
+            )
+        ).scalar_one()
+    )
 
 
 def cobertura_da_empresa(
@@ -310,16 +332,18 @@ def cobertura_da_empresa(
     Insider, fato relevante e diff de FRE são de universo (todos têm CVM); tom e
     promessa dependem de call analisada; guidance depende de alvo estruturado.
     """
-    tem_calls = bool(
-        sessao.execute(
-            sa.select(
-                sa.exists().where(
-                    Transcript.media_asset_id == MediaAsset.id,
-                    MediaAsset.company_id == company.id,
-                )
-            )
-        ).scalar_one()
-    )
+    n_calls = sessao.execute(
+        sa.select(sa.func.count(sa.distinct(Transcript.media_asset_id)))
+        .join(MediaAsset, MediaAsset.id == Transcript.media_asset_id)
+        .where(MediaAsset.company_id == company.id)
+    ).scalar_one()
+    # tom é avaliável quando a série tem baseline p/ veredito (§7.7) OU já produziu
+    # um drift confirmado (prova de que foi avaliado); promessa quando há calls
+    # suficientes p/ o abandono ser detectável. Existir 1 transcript NÃO basta.
+    tom_ok = dossie.estado_tom(
+        sessao, company, versoes, carregar_seed_speakers()[1]
+    ) == "ok" or _tem_drift_confirmado(sessao, company, versoes)
+    promessa_ok = n_calls >= _MINIMO_CALLS_PROMESSA
     tem_alvos = bool(versoes.guidance) and bool(
         sessao.execute(
             sa.select(
@@ -338,10 +362,14 @@ def cobertura_da_empresa(
         esquemas.PilarCobertura(pilar="fato_relevante", avaliavel=True, motivo=None),
         esquemas.PilarCobertura(pilar="mudanca_fator_risco", avaliavel=True, motivo=None),
         esquemas.PilarCobertura(
-            pilar="tom", avaliavel=tem_calls, motivo=None if tem_calls else _SEM_CALLS
+            pilar="tom",
+            avaliavel=tom_ok,
+            motivo=None if tom_ok else (_SEM_CALLS if n_calls == 0 else _TOM_RASO),
         ),
         esquemas.PilarCobertura(
-            pilar="promessa", avaliavel=tem_calls, motivo=None if tem_calls else _SEM_CALLS
+            pilar="promessa",
+            avaliavel=promessa_ok,
+            motivo=None if promessa_ok else (_SEM_CALLS if n_calls == 0 else _PROMESSA_RASA),
         ),
         esquemas.PilarCobertura(
             pilar="guidance",
