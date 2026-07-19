@@ -286,8 +286,27 @@ def executar_carga(
         total = fora = sem_metadado = ausentes = 0
         falhas: list[str] = []
         for fonte in fontes:
+            # o try cobre download E parse/gravação: um CSV malformado (coluna nova,
+            # VL_CONTA torto) vira carta DLQ da fonte, nunca derruba o job (§18). As
+            # fontes já gravadas ficam; a atual e as seguintes seguem a própria sorte.
             try:
                 pacote = fonte.carregar()
+                if pacote is None:
+                    continue  # ano que ainda não existe no portal
+                entregas = {
+                    (entrega.codigo_cvm, entrega.dt_refer, entrega.versao): entrega.dt_receb
+                    for entrega in parse_metadado(pacote.metadado, fonte.doc_type)
+                }
+                ausentes += len(demonstracoes) * 2 - len(pacote.demonstracoes)
+                for (demonstracao, consolidado), dados in pacote.demonstracoes.items():
+                    linhas = parse_demonstracao(dados, fonte.doc_type, consolidado, demonstracao)
+                    no_universo = [linha for linha in linhas if linha.codigo_cvm in mapa_empresas]
+                    fora += len(linhas) - len(no_universo)
+                    gravadas, faltando = _gravar_linhas(
+                        engine, mapa_empresas, no_universo, entregas
+                    )
+                    total += gravadas
+                    sem_metadado += faltando
             except Exception as excecao:
                 falhas.append(fonte.referencia)
                 with Session(engine) as sessao, sessao.begin():
@@ -295,23 +314,8 @@ def executar_carga(
                         sessao, JOB_CARGA_FINANCIALS, fonte.referencia, str(excecao)
                     )
                 continue
-            if pacote is None:
-                continue  # ano que ainda não existe no portal
             with Session(engine) as sessao, sessao.begin():
                 resolver_carta_dlq(sessao, JOB_CARGA_FINANCIALS, fonte.referencia)
-
-            entregas = {
-                (entrega.codigo_cvm, entrega.dt_refer, entrega.versao): entrega.dt_receb
-                for entrega in parse_metadado(pacote.metadado, fonte.doc_type)
-            }
-            ausentes += len(demonstracoes) * 2 - len(pacote.demonstracoes)
-            for (demonstracao, consolidado), dados in pacote.demonstracoes.items():
-                linhas = parse_demonstracao(dados, fonte.doc_type, consolidado, demonstracao)
-                no_universo = [linha for linha in linhas if linha.codigo_cvm in mapa_empresas]
-                fora += len(linhas) - len(no_universo)
-                gravadas, faltando = _gravar_linhas(engine, mapa_empresas, no_universo, entregas)
-                total += gravadas
-                sem_metadado += faltando
 
         # correções autocorretivas ANTES do 4T: a derivação usa os valores certos
         lpa_corrigidas = corrigir_lpa_legado(engine)

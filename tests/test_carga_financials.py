@@ -367,3 +367,27 @@ def test_carga_fonte_com_falha_vai_para_dlq_e_resolve(banco: sa.Engine) -> None:
     with banco.connect() as conn:
         carta = conn.execute(sa.text("SELECT resolvido_em FROM dlq")).one()
     assert carta.resolvido_em is not None
+
+
+def test_erro_de_parse_vira_carta_dlq_e_nao_derruba_o_job(banco: sa.Engine) -> None:
+    # D4: erro de PARSE (coluna nova/faltando, VL_CONTA torto) não pode derrubar a
+    # carga inteira — vira carta DLQ da fonte, as outras seguem. Antes, o try/except
+    # só cobria o download; parse fora dele parava tudo sem carta.
+    dre_ruim = b"COLUNA_INESPERADA;OUTRA\nx;y\n"
+    fontes = [
+        FonteFinancials(
+            "ITR",
+            2025,
+            lambda: extrair_pacote(_zip_itr(dre=dre_ruim), "ITR", 2025, DEMONSTRACOES_TESTE),
+        ),
+        _fontes()[1],  # DFP saudável
+    ]
+    resultado = executar_carga(banco, fontes, DEMONSTRACOES_TESTE)
+    assert resultado.fontes_falhas == 1
+    assert resultado.linhas > 0  # a fonte DFP saudável carregou mesmo assim
+    with banco.connect() as conn:
+        carta = conn.execute(
+            sa.text("SELECT referencia FROM dlq WHERE job = :j AND resolvido_em IS NULL"),
+            {"j": JOB_CARGA_FINANCIALS},
+        ).scalar_one()
+    assert carta == "ITR:2025"
