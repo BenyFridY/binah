@@ -28,8 +28,9 @@ CNPJ_PETROBRAS = "33000167000101"
 def test_parse_consolidado_real_latin1_decimais_e_vazios() -> None:
     from ingestion.carga_vlmo import parse_consolidado
 
-    linhas = parse_consolidado(CON)
+    linhas, invalidas = parse_consolidado(CON)
     assert len(linhas) == 132
+    assert invalidas == 0  # a amostra real está limpa
 
     venda = next(
         linha
@@ -57,6 +58,23 @@ def test_parse_consolidado_real_latin1_decimais_e_vazios() -> None:
 
     # posição vendida em opção: quantidade NEGATIVA existe no dado real
     assert any(linha.quantidade < 0 for linha in linhas)
+
+
+def test_parse_consolidado_conta_linha_invalida_sem_abortar_o_ano() -> None:
+    # D3: a CVM tem sujeira real por linha. Uma Quantidade não-numérica é CONTADA
+    # e pulada — as boas seguem, o ano não morre por causa de uma linha.
+    from ingestion.carga_vlmo import parse_consolidado
+    from ingestion.ipe import ENCODING_CVM
+
+    texto = CON.decode(ENCODING_CVM).splitlines()
+    idx_qtd = texto[0].split(";").index("Quantidade")
+    campos = texto[1].split(";")
+    campos[idx_qtd] = "NAO_E_NUMERO"  # corrompe só a Quantidade de uma cópia
+    con_sujo = ("\n".join([*texto, ";".join(campos)]) + "\n").encode(ENCODING_CVM)
+
+    linhas, invalidas = parse_consolidado(con_sujo)
+    assert invalidas == 1
+    assert len(linhas) == 132  # as 132 boas entram; a corrompida é só contada
 
 
 def test_parse_individual_real_junta_entrega_e_protocolo_do_link() -> None:

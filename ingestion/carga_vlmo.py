@@ -96,17 +96,25 @@ def _texto_ou_none(campo: str) -> str | None:
     return campo.strip() or None
 
 
-def parse_consolidado(conteudo: bytes) -> list[LinhaVlmo]:
-    """Movimentações do `vlmo_cia_aberta_con`. Linha sem quantidade/data de
-    referência válida é erro do CHAMADOR contar — aqui levanta ValueError."""
+def parse_consolidado(conteudo: bytes) -> tuple[list[LinhaVlmo], int]:
+    """Movimentações do `vlmo_cia_aberta_con` → (linhas, invalidas).
+
+    Sujeira POR LINHA (Quantidade/Data_Referencia/Versao com valor inválido) é
+    CONTADA e pulada — a CVM tem lixo real e uma linha não pode derrubar o ano
+    inteiro (§18). Coluna faltando (esquema errado) ainda levanta KeyError, e aí
+    o chamador manda o arquivo todo para a DLQ.
+    """
     leitor = csv.DictReader(io.StringIO(conteudo.decode(ENCODING_CVM)), delimiter=";")
     linhas: list[LinhaVlmo] = []
+    invalidas = 0
     for bruto in leitor:
-        hash_linha = hashlib.sha256(
-            ";".join((bruto.get(campo) or "") for campo in leitor.fieldnames or []).encode("utf-8")
-        ).hexdigest()
-        linhas.append(
-            LinhaVlmo(
+        try:
+            hash_linha = hashlib.sha256(
+                ";".join((bruto.get(campo) or "") for campo in leitor.fieldnames or []).encode(
+                    "utf-8"
+                )
+            ).hexdigest()
+            linha = LinhaVlmo(
                 cnpj=_cnpj14(bruto["CNPJ_Companhia"]),
                 data_referencia=date.fromisoformat(bruto["Data_Referencia"]),
                 versao=int(bruto["Versao"]),
@@ -122,8 +130,11 @@ def parse_consolidado(conteudo: bytes) -> list[LinhaVlmo]:
                 volume=_decimal_ou_none(bruto["Volume"]),
                 hash_linha=hash_linha,
             )
-        )
-    return linhas
+        except (ValueError, InvalidOperation):
+            invalidas += 1  # valor sujo numa linha: contado, nunca mudo
+            continue
+        linhas.append(linha)
+    return linhas, invalidas
 
 
 def parse_individual(conteudo: bytes) -> dict[tuple[str, date, int], EntregaVlmo]:
@@ -184,11 +195,8 @@ def executar_carga_vlmo(
             try:
                 con_bytes, ind_bytes = baixar(ano)
                 entregas = parse_individual(ind_bytes)
-                leitor: list[LinhaVlmo] = []
-                try:
-                    leitor = parse_consolidado(con_bytes)
-                except (ValueError, InvalidOperation, KeyError) as exc:
-                    raise RuntimeError(f"consolidado {ano} ilegível: {exc!r}") from exc
+                leitor, invalidas_ano = parse_consolidado(con_bytes)
+                invalidas += invalidas_ano
 
                 with Session(engine) as sessao, sessao.begin():
                     for linha in leitor:
