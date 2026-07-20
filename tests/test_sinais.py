@@ -1150,6 +1150,54 @@ def test_reaparicao_resolve_a_red_flag() -> None:
     assert flag.periodo_resolucao == "2025T2"
 
 
+def test_flag_resolvida_aponta_evidencia_do_abandono_nao_da_reaparicao() -> None:
+    # sig-prom-4: numa flag RESOLVIDA, a evidência (trecho/transcript/timestamp)
+    # apontava para a citação de REAPARIÇÃO (ultima_citacao avançava até ela), e
+    # não para o abandono — contradizendo o periodo_abertura exibido. Deve apontar
+    # a última citação REAL antes do sumiço (2024T3), não a reaparição (2025T2).
+    from signals.promessas import rastrear_promessas
+
+    eventos = [_evento(i, per) for i, per in enumerate(_trimestres((2024, 1), 6), 1)]
+    guidances = [
+        _guidance(1, (2024, 1), "VSO", "40%", trecho="VSO citada T1"),
+        _guidance(2, (2024, 2), "VSO", "40%", trecho="VSO citada T2"),
+        _guidance(3, (2024, 3), "VSO", "40%", trecho="VSO T3 (ultima antes de sumir)"),
+        _guidance(6, (2025, 2), "VSO", "40%", trecho="VSO reaparece 2025T2"),
+    ]
+    resultado = rastrear_promessas(eventos, guidances, {})
+    (flag,) = resultado.flags
+    assert flag.ativa is False and flag.periodo_abertura == "2025T1"
+    assert flag.transcript_origem_id == 3  # transcript da citação de 2024T3
+    assert flag.trecho == "VSO T3 (ultima antes de sumir)"  # não o da reaparição
+
+
+def test_retirada_fracionaria_ignora_metricas_citadas_uma_vez() -> None:
+    # sig-prom-2: o denominador da retirada fracionária contava métricas citadas
+    # 1x (nunca-sustentadas, len<MINIMO_PERIODOS_CITADA) como 'ativas', afogando a
+    # fração. 2 promessas REAIS sustentadas e abandonadas juntas devem gerar a
+    # RetiradaGeral em bloco mesmo com várias métricas de 1 citação no histórico
+    # (antes: 2/7 = 0,29 < 0,5 -> nenhuma retirada).
+    from signals.promessas import rastrear_promessas
+
+    eventos = [_evento(i, per) for i, per in enumerate(_trimestres((2024, 1), 5), 1)]
+    guidances = [
+        # 2 promessas sustentadas (3 citações) que somem juntas em 2025T1
+        *[_guidance(t, (2024, t), "VSO", "40%") for t in (1, 2, 3)],
+        *[_guidance(t, (2024, t), "margem_bruta", "30%") for t in (1, 2, 3)],
+        # 5 métricas citadas UMA vez — nunca são promessas, não podem inflar o
+        # denominador
+        _guidance(1, (2024, 1), "capex", "100"),
+        _guidance(1, (2024, 1), "dividendos", "1"),
+        _guidance(1, (2024, 1), "receita", "2"),
+        _guidance(1, (2024, 1), "ebitda", "3"),
+        _guidance(1, (2024, 1), "payout", "4"),
+    ]
+    resultado = rastrear_promessas(eventos, guidances, {})
+    retiradas = [r for r in resultado.retiradas if r.periodo == "2025T1"]
+    assert len(retiradas) == 1  # retirada em bloco emitida (n=2 sobre 2 sustentadas)
+    assert len(retiradas[0].metricas) == 2
+
+
 def test_revisada_so_com_valor_numerico_parseavel_dos_dois_lados() -> None:
     """'R$ 2,0-2,2 bi' vs 'R$ 2 a 2,2 bilhões' NÃO é revisão (mesmos números);
     42% -> 45% É; texto sem número nunca marca revisada (anti-tempestade de

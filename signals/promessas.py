@@ -228,6 +228,7 @@ def rastrear_promessas(
         aberturas: list[str] = []
         resolucao: str | None = None
         ultima_citacao = origem
+        citacao_abandono = origem  # evidência do abandono (não avança na reaparição)
         ultimo_numerico = None
 
         for p in linha:
@@ -268,6 +269,9 @@ def rastrear_promessas(
                 abandonada = True
                 resolucao = None
                 aberturas.append(p.label)
+                # snapshot da evidência AGORA: uma reaparição posterior avança
+                # ultima_citacao, mas a flag deve apontar o abandono. (sig-prom-4)
+                citacao_abandono = ultima_citacao
                 aberturas_por_periodo.setdefault(p.label, []).append(
                     (rotulos[chave], p.transcript_id)
                 )
@@ -306,9 +310,9 @@ def rastrear_promessas(
                     ativa=abandonada,
                     periodo_abertura=aberturas[-1],
                     periodo_resolucao=resolucao,
-                    transcript_origem_id=ultima_citacao.transcript_id,
-                    trecho=ultima_citacao.trecho,
-                    timestamp_inicio_seg=ultima_citacao.timestamp_inicio_seg,
+                    transcript_origem_id=citacao_abandono.transcript_id,
+                    trecho=citacao_abandono.trecho,
+                    timestamp_inicio_seg=citacao_abandono.timestamp_inicio_seg,
                     detalhe={
                         "aberturas": aberturas,
                         "ultima_citacao": ultima_citacao.periodo.label,
@@ -323,7 +327,10 @@ def rastrear_promessas(
             1
             for chave, por_ordinal in citacoes.items()
             if min(por_ordinal) < ordinal
-            and len(por_ordinal) >= 1
+            # só promessas REAIS (sustentadas) contam no denominador — métrica
+            # citada 1x nunca virou promessa (mesmo limiar do abandono) e afogava
+            # a fração da retirada em bloco. (sig-prom-2)
+            and len(por_ordinal) >= MINIMO_PERIODOS_CITADA
             and not _abandonada_antes(promessas, rotulos[chave], label)
         )
         n = len(metricas_e_fontes)
