@@ -337,7 +337,7 @@ def _corte_dormencia(mencoes: dict[int, str]) -> Tri | None:
 
 
 def _confrontos_por_promessa(
-    sessao: Session, company: Company, versoes: Versoes, promise_ids: list[int]
+    sessao: Session, company: Company, versoes: Versoes, promise_ids: list[int], hoje: date
 ) -> dict[int, esquemas.ConfrontoPromessa]:
     """Prometido x entregue (P3.3): alvo estruturado (passada 1) confrontado com as
     séries do read-model de números. Determinístico; divergência não vira número."""
@@ -360,7 +360,6 @@ def _confrontos_por_promessa(
     if not alvos:
         return {}
     series = coletar_series(sessao, company.id)
-    hoje = date.today()
     confrontos: dict[int, esquemas.ConfrontoPromessa] = {}
     for alvo_linha in alvos:
         alvo = Alvo.do_payload(alvo_linha.payload)
@@ -400,7 +399,7 @@ def promessas(
         ).scalars()
     )
     confrontos = (
-        _confrontos_por_promessa(sessao, company, versoes, [p.id for p in linhas])
+        _confrontos_por_promessa(sessao, company, versoes, [p.id for p in linhas], hoje)
         if com_confronto
         else {}
     )

@@ -436,6 +436,76 @@ def test_promessas_com_status_atual_historico_e_evidencia_linkada(banco: sa.Engi
     assert item["evidencia"]["link"] == "https://www.youtube.com/watch?v=pr1&t=90s"
 
 
+def test_confronto_de_guidance_respeita_o_hoje_parametrizado(
+    banco: sa.Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # api-1: promessas(hoje=X) passava X a todos os pilares MENOS ao confronto de
+    # guidance, que re-derivava date.today() (look-ahead as-of + teste que passa
+    # por sorte do relógio de parede). O confronto tem de usar o `hoje` recebido.
+    from typing import Any
+
+    import api.dossie as dossie_mod
+    from alerts.gerar_alertas import versoes_padrao
+    from api.dossie import promessas
+    from core.config import Settings
+    from core.models import Company, Promise, PromiseTarget
+
+    versoes = versoes_padrao(Settings().extraction_modelo)
+    with Session(banco) as sessao, sessao.begin():
+        company_id, _ = _empresa(sessao)
+        t = _call(sessao, company_id, titulo="3T20", url="https://www.youtube.com/watch?v=g1")
+        p = Promise(
+            company_id=company_id,
+            metrica="margem bruta",
+            texto_original="margem bruta entre 33% e 34%",
+            transcript_origem_id=t,
+            trecho="margem bruta entre 33% e 34%",
+            timestamp_inicio_seg=1.0,
+            periodo_origem="2020T3",
+            vigente=True,
+            versao_pipeline=versoes.sinais,
+            criado_em=AGORA,
+        )
+        sessao.add(p)
+        sessao.flush()
+        sessao.add(
+            PromiseTarget(
+                promise_id=p.id,
+                schema_versao=1,
+                versao_pipeline=versoes.guidance,
+                passada=1,
+                payload={
+                    "conta_mapeavel": "margem_bruta",
+                    "direcao": "faixa",
+                    "valor_alvo": None,
+                    "valor_min": 33.0,
+                    "valor_max": 34.0,
+                    "unidade": "pct",
+                    "periodo_alvo": "2025",
+                    "justificativa": "guidance explícito",
+                },
+                divergencia=False,
+                criado_em=AGORA,
+            )
+        )
+
+    capturado: dict[str, object] = {}
+    real_confrontar = dossie_mod.confrontar
+
+    def espia(alvo: Any, series: Any, hoje: date, **kw: Any) -> Any:
+        capturado["hoje"] = hoje
+        return real_confrontar(alvo, series, hoje, **kw)
+
+    monkeypatch.setattr(dossie_mod, "confrontar", espia)
+
+    passado = date(2025, 6, 1)
+    with Session(banco) as sessao:
+        company = sessao.get(Company, company_id)
+        assert company is not None
+        promessas(sessao, company, versoes, com_confronto=True, hoje=passado)
+    assert capturado["hoje"] == passado  # não o date.today() do relógio de parede
+
+
 def test_guidance_datada_com_prazo_vencido_e_encerrada_nao_conta_como_viva(
     banco: sa.Engine,
 ) -> None:
