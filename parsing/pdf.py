@@ -125,6 +125,7 @@ def _metricas_brutas(doc: pymupdf.Document) -> tuple[dict[str, Any], list[int]]:
     paginas_sem_texto = 0
     n_tabelas = 0
     inspecionadas = 0
+    find_tables_falhou = False
     for pagina in doc:  # type: ignore[attr-defined]  # o stub do pymupdf não declara __iter__
         texto = pagina.get_text("text")
         chars_brutos += len(texto)
@@ -132,13 +133,24 @@ def _metricas_brutas(doc: pymupdf.Document) -> tuple[dict[str, Any], list[int]]:
         if len(texto.strip()) < CHARS_PAGINA_SEM_TEXTO:
             paginas_sem_texto += 1
         if pagina.number < PAGINAS_INSPECIONADAS_TABELAS:
-            inspecionadas += 1
-            n_tabelas += len(pagina.find_tables().tables)
+            # find_tables é SÓ a heurística de roteamento e não pode derrubar a
+            # extração de texto: no pymupdf 1.28 ele engole o erro interno e
+            # devolve None numa página densa (-> `.tables` estoura). Se falhar,
+            # não medimos densidade nela e forçamos o Docling — a estrutura de
+            # tabela que não conseguimos medir não some calada. (gap-1-3)
+            try:
+                tabelas = pagina.find_tables().tables
+            except Exception:
+                find_tables_falhou = True
+            else:
+                inspecionadas += 1
+                n_tabelas += len(tabelas)
     metricas = {
         "n_paginas": doc.page_count,
         "chars_brutos": chars_brutos,
         "fracao_paginas_sem_texto": paginas_sem_texto / max(doc.page_count, 1),
         "tabelas_por_pagina": n_tabelas / max(inspecionadas, 1),
+        "find_tables_falhou": find_tables_falhou,
     }
     return metricas, chars_por_pagina
 
@@ -150,7 +162,16 @@ def parsear_pymupdf(caminho: Path) -> TextoParseado:
             if doc.needs_pass:
                 raise ConteudoNaoParseavel(f"PDF criptografado: {caminho.name}")
             metricas, chars_por_pagina = _metricas_brutas(doc)
-            chunks = pymupdf4llm.to_markdown(doc, page_chunks=True)
+            try:
+                chunks = pymupdf4llm.to_markdown(doc, page_chunks=True)
+            except Exception:
+                # o find_tables INTERNO do to_markdown também estoura em página
+                # densa no pymupdf 1.28; nunca perder o texto por causa da
+                # detecção de tabela — reparsear sem tabelas (table_strategy=None
+                # pula o find_tables) e forçar o Docling, que recupera a estrutura.
+                # Se AINDA falhar, cai no except externo (DLQ real). (gap-1-3)
+                chunks = pymupdf4llm.to_markdown(doc, page_chunks=True, table_strategy=None)
+                metricas["find_tables_falhou"] = True
     except ConteudoNaoParseavel:
         raise
     except Exception as excecao:  # pymupdf/pymupdf4llm têm exceções variadas demais
@@ -184,6 +205,7 @@ def decidir_docling(metricas: dict[str, Any]) -> bool:
         or metricas["tabelas_por_pagina"] >= TABELAS_POR_PAGINA_DOCLING
         or metricas["paginas_perdidas"] >= 1
         or metricas["fracao_chars_desconhecidos"] >= FRACAO_DESCONHECIDOS_DOCLING
+        or metricas.get("find_tables_falhou", False)
     )
 
 

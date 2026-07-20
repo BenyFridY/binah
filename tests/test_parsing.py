@@ -143,6 +143,24 @@ def test_heuristica_roteia_glifos_desconhecidos() -> None:
     assert not decidir_docling(copasa)
 
 
+def test_find_tables_quebrado_nao_derruba_texto_e_forca_docling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # gap-1-3 (2026-07-20): find_tables() é só a heurística de roteamento e roda
+    # no MESMO try do to_markdown, ANTES dele. Se estoura — ou devolve None e o
+    # `.tables` estoura nela, o caso REAL do pymupdf 1.28 numa página densa — o
+    # parse clássico inteiro virava ConteudoNaoParseavel -> DLQ com ZERO texto,
+    # mesmo com o to_markdown capaz de extrair. Uma métrica opcional não pode
+    # derrubar a extração; a falha força o roteamento p/ o Docling (a estrutura
+    # de tabela não some calada).
+    import pymupdf
+
+    monkeypatch.setattr(pymupdf.Page, "find_tables", lambda self, *a, **k: None)
+    resultado = parsear_pymupdf(FR_SIMPLES)  # PDF real com texto extraível
+    assert "COMPANHIA DE SANEAMENTO DE MINAS GERAIS" in resultado.texto
+    assert decidir_docling(resultado.metricas)  # find_tables falho => vai p/ Docling
+
+
 def test_heuristica_roteia_inflacao_para_docling() -> None:
     # métricas REAIS do e2e de 2026-07-08: o clássico transformou um gráfico
     # vetorial da TENDA (enet=1539855) em 4,7 MB de sopa de números (96x o bruto)
