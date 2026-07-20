@@ -169,6 +169,7 @@ def montar_briefing(
                 RedFlag.criado_em >= inicio,
                 RedFlag.criado_em < fim,
                 RedFlag.vigente.is_(True),
+                RedFlag.ativa.is_(True),  # abriu-e-resolveu no D-1 não é 'flag nova' (alerts-3)
                 RedFlag.versao_pipeline.in_([versoes.sinais, versoes.diff]),
             )
             .order_by(RedFlag.criado_em)

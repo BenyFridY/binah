@@ -111,7 +111,9 @@ def _documento(
     return doc
 
 
-def _red_flag(sessao: Session, company_id: int, doc_id: int, *, quando: datetime) -> None:
+def _red_flag(
+    sessao: Session, company_id: int, doc_id: int, *, quando: datetime, ativa: bool = True
+) -> None:
     sessao.add(
         RedFlag(
             company_id=company_id,
@@ -119,7 +121,7 @@ def _red_flag(sessao: Session, company_id: int, doc_id: int, *, quando: datetime
             severidade="media",
             doc_origem_id=doc_id,
             referencia=f"reapresentacao-{doc_id}",
-            ativa=True,
+            ativa=ativa,
             periodo_abertura="2026T2",
             vigente=True,
             versao_pipeline=VERSAO_SINAIS_ATUAL,
@@ -180,6 +182,24 @@ def test_junta_alertas_docs_e_flags_do_dia_anterior_so_de_posicao_viva(
     linhas = " | ".join(e.linha for e in briefing.eventos)
     assert "Hedging em alta" in linhas and "Guidance" in linhas
     assert "removida" not in linhas and "Velho" not in linhas and "hoje" not in linhas
+
+
+def test_briefing_nao_conta_red_flag_ja_resolvida(banco: sa.Engine) -> None:
+    # alerts-3: o digest não filtrava ativa=True. Uma flag criada no D-1 mas já
+    # resolvida no mundo (ativa=False — abriu-e-resolveu) aparecia como 'red flag
+    # nova', afirmação falsa e assimétrica com o alerta curado (regras.py) que a
+    # suprime. O briefing só pode contar flags ativas.
+    from alerts.briefing import montar_briefing
+
+    with Session(banco) as sessao, sessao.begin():
+        a, _b = _empresas(sessao)
+        carteira_id = _carteira(sessao, vivas=[a.id])
+        # doc fora da janela (não vira evento 'documento'); só a flag é candidata
+        doc = _documento(sessao, a.id, quando=ANTEONTEM, protocolo=910003, assunto="Velho")
+        _red_flag(sessao, a.id, doc.id, quando=ONTEM_MEIO_DIA, ativa=False)
+
+    briefing = montar_briefing(banco, data=HOJE, portfolio_id=carteira_id, base_url=BASE_URL)
+    assert briefing is None  # única candidata é uma flag resolvida -> nada a reportar
 
 
 def test_email_do_briefing_tem_marca_link_dossie_e_disclaimer(banco: sa.Engine) -> None:
