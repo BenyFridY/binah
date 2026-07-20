@@ -35,7 +35,7 @@ from core.config import Settings
 from core.models import Company, FreDoc, FreFator, FreFatorCasamento, FreParDiff, RedFlag
 from extraction.extrair_fatos_relevantes import PRECOS_USD_POR_MTOKEN
 from extraction.schemas import ClassificacaoMudancaFator
-from ingestion.pipeline import registrar_carta_dlq, registrar_execucao
+from ingestion.pipeline import registrar_carta_dlq, registrar_execucao, resolver_carta_dlq
 from parsing.parse_fre import SECAO_41, VERSAO_SEGMENTADOR
 from parsing.pdf import versao_parser
 from signals.diff_fre import MATCHER_VERSAO, Casamento, FatorEntrada, casar_fatores
@@ -151,7 +151,24 @@ def _ultima_versao_por_ano(docs: list[FreDoc]) -> dict[int, FreDoc]:
     return por_ano
 
 
-def _pares_pendentes(sessao: Session, versao_pipeline: str) -> list[_ParPendente]:
+def _pares_pendentes(
+    sessao: Session, versao_pipeline: str, reprocessar_falhas: bool = False
+) -> list[_ParPendente]:
+    from core.models import DeadLetter
+
+    # gate de DLQ (mesma disciplina do parse_fre): um par que já falhou tem carta
+    # aberta e NÃO re-executa — senão o LLM é re-pago a cada rodada (§18).
+    cartas_abertas: set[str] = set()
+    if not reprocessar_falhas:
+        cartas_abertas = {
+            ref
+            for (ref,) in sessao.execute(
+                sa.select(DeadLetter.referencia).where(
+                    DeadLetter.job == JOB_DIFF_FRE,
+                    DeadLetter.resolvido_em.is_(None),
+                )
+            ).all()
+        }
     docs = list(
         sessao.execute(
             sa.select(FreDoc).where(FreDoc.status == "parseado").order_by(FreDoc.id_doc)
@@ -182,6 +199,9 @@ def _pares_pendentes(sessao: Session, versao_pipeline: str) -> list[_ParPendente
         for ano in sorted(por_ano):
             if ano + 1 not in por_ano:
                 continue
+            referencia = f"{companies[company_id].codigo_cvm}:{ano}->{ano + 1}"
+            if referencia in cartas_abertas:
+                continue  # par na DLQ: não re-executa (não re-paga o LLM)
             doc_a, doc_b = por_ano[ano], por_ano[ano + 1]
             existente = vigentes.get((company_id, ano, ano + 1))
             if (
@@ -274,6 +294,7 @@ def executar_diff_fre(
     modelo: str,
     fabrica_chamador: FabricaChamador,
     limite: int | None = None,
+    reprocessar_falhas: bool = False,
 ) -> ResultadoDiffFre:
     """Computa os pares pendentes (idempotente; custo só nas mudanças novas)."""
     versao = versao_pipeline_diff(modelo)
@@ -284,10 +305,11 @@ def executar_diff_fre(
 
     with registrar_execucao(engine, JOB_DIFF_FRE) as execucao:
         with Session(engine) as sessao:
-            pendentes = _pares_pendentes(sessao, versao)
+            pendentes = _pares_pendentes(sessao, versao, reprocessar_falhas)
 
         erros: dict[str, Any] = {}
         for par in pendentes[:limite]:
+            ref_dlq = f"{par.company.codigo_cvm}:{par.ano_a}->{par.ano_b}"
             try:
                 with Session(engine) as sessao, sessao.begin():
                     lado_a = _fatores_do_doc(sessao, par.doc_a.id, parser_versao)
@@ -503,12 +525,12 @@ def executar_diff_fre(
                         .where(FreParDiff.id == par_id)
                         .values(contadores=contadores or None)
                     )
+                    resolver_carta_dlq(sessao, JOB_DIFF_FRE, ref_dlq)  # sucesso fecha a carta
 
             except Exception as exc:  # falha isolada vira carta; o lote segue (§18)
                 totais["falhas_par"] = totais.get("falhas_par", 0) + 1
-                referencia = f"{par.company.codigo_cvm}:{par.ano_a}->{par.ano_b}"
                 with Session(engine) as sessao_dlq, sessao_dlq.begin():
-                    registrar_carta_dlq(sessao_dlq, JOB_DIFF_FRE, referencia, repr(exc))
+                    registrar_carta_dlq(sessao_dlq, JOB_DIFF_FRE, ref_dlq, repr(exc))
 
         if totais.get("falhas_par"):
             erros["pares_com_falha"] = totais["falhas_par"]
@@ -532,6 +554,7 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description="Diff de fatores de risco FRE ano vs ano")
     parser.add_argument("--limite", type=int, default=None)
+    parser.add_argument("--reprocessar-falhas", action="store_true")
     args = parser.parse_args()
 
     settings = Settings()
@@ -545,6 +568,7 @@ def main() -> int:
         modelo=settings.extraction_modelo,
         fabrica_chamador=chamador_classificacao(cliente, settings.extraction_modelo),
         limite=args.limite,
+        reprocessar_falhas=args.reprocessar_falhas,
     )
     print(
         f"diff_fre: {resultado.pares} pares ({resultado.quarentenas} quarentenas) | "

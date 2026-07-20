@@ -1092,6 +1092,86 @@ def test_diff_ignora_fatores_de_segmentador_antigo(banco: sa.Engine) -> None:
         assert sessao.query(RedFlag).count() == 0
 
 
+@pytest.mark.integration
+def test_par_em_dlq_nao_repaga_llm_ate_reprocessar(banco: sa.Engine) -> None:
+    """ALTA-3 (gap-2-1): um par cuja classificação falha vira carta na DLQ e NÃO
+    é reexecutado no run seguinte — senão o LLM é re-pago a cada rodada (§18,
+    disciplina que o parse_fre já tem). Só --reprocessar-falhas força a
+    retentativa; o sucesso resolve a carta."""
+    from core.models import Company, DeadLetter, FreDoc
+    from extraction.schemas import ClassificacaoMudancaFator
+    from parsing.parse_fre import VERSAO_SEGMENTADOR
+    from parsing.pdf import versao_parser
+    from signals.computar_diff_fre import (
+        JOB_DIFF_FRE,
+        RespostaClassificacaoComUso,
+        executar_diff_fre,
+    )
+
+    parser_versao = f"{versao_parser('pymupdf4llm')}+{VERSAO_SEGMENTADOR}"
+    corpo_a = (
+        "Nossos sistemas de tecnologia podem sofrer indisponibilidade. "
+        "Mantemos planos de contingencia para os sistemas criticos."
+    )
+    corpo_b = (
+        "Nossos sistemas de tecnologia podem sofrer indisponibilidade. "
+        "Mantemos planos de contingencia para os sistemas criticos. "
+        "Fomos alvo de ataque cibernetico que comprometeu dados de clientes."
+    )
+    lado_a = [_fator_entrada("Risco de tecnologia e sistemas.", corpo_a, 0)]
+    lado_b = [_fator_entrada("Risco de tecnologia e sistemas.", corpo_b, 0)]
+
+    with Session(banco) as sessao, sessao.begin():
+        emp = Company(codigo_cvm=21350, cnpj="0" * 14, nome_pregao="DIRECIONAL", situacao="ATIVO")
+        sessao.add(emp)
+        sessao.flush()
+        doc_a = _fre_doc(sessao, id_doc=146908, ano=2024, versao=1, company_id=emp.id)
+        doc_b = _fre_doc(sessao, id_doc=151529, ano=2025, versao=1, company_id=emp.id)
+        sessao.execute(
+            sa.update(FreDoc).where(FreDoc.id.in_([doc_a, doc_b])).values(status="parseado")
+        )
+        _gravar_fatores(sessao, doc_a, lado_a, parser_versao)
+        _gravar_fatores(sessao, doc_b, lado_b, parser_versao)
+
+    chamadas: list[str] = []
+    modo = {"falhar": True}
+
+    def fabrica(chave: str, prompt: str) -> Callable[[], RespostaClassificacaoComUso]:
+        def chamada() -> RespostaClassificacaoComUso:
+            chamadas.append(chave)
+            if modo["falhar"]:
+                raise RuntimeError("classificacao truncada / JSON invalido (simulado)")
+            return RespostaClassificacaoComUso(
+                resposta=ClassificacaoMudancaFator(classificacao="material", justificativa="ok"),
+                tokens_entrada=800,
+                tokens_saida=90,
+            )
+
+        return chamada
+
+    # run 1: classificação falha -> carta na DLQ; 2 tentativas (§14 retry 1x)
+    executar_diff_fre(banco, modelo="claude-sonnet-5", fabrica_chamador=fabrica)
+    assert len(chamadas) == 2
+    with Session(banco) as sessao:
+        carta = sessao.query(DeadLetter).filter_by(job=JOB_DIFF_FRE).one()
+        assert carta.resolvido_em is None
+
+    # run 2: SEM reprocessar -> par gateado pela carta, LLM NÃO é re-pago
+    executar_diff_fre(banco, modelo="claude-sonnet-5", fabrica_chamador=fabrica)
+    assert len(chamadas) == 2  # hoje FALHA: re-paga e vira 4
+
+    # run 3: raiz corrigida + --reprocessar-falhas -> retenta e resolve a carta
+    modo["falhar"] = False
+    resultado = executar_diff_fre(
+        banco, modelo="claude-sonnet-5", fabrica_chamador=fabrica, reprocessar_falhas=True
+    )
+    assert len(chamadas) == 3
+    assert resultado.pares == 1
+    with Session(banco) as sessao:
+        carta = sessao.query(DeadLetter).filter_by(job=JOB_DIFF_FRE).one()
+        assert carta.resolvido_em is not None
+
+
 # --------------------------------------------------------------- eval gates
 
 
