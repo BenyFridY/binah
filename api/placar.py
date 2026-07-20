@@ -20,6 +20,8 @@ from core.models import (
     Company,
     Document,
     Extraction,
+    FreParDiff,
+    InsiderMove,
     MediaAsset,
     Promise,
     PromiseTarget,
@@ -357,10 +359,55 @@ def cobertura_da_empresa(
             )
         ).scalar_one()
     )
+    # os 3 pilares "de universo" também exigem dado INGERIDO — não basta ter CVM.
+    # 1 linha prova ingestão; distingue "ingerido, nada material" (avaliável, sem
+    # desconto) de "nunca ingerido" (não-avaliável), como tom/promessa/guidance.
+    insider_ok = bool(
+        sessao.execute(
+            sa.select(sa.exists().where(InsiderMove.company_id == company.id))
+        ).scalar_one()
+    )
+    fr_ok = bool(
+        sessao.execute(
+            sa.select(
+                sa.exists().where(
+                    Extraction.document_id == Document.id,
+                    Document.company_id == company.id,
+                    Extraction.schema_type == SCHEMA_TYPE_FR,
+                    Extraction.passada == 1,
+                    Extraction.versao_pipeline == versoes.fr,
+                )
+            )
+        ).scalar_one()
+    )
+    fre_ok = bool(
+        sessao.execute(
+            sa.select(
+                sa.exists().where(
+                    FreParDiff.company_id == company.id,
+                    FreParDiff.versao_pipeline == versoes.diff,
+                    FreParDiff.vigente.is_(True),
+                    FreParDiff.status == "ok",
+                )
+            )
+        ).scalar_one()
+    )
     return [
-        esquemas.PilarCobertura(pilar="insider", avaliavel=True, motivo=None),
-        esquemas.PilarCobertura(pilar="fato_relevante", avaliavel=True, motivo=None),
-        esquemas.PilarCobertura(pilar="mudanca_fator_risco", avaliavel=True, motivo=None),
+        esquemas.PilarCobertura(
+            pilar="insider",
+            avaliavel=insider_ok,
+            motivo=None if insider_ok else "sem dados de insider (CVM 44) ingeridos ainda",
+        ),
+        esquemas.PilarCobertura(
+            pilar="fato_relevante",
+            avaliavel=fr_ok,
+            motivo=None if fr_ok else "fatos relevantes ainda não extraídos",
+        ),
+        esquemas.PilarCobertura(
+            pilar="mudanca_fator_risco",
+            avaliavel=fre_ok,
+            motivo=None if fre_ok else "FRE ainda não diferenciado (sem par diff)",
+        ),
         esquemas.PilarCobertura(
             pilar="tom",
             avaliavel=tom_ok,

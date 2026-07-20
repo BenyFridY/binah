@@ -623,8 +623,10 @@ def test_guidance_estourada_velha_nao_desconta(banco: sa.Engine) -> None:
 
 
 def test_cobertura_declara_pilares_sem_calls(banco: sa.Engine) -> None:
-    """Um 100 de empresa sem calls não pode ler como 'impecável': a cobertura
-    declara que tom/promessa/guidance não foram avaliáveis (e por quê)."""
+    """ALTA-4 (gap-4-1): um 100 de empresa SEM dados ingeridos não pode ler como
+    'impecável'. Empresa do universo sem calls, sem insider (CVM 44), sem FR e
+    sem diff de FRE: NENHUM pilar é avaliável, e cada um diz o porquê. Antes,
+    insider/fato_relevante/mudanca_fator_risco vinham cravados avaliavel=True."""
     from alerts.gerar_alertas import versoes_padrao
     from api.placar import cobertura_da_empresa, descontos_da_empresa
     from core.config import Settings
@@ -637,11 +639,39 @@ def test_cobertura_declara_pilares_sem_calls(banco: sa.Engine) -> None:
         placar = calcular_placar(descontos_da_empresa(sessao, company, versoes, hoje=HOJE))
         assert placar.valor == 100
         cobertura = {pilar.pilar: pilar for pilar in cobertura_da_empresa(sessao, company, versoes)}
-    assert cobertura["insider"].avaliavel is True
-    assert cobertura["fato_relevante"].avaliavel is True
-    for pilar in ("tom", "promessa", "guidance"):
-        assert cobertura[pilar].avaliavel is False
-        assert cobertura[pilar].motivo  # o porquê é dito, nunca mudo
+    for pilar in (
+        "insider",
+        "fato_relevante",
+        "mudanca_fator_risco",
+        "tom",
+        "promessa",
+        "guidance",
+    ):
+        assert cobertura[pilar].avaliavel is False, pilar
+        assert cobertura[pilar].motivo, pilar  # o porquê é dito, nunca mudo
+
+
+def test_cobertura_insider_avaliavel_quando_ha_dado_ingerido(banco: sa.Engine) -> None:
+    """ALTA-4 (gap-4-1): 'avaliável' distingue 'ingerido, nada material' de
+    'nunca ingerido'. Uma empresa COM movimento de insider ingerido (mesmo só
+    Saldo Inicial, sem venda relevante) tem o pilar insider avaliável e placar
+    100 HONESTO — avaliado, sem desconto."""
+    from alerts.gerar_alertas import versoes_padrao
+    from api.placar import cobertura_da_empresa, descontos_da_empresa
+    from core.config import Settings
+
+    versoes = versoes_padrao(Settings().extraction_modelo)
+    with Session(banco) as sessao, sessao.begin():
+        company_id, _ = _empresa(sessao)
+        _mov(sessao, company_id, mes=date(2026, 1, 1), tipo="Saldo Inicial", quantidade="10000")
+    with Session(banco) as sessao:
+        company = sessao.get(Company, company_id)
+        assert company is not None
+        cob = {p.pilar: p for p in cobertura_da_empresa(sessao, company, versoes)}
+        placar = calcular_placar(descontos_da_empresa(sessao, company, versoes, hoje=HOJE))
+    assert cob["insider"].avaliavel is True  # CVM 44 ingerida p/ a empresa
+    assert cob["insider"].motivo is None
+    assert placar.valor == 100  # nada material -> 100 honesto (avaliado, sem desconto)
 
 
 def test_cobertura_exige_baseline_de_calls_para_tom_e_promessa(banco: sa.Engine) -> None:
