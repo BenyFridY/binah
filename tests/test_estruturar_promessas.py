@@ -76,6 +76,13 @@ FAIXA_CAPEX_2023 = dict(
 # ---------------------------------------------------------------------------
 
 
+def test_nao_mapeavel_ignora_periodo_alvo_malformado() -> None:
+    """extr-guid-1: nao_mapeavel ignora TODOS os campos (docstring). Um período
+    solto ('proximos anos') numa promessa legitimamente não-mapeável não pode
+    virar AlvoIncoerente → DLQ permanente. Não deve levantar."""
+    validar_coerencia(_resposta(conta_mapeavel="nao_mapeavel", periodo_alvo="proximos anos"))
+
+
 def test_mapeavel_exige_unidade_compativel() -> None:
     with pytest.raises(AlvoIncoerente, match="unidade"):
         validar_coerencia(_resposta(**{**FAIXA_CAPEX_2023, "unidade": "pct"}))

@@ -104,12 +104,12 @@ class AlvoIncoerente(Exception):
 
 def validar_coerencia(resposta: RespostaGuidance) -> None:
     """Guardas por código (§14). nao_mapeavel não exige nada — os campos são ignorados."""
+    if resposta.conta_mapeavel == "nao_mapeavel":
+        return  # ignora TODOS os campos (inclusive periodo_alvo solto): nunca DLQ
     if resposta.periodo_alvo is not None and not _RE_PERIODO_ALVO.match(resposta.periodo_alvo):
         raise AlvoIncoerente(
             f"periodo_alvo {resposta.periodo_alvo!r} fora do formato AAAA/AAAATn/AAAASn"
         )
-    if resposta.conta_mapeavel == "nao_mapeavel":
-        return
     if resposta.direcao is None:
         raise AlvoIncoerente("conta mapeável exige direcao")
     aceitas = _UNIDADES_DA_CONTA[resposta.conta_mapeavel]
