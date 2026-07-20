@@ -202,14 +202,16 @@ def _pares_pendentes(sessao: Session, versao_pipeline: str) -> list[_ParPendente
     return pares
 
 
-def _fatores_do_doc(sessao: Session, fre_doc_id: int, parser_prefixo: str) -> list[FatorEntrada]:
+def _fatores_do_doc(sessao: Session, fre_doc_id: int, parser_versao: str) -> list[FatorEntrada]:
     linhas = sessao.execute(
         sa.select(FreFator)
         .where(
             FreFator.fre_doc_id == fre_doc_id,
             FreFator.secao == SECAO_41,
             FreFator.bucket == "fator",
-            FreFator.parser_versao.like(f"{parser_prefixo}%"),
+            # versão COMPLETA (lib+segmentador), igualdade exata: o diff nunca lê
+            # fatores de uma segmentação aposentada (mesma lição do gate de parse).
+            FreFator.parser_versao == parser_versao,
         )
         .order_by(FreFator.ordem)
     ).scalars()
@@ -275,7 +277,7 @@ def executar_diff_fre(
 ) -> ResultadoDiffFre:
     """Computa os pares pendentes (idempotente; custo só nas mudanças novas)."""
     versao = versao_pipeline_diff(modelo)
-    parser_prefixo = versao_parser("pymupdf4llm")
+    parser_versao = f"{versao_parser('pymupdf4llm')}+{VERSAO_SEGMENTADOR}"
     agora = datetime.now(tz=UTC)
     totais = {"pares": 0, "casamentos": 0, "llm": 0, "flags": 0, "quarentenas": 0, "superseded": 0}
     custo = Decimal(0)
@@ -288,8 +290,8 @@ def executar_diff_fre(
         for par in pendentes[:limite]:
             try:
                 with Session(engine) as sessao, sessao.begin():
-                    lado_a = _fatores_do_doc(sessao, par.doc_a.id, parser_prefixo)
-                    lado_b = _fatores_do_doc(sessao, par.doc_b.id, parser_prefixo)
+                    lado_a = _fatores_do_doc(sessao, par.doc_a.id, parser_versao)
+                    lado_b = _fatores_do_doc(sessao, par.doc_b.id, parser_versao)
 
                     motivo = None
                     if not lado_a or not lado_b:
@@ -314,7 +316,7 @@ def executar_diff_fre(
                         "fre_doc_b_id": par.doc_b.id,
                         "versao_a": par.doc_a.versao,
                         "versao_b": par.doc_b.versao,
-                        "parser_versao": f"{parser_prefixo}+{VERSAO_SEGMENTADOR}",
+                        "parser_versao": parser_versao,
                         "matcher_versao": MATCHER_VERSAO,
                         "status": status_par,
                         "motivo_quarentena": motivo,

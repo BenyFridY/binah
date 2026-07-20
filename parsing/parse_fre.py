@@ -420,15 +420,18 @@ class ResultadoJobParseFre:
     falhas: int
 
 
-def _pendentes(sessao: Session, parser_versao_prefixo: str, reprocessar: bool) -> list[FreDoc]:
+def _pendentes(sessao: Session, parser_versao: str, reprocessar: bool) -> list[FreDoc]:
     from core.models import DeadLetter
 
+    # Gate pela versão COMPLETA (lib+segmentador), igualdade exata: um bump de
+    # VERSAO_SEGMENTADOR precisa reprocessar tanto quanto um bump da lib. Prefixo
+    # LIKE só da lib deixaria o bump de segmentador virar no-op silencioso.
     tem_fatores = (
         sa.select(FreFator.id)
         .where(
             FreFator.fre_doc_id == FreDoc.id,
             FreFator.secao == SECAO_41,
-            FreFator.parser_versao.like(f"{parser_versao_prefixo}%"),
+            FreFator.parser_versao == parser_versao,
         )
         .exists()
     )
@@ -460,13 +463,13 @@ def executar_parse_fre(
 ) -> ResultadoJobParseFre:
     """Extrai e segmenta a 4.1 de todos os pacotes baixados (transação por doc)."""
     raiz = raiz or Settings().raw_storage_dir
-    parser_prefixo = versao_parser("pymupdf4llm")
+    parser_versao = f"{versao_parser('pymupdf4llm')}+{VERSAO_SEGMENTADOR}"
     agora = datetime.now(tz=UTC)
     parseados = falhas = 0
 
     with registrar_execucao(engine, JOB_PARSE_FRE) as execucao:
         with Session(engine) as sessao:
-            pendentes = _pendentes(sessao, parser_prefixo, reprocessar_falhas)
+            pendentes = _pendentes(sessao, parser_versao, reprocessar_falhas)
         quarentenas: list[dict[str, object]] = []
         for doc in pendentes[:limite]:
             try:

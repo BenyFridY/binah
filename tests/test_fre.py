@@ -535,6 +535,62 @@ def test_job_parse_fre_idempotente_e_quarentena(banco: sa.Engine, tmp_path: Path
         assert sessao.query(FreFator).count() == n_fatores
 
 
+@pytest.mark.integration
+def test_bump_de_segmentador_reprocessa_o_doc(
+    banco: sa.Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ALTA-1 (ingest-fre-1): o gate de reprocesso tem de reagir a um bump de
+    VERSAO_SEGMENTADOR, não só ao bump da lib. Um doc já parseado na segmentação
+    antiga volta a pendente quando a versão do segmentador sobe — e as duas
+    versões de fatores convivem no banco (nada é deletado, §18). Hoje o gate usa
+    só o prefixo da lib (LIKE) e o bump vira no-op silencioso (parseados=0)."""
+    import shutil
+
+    from core.models import Company, FreDoc, FreFator
+    from parsing.parse_fre import executar_parse_fre
+    from parsing.pdf import versao_parser
+
+    (tmp_path / "fre/2021").mkdir(parents=True)
+    shutil.copy(
+        FIXTURES / "fre_pacote_antigo_recorte_real_021350_2021.zip",
+        tmp_path / "fre/2021/114519.zip",
+    )
+    with Session(banco) as sessao, sessao.begin():
+        direcional = Company(
+            codigo_cvm=21350, cnpj="0" * 14, nome_pregao="DIRECIONAL", situacao="ATIVO"
+        )
+        sessao.add(direcional)
+        sessao.flush()
+        doc = _fre_doc(sessao, id_doc=114519, ano=2021, versao=6, company_id=direcional.id)
+        sessao.execute(
+            sa.update(FreDoc)
+            .where(FreDoc.id == doc)
+            .values(status="baixado", raw_path="fre/2021/114519.zip")
+        )
+
+    versao_v1 = f"{versao_parser('pymupdf4llm')}+fre-seg-v1"
+    versao_v2 = f"{versao_parser('pymupdf4llm')}+fre-seg-v2"
+
+    # 1ª passada: parseia na segmentação corrente (v1)
+    assert executar_parse_fre(banco, raiz=tmp_path).parseados == 1
+    with Session(banco) as sessao:
+        n_v1 = sessao.query(FreFator).filter_by(parser_versao=versao_v1).count()
+        assert n_v1 >= 40
+
+    # bump do segmentador: o MESMO doc precisa voltar a pendente e ser reparseado
+    monkeypatch.setattr("parsing.parse_fre.VERSAO_SEGMENTADOR", "fre-seg-v2")
+    assert executar_parse_fre(banco, raiz=tmp_path).parseados == 1
+
+    with Session(banco) as sessao:
+        n_v2 = sessao.query(FreFator).filter_by(parser_versao=versao_v2).count()
+        assert n_v2 >= 40  # nova segmentação gravada
+        # nada deletado: a v1 continua no banco (convivência de versões, §18)
+        assert sessao.query(FreFator).filter_by(parser_versao=versao_v1).count() == n_v1
+
+    # re-run na v2 é idempotente
+    assert executar_parse_fre(banco, raiz=tmp_path).parseados == 0
+
+
 # ------------------------------------------------------ casamento (matcher)
 
 
@@ -931,6 +987,47 @@ def test_job_diff_fre_quarentena_sem_flags(banco: sa.Engine) -> None:
     resultado = executar_diff_fre(banco, modelo="claude-sonnet-5", fabrica_chamador=fabrica)
     assert resultado.pares == 1
     assert resultado.quarentenas == 1
+    with Session(banco) as sessao:
+        assert sessao.query(RedFlag).count() == 0
+
+
+@pytest.mark.integration
+def test_diff_ignora_fatores_de_segmentador_antigo(banco: sa.Engine) -> None:
+    """ALTA-1 (ingest-fre-1, a jusante): o seletor de fatores do diff tem de ler
+    SÓ a versão corrente (lib+segmentador), não o prefixo da lib. Fatores de uma
+    segmentação aposentada não podem alimentar o diff — senão o job compara
+    contra a segmentação buggada que o operador acabou de trocar. Hoje o LIKE de
+    prefixo lê a versão antiga e classifica o par como 'ok'."""
+    from core.models import Company, FreDoc, RedFlag
+    from parsing.pdf import versao_parser
+    from signals.computar_diff_fre import RespostaClassificacaoComUso, executar_diff_fre
+
+    versao_antiga = f"{versao_parser('pymupdf4llm')}+fre-seg-vANTIGO"
+    with Session(banco) as sessao, sessao.begin():
+        direcional = Company(
+            codigo_cvm=21350, cnpj="0" * 14, nome_pregao="DIRECIONAL", situacao="ATIVO"
+        )
+        sessao.add(direcional)
+        sessao.flush()
+        doc_a = _fre_doc(sessao, id_doc=300001, ano=2024, versao=1, company_id=direcional.id)
+        doc_b = _fre_doc(sessao, id_doc=300002, ano=2025, versao=1, company_id=direcional.id)
+        sessao.execute(
+            sa.update(FreDoc).where(FreDoc.id.in_([doc_a, doc_b])).values(status="parseado")
+        )
+        fatores = [
+            _fator_entrada(f"Título de fator de risco número {i} bem longo.", f"Corpo {i} " * 20, i)
+            for i in range(10)
+        ]
+        _gravar_fatores(sessao, doc_a, fatores, versao_antiga)
+        _gravar_fatores(sessao, doc_b, fatores, versao_antiga)
+
+    def fabrica(chave: str, prompt: str) -> Callable[[], RespostaClassificacaoComUso]:
+        raise AssertionError("LLM não deve ser chamado sobre segmentação aposentada")
+
+    resultado = executar_diff_fre(banco, modelo="claude-sonnet-5", fabrica_chamador=fabrica)
+    assert resultado.pares == 1
+    assert resultado.quarentenas == 1  # sem fatores na versão corrente -> quarentena
+    assert resultado.casamentos == 0
     with Session(banco) as sessao:
         assert sessao.query(RedFlag).count() == 0
 
