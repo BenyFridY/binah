@@ -23,7 +23,13 @@ from ingestion.carga_ipe import executar_carga
 from ingestion.download_pdfs import chave_bruta
 from ingestion.ipe import FUSO_SAO_PAULO, LinhaIpe
 from parsing.parse_pdfs import JOB_PARSE_PDFS, executar_parse
-from parsing.pdf import PARSER_DOCLING, PARSER_PYMUPDF, TextoParseado, versao_parser
+from parsing.pdf import (
+    PARSER_DOCLING,
+    PARSER_PYMUPDF,
+    ConteudoNaoParseavel,
+    TextoParseado,
+    versao_parser,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MD_DOCLING_REAL = (FIXTURES / "docling_porto_1460047.md").read_text(encoding="utf-8")
@@ -249,6 +255,52 @@ def test_parse_falha_vira_carta_e_nao_derruba(corpus: CorpusTeste) -> None:
             {"r": str(corpus.simples)},
         ).scalar_one()
     assert resolvida is not None  # sucesso posterior fecha a carta
+
+
+def _docling_que_falha(caminho: Path) -> TextoParseado:
+    """Dublê do parser pesado que ESTOURA — OOM/torch num doc grande (parsing-2)."""
+    raise ConteudoNaoParseavel(f"docling OOM simulado: {caminho.name}")
+
+
+@pytest.mark.integration
+def test_docling_falho_preserva_classico_e_reprocessa(corpus: CorpusTeste) -> None:
+    # parsing-2 (2026-07-20): quando o Docling estoura, o texto clássico JÁ
+    # extraído não pode ser descartado (docstring: 'o clássico SEMPRE grava').
+    # Grava o clássico, conta a anomalia e mantém a carta ABERTA p/ o Docling
+    # ser re-tentado — o clássico sozinho tiraria o doc dos pendentes.
+    primeira = executar_parse(corpus.engine, corpus.raiz, parser_pesado=_docling_que_falha)
+    assert primeira.parseados == 4  # nada perdido para a DLQ
+    assert primeira.roteados_docling == 0  # nenhum Docling teve sucesso
+    assert primeira.falhas == 0  # o clássico não falhou
+    assert primeira.docling_falhas == 2  # porto (perda) + BB (escaneado) roteavam
+
+    roteado = _textos(corpus.engine, corpus.roteado)
+    assert [t.parser for t in roteado] == [PARSER_PYMUPDF]  # só o clássico, mas ELE FICOU
+    assert len(roteado[0].texto) > 100
+    assert _status(corpus.engine, corpus.roteado) == "parseado"
+
+    with corpus.engine.connect() as conn:
+        aberta = conn.execute(
+            sa.text("SELECT resolvido_em FROM dlq WHERE job = :j AND referencia = :r"),
+            {"j": JOB_PARSE_PDFS, "r": str(corpus.roteado)},
+        ).scalar_one()
+    assert aberta is None  # carta aberta p/ o Docling ser re-tentado
+
+    # --reprocessar-falhas re-tenta o Docling; com o dublê bom, recupera a estrutura
+    segunda = executar_parse(
+        corpus.engine, corpus.raiz, reprocessar_falhas=True, parser_pesado=_docling_gravado
+    )
+    assert segunda.roteados_docling == 2
+    roteado2 = _textos(corpus.engine, corpus.roteado)
+    assert PARSER_DOCLING in [t.parser for t in roteado2]
+    docling = next(t for t in roteado2 if t.parser == PARSER_DOCLING)
+    assert "Sinistralidade" in docling.texto  # conteúdo que o clássico perdeu, recuperado
+    with corpus.engine.connect() as conn:
+        resolvida = conn.execute(
+            sa.text("SELECT resolvido_em FROM dlq WHERE job = :j AND referencia = :r"),
+            {"j": JOB_PARSE_PDFS, "r": str(corpus.roteado)},
+        ).scalar_one()
+    assert resolvida is not None  # Docling recuperado fecha a carta
 
 
 @pytest.mark.integration

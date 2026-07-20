@@ -56,6 +56,7 @@ class ResultadoParse:
     falhas: int  # falhas desta execução (carta na dlq; status intocado)
     nao_pdf: int  # documentos 'baixado' cujo conteúdo real não é PDF (.bin)
     texto_vazio: int  # docs onde nenhum parser (nem OCR) extraiu texto útil
+    docling_falhas: int = 0  # clássico gravado mas Docling estourou (carta aberta p/ retry)
 
 
 def executar_parse(
@@ -76,28 +77,45 @@ def executar_parse(
     """
     with registrar_execucao(engine, JOB_PARSE_PDFS) as execucao:
         pendentes = _pendentes(engine, limite, reprocessar_falhas, particao)
-        parseados = roteados = falhas = vazios = 0
+        parseados = roteados = falhas = vazios = docling_falhas = 0
         for doc in pendentes:
             try:
                 resultado = parsear_pymupdf(raiz / doc.raw_path)
-                textos = [resultado]
-                if parser_pesado is not None and decidir_docling(resultado.metricas):
-                    textos.append(parser_pesado(raiz / doc.raw_path))
-                    roteados += 1
             except (ConteudoNaoParseavel, OSError) as excecao:
                 falhas += 1
                 _registrar_falha(engine, doc.protocolo_enet, excecao)
                 continue
+            textos = [resultado]
+            erro_docling: str | None = None
+            if parser_pesado is not None and decidir_docling(resultado.metricas):
+                try:
+                    textos.append(parser_pesado(raiz / doc.raw_path))
+                    roteados += 1
+                except (ConteudoNaoParseavel, OSError) as excecao:
+                    # o Docling estourou (OOM/torch em doc grande): NUNCA perder o
+                    # clássico já extraído (docstring §5). Grava só o clássico e
+                    # mantém a carta ABERTA p/ o Docling ser re-tentado — o clássico
+                    # sozinho tiraria o doc dos pendentes e o Docling nunca mais
+                    # rodaria. (parsing-2)
+                    erro_docling = str(excecao)
+                    docling_falhas += 1
             if texto_final_vazio([texto.texto for texto in textos]):
                 vazios += 1  # linhas ficam (auditáveis); a anomalia nunca é silenciosa
-            _gravar_textos(engine, doc.id, doc.protocolo_enet, textos)
+            _gravar_textos(
+                engine, doc.id, doc.protocolo_enet, textos, docling_pendente_erro=erro_docling
+            )
             parseados += 1
 
         nao_pdf = _contar_nao_pdf(engine)
         execucao.docs_processados = parseados
-        anomalias = {"falhas_parse": falhas, "nao_pdf": nao_pdf, "texto_vazio": vazios}
+        anomalias = {
+            "falhas_parse": falhas,
+            "nao_pdf": nao_pdf,
+            "texto_vazio": vazios,
+            "docling_falhou": docling_falhas,
+        }
         execucao.erros = {k: v for k, v in anomalias.items() if v} or None
-        return ResultadoParse(parseados, roteados, falhas, nao_pdf, vazios)
+        return ResultadoParse(parseados, roteados, falhas, nao_pdf, vazios, docling_falhas)
 
 
 def _pendentes(
@@ -117,21 +135,26 @@ def _pendentes(
         DocumentText.parser == PARSER_PYMUPDF,
         DocumentText.parser_versao == versao_parser(PARSER_PYMUPDF),
     )
+    carta_aberta = sa.exists().where(
+        DeadLetter.job == JOB_PARSE_PDFS,
+        DeadLetter.referencia == sa.cast(Document.protocolo_enet, sa.String),
+        DeadLetter.resolvido_em.is_(None),
+    )
+    # reprocessar re-inclui carta aberta MESMO com clássico vigente: é o doc cujo
+    # Docling estourou (parsing-2) e precisa ser re-tentado — o clássico sozinho já
+    # o tiraria dos pendentes. Sem reprocessar, carta aberta EXCLUI (retry é decisão
+    # explícita, não loop).
+    pendente = (~tem_texto_vigente | carta_aberta) if reprocessar_falhas else ~tem_texto_vigente
     consulta = (
         sa.select(Document.id, Document.protocolo_enet, Document.raw_path)
         .where(
             Document.status.in_(("baixado", "parseado")),
             Document.raw_path.like("%.pdf"),
-            ~tem_texto_vigente,
+            pendente,
         )
         .order_by(Document.data_entrega.desc(), Document.protocolo_enet.desc())
     )
     if not reprocessar_falhas:
-        carta_aberta = sa.exists().where(
-            DeadLetter.job == JOB_PARSE_PDFS,
-            DeadLetter.referencia == sa.cast(Document.protocolo_enet, sa.String),
-            DeadLetter.resolvido_em.is_(None),
-        )
         consulta = consulta.where(~carta_aberta)
     if particao is not None:
         fatia, total = particao
@@ -143,11 +166,22 @@ def _pendentes(
 
 
 def _gravar_textos(
-    engine: sa.Engine, doc_id: int, protocolo_enet: int, textos: list[TextoParseado]
+    engine: sa.Engine,
+    doc_id: int,
+    protocolo_enet: int,
+    textos: list[TextoParseado],
+    *,
+    docling_pendente_erro: str | None = None,
 ) -> None:
     """Grava com on_conflict_do_nothing: dois jobs com pendentes sobrepostos (corrida
     real de 2026-07-09) nunca sobrescrevem nem derrubam um ao outro — quem chegou
-    primeiro vence, como nos financials (§15.7)."""
+    primeiro vence, como nos financials (§15.7).
+
+    `docling_pendente_erro` (parsing-2): o clássico foi salvo mas o Docling roteado
+    estourou. Grava o clássico E mantém a carta ABERTA na MESMA transação (registrar
+    em vez de resolver) — atômico p/ o doc nunca ficar 'clássico salvo sem carta'
+    (não-pendente e sem retry). Sem erro, o sucesso resolve a carta como sempre.
+    """
     agora = datetime.now(UTC)
     with Session(engine) as sessao, sessao.begin():
         sessao.execute(
@@ -169,7 +203,10 @@ def _gravar_textos(
             .on_conflict_do_nothing()
         )
         sessao.execute(sa.update(Document).where(Document.id == doc_id).values(status="parseado"))
-        resolver_carta_dlq(sessao, JOB_PARSE_PDFS, str(protocolo_enet))
+        if docling_pendente_erro is None:
+            resolver_carta_dlq(sessao, JOB_PARSE_PDFS, str(protocolo_enet))
+        else:
+            registrar_carta_dlq(sessao, JOB_PARSE_PDFS, str(protocolo_enet), docling_pendente_erro)
 
 
 def _registrar_falha(engine: sa.Engine, protocolo_enet: int, excecao: Exception) -> None:
