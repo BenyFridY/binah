@@ -208,13 +208,15 @@ def casar_fatores(lado_a: list[FatorEntrada], lado_b: list[FatorEntrada]) -> lis
         for score, a, b in pares:
             if score < LIMIAR_CORPO or a not in livres_a or b not in livres_b:
                 continue
-            outros = [
-                s
-                for chave in (("a", a.ordem), ("b", b.ordem))
-                for s in melhor_por_item[chave]
-                if s < score or melhor_por_item[chave].count(score) > 1
-            ]
-            segundo = max((s for s in outros if s != score), default=0.0)
+            # segundo melhor concorrente de CADA lado: remove só a PRÓPRIA entrada
+            # do par (a,b) — uma ocorrência de score — e pega o máximo do resto.
+            # Um EMPATE exato (dois candidatos no mesmo score) deixa segundo ==
+            # score, margem 0 → abstém (casar errado é pior que não casar).
+            resta_a = list(melhor_por_item[("a", a.ordem)])
+            resta_a.remove(score)
+            resta_b = list(melhor_por_item[("b", b.ordem)])
+            resta_b.remove(score)
+            segundo = max(max(resta_a, default=0.0), max(resta_b, default=0.0))
             if score - segundo < MARGEM_MINIMA:
                 continue
             status, hunks = _status_do_par(a, b)

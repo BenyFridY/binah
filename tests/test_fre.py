@@ -828,6 +828,24 @@ def test_contencao_nao_engole_introducao_real_contra_fator_inalterado() -> None:
     assert not any(c.status == "dividido" for c in casamentos)
 
 
+def test_empate_exato_de_corpo_abstem_em_vez_de_casar_arbitrario() -> None:
+    """sig-fre-2: quando um fator empata o MESMO score de corpo com dois
+    candidatos (a margem não distingue), a camada 2 ABSTÉM — casar um lado
+    arbitrário é pior que não casar (a guarda tinha ramo de empate morto que
+    descartava as ocorrências iguais e nunca abstinha)."""
+    from signals.diff_fre import casar_fatores
+
+    corpo = (
+        "A Companhia enfrenta risco de credito relevante em sua carteira de "
+        "recebiveis que pode elevar a inadimplencia e reduzir o resultado financeiro."
+    )
+    a1 = _fator_entrada("Risco de credito da carteira A", corpo, 0)
+    b1 = _fator_entrada("Risco financeiro do balanco B", corpo, 0)
+    b2 = _fator_entrada("Risco operacional das obras C", corpo, 1)
+    casamentos = casar_fatores([a1], [b1, b2])
+    assert not any(c.metodo == "corpo" for c in casamentos)  # empate → abstém na camada 2
+
+
 # ------------------------------------ job do diff + classificação + flags
 
 
