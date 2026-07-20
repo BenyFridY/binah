@@ -222,10 +222,24 @@ def casar_fatores(lado_a: list[FatorEntrada], lado_b: list[FatorEntrada]) -> lis
             livres_a.remove(a)
             livres_b.remove(b)
 
-    # (3) contenção assimétrica: fusão (A ⊂ B) e divisão (B ⊂ A)
+    # (3) contenção assimétrica: fusão (A ⊂ B) e divisão (B ⊂ A). O alvo tem de
+    # ser um fator que PÔDE crescer: um fator que casou 'inalterado'/'
+    # alterado_numerico' não mudou de tamanho e não pode ter fundido/dividido
+    # nada — usá-lo como alvo transformaria uma remoção/introdução REAL em
+    # fusão/divisão falsa e engoliria a red flag (§13.1). Numa fusão genuína o
+    # alvo cresceu e casou 'alterado', então continua elegível.
+    _ESTAVEIS = ("inalterado", "alterado_numerico")
+    estaveis_b = {
+        c.fator_b.ordem for c in casamentos if c.fator_b is not None and c.status in _ESTAVEIS
+    }
+    estaveis_a = {
+        c.fator_a.ordem for c in casamentos if c.fator_a is not None and c.status in _ESTAVEIS
+    }
+    alvos_b = [b for b in lado_b if b.ordem not in estaveis_b]
+    alvos_a = [a for a in lado_a if a.ordem not in estaveis_a]
     for a in list(livres_a):
         tri = _trigramas(a.corpo)
-        alvo = max(lado_b, key=lambda b: _contencao(tri, _trigramas(b.corpo)), default=None)
+        alvo = max(alvos_b, key=lambda b: _contencao(tri, _trigramas(b.corpo)), default=None)
         if alvo is not None and _contencao(tri, _trigramas(alvo.corpo)) >= LIMIAR_CONTENCAO:
             casamentos.append(
                 _casamento(
@@ -239,7 +253,7 @@ def casar_fatores(lado_a: list[FatorEntrada], lado_b: list[FatorEntrada]) -> lis
             livres_a.remove(a)
     for b in list(livres_b):
         tri = _trigramas(b.corpo)
-        alvo = max(lado_a, key=lambda a: _contencao(tri, _trigramas(a.corpo)), default=None)
+        alvo = max(alvos_a, key=lambda a: _contencao(tri, _trigramas(a.corpo)), default=None)
         if alvo is not None and _contencao(tri, _trigramas(alvo.corpo)) >= LIMIAR_CONTENCAO:
             casamentos.append(
                 _casamento(

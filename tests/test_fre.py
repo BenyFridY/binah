@@ -748,6 +748,66 @@ def test_casamento_do_par_real_2024_2025() -> None:
     assert total_b == 64  # todo fator de 2025 aparece exatamente uma vez
 
 
+# corpos reais-realistas p/ a camada 3 (contenção): 'juros' é curto e seus
+# trigramas de português comum ficam 0,81 contidos no omnibus 'macro' (probado);
+# 'fornecedores' é o controle (0,42, nunca absorvido).
+_CORPO_MACRO = (
+    "A Companhia esta sujeita a condicoes macroeconomicas adversas no Brasil e no "
+    "mundo, incluindo inflacao, variacao das taxas de juros, cambio, desemprego, "
+    "retracao do consumo, instabilidade politica e alteracoes na politica fiscal e "
+    "monetaria que podem afetar de forma relevante os resultados operacionais."
+)
+_CORPO_JUROS = (
+    "Variacoes nas taxas de juros podem elevar o custo da divida e afetar os "
+    "resultados financeiros da Companhia no Brasil."
+)
+_CORPO_FORNECEDORES = (
+    "A Companhia depende de um numero limitado de fornecedores de materiais de "
+    "construcao e a interrupcao desse fornecimento pode atrasar obras."
+)
+
+
+def test_contencao_nao_engole_remocao_real_contra_fator_inalterado() -> None:
+    """ALTA-2 (sig-fre-1): um fator REMOVIDO cujos trigramas estão contidos num
+    omnibus que NÃO mudou (casou 'inalterado') não pode virar 'fundido' — isso
+    engoliria a red flag de fator removido (§13.1: fator removido = red flag)."""
+    from signals.diff_fre import casar_fatores
+
+    lado_a = [
+        _fator_entrada("Risco macroeconomico do Brasil e do mundo.", _CORPO_MACRO, 0),
+        _fator_entrada("Risco de variacao das taxas de juros.", _CORPO_JUROS, 1),
+        _fator_entrada("Risco de dependencia de fornecedores.", _CORPO_FORNECEDORES, 2),
+    ]
+    lado_b = [  # 'juros' foi REMOVIDO; macro e fornecedores byte-idênticos
+        _fator_entrada("Risco macroeconomico do Brasil e do mundo.", _CORPO_MACRO, 0),
+        _fator_entrada("Risco de dependencia de fornecedores.", _CORPO_FORNECEDORES, 1),
+    ]
+    casamentos = casar_fatores(lado_a, lado_b)
+    juros = next(c for c in casamentos if c.fator_a is not None and "juros" in c.fator_a.titulo)
+    assert juros.status == "removido"  # hoje: "fundido" -> macro
+    assert not any(c.status == "fundido" for c in casamentos)
+
+
+def test_contencao_nao_engole_introducao_real_contra_fator_inalterado() -> None:
+    """ALTA-2 (sig-fre-1), simétrico: um fator NOVO curto contido num omnibus
+    inalterado não pode virar 'dividido' — engoliria a red flag de fator novo."""
+    from signals.diff_fre import casar_fatores
+
+    lado_a = [
+        _fator_entrada("Risco macroeconomico do Brasil e do mundo.", _CORPO_MACRO, 0),
+        _fator_entrada("Risco de dependencia de fornecedores.", _CORPO_FORNECEDORES, 1),
+    ]
+    lado_b = [  # 'juros' é NOVO; macro e fornecedores byte-idênticos
+        _fator_entrada("Risco macroeconomico do Brasil e do mundo.", _CORPO_MACRO, 0),
+        _fator_entrada("Risco de dependencia de fornecedores.", _CORPO_FORNECEDORES, 1),
+        _fator_entrada("Risco de variacao das taxas de juros.", _CORPO_JUROS, 2),
+    ]
+    casamentos = casar_fatores(lado_a, lado_b)
+    juros = next(c for c in casamentos if c.fator_b is not None and "juros" in c.fator_b.titulo)
+    assert juros.status == "novo"  # hoje: "dividido" <- macro
+    assert not any(c.status == "dividido" for c in casamentos)
+
+
 # ------------------------------------ job do diff + classificação + flags
 
 
