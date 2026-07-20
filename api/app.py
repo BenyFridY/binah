@@ -234,11 +234,16 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
         if pasta_assets.is_dir():
             app.mount("/assets", StaticFiles(directory=pasta_assets), name="assets")
 
+        raiz_dist = dist.resolve()
+
         @app.get("/{caminho:path}", include_in_schema=False)
         def spa(caminho: str) -> FileResponse:
-            arquivo = dist / caminho
-            if caminho and arquivo.is_file():
-                return FileResponse(arquivo)
+            if caminho:
+                alvo = (dist / caminho).resolve()
+                # contenção: nunca servir arquivo fora de web/dist — path traversal
+                # via `..` de cliente que não normaliza (curl --path-as-is). (gap-3-3)
+                if alvo.is_file() and alvo.is_relative_to(raiz_dist):
+                    return FileResponse(alvo)
             return FileResponse(indice)
 
     return app

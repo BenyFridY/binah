@@ -802,3 +802,31 @@ def test_app_serve_spa_com_fallback_quando_dist_existe(banco: sa.Engine, tmp_pat
     cliente = TestClient(app)
     assert "analista-spa" in cliente.get("/empresas/9512").text
     assert cliente.get("/api/saude").json()["ok"] is True
+
+
+def test_spa_nao_serve_arquivo_fora_do_dist(banco: sa.Engine, tmp_path: object) -> None:
+    # gap-3-3: o fallback SPA fazia `dist / caminho` sem contenção — um cliente que
+    # não normaliza `..` (curl --path-as-is /../segredo.txt) lia arquivo fora de
+    # web/dist. A rota nunca pode servir nada fora da raiz do build.
+    from pathlib import Path
+
+    from api.app import criar_app
+    from core.config import Settings
+
+    base = Path(str(tmp_path))
+    segredo = base / "segredo.txt"
+    segredo.write_text("ANTHROPIC_API_KEY=nao-vaze-isto", encoding="utf-8")
+    dist = base / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html>analista-spa</html>", encoding="utf-8")
+    (dist / "app.js").write_text("console.log('ok')", encoding="utf-8")
+
+    cliente = TestClient(criar_app(banco, settings=Settings(), dist_dir=dist))
+    # arquivo legítimo dentro do dist continua servido
+    assert cliente.get("/app.js").text == "console.log('ok')"
+    # travessia para fora do dist NÃO vaza o segredo — cai no fallback do index.
+    # dots percent-encoded (%2e%2e): o httpx não normaliza no cliente e o servidor
+    # decodifica para `..` (o vetor real do curl --path-as-is).
+    vazou = cliente.get("/%2e%2e/segredo.txt")
+    assert "nao-vaze-isto" not in vazou.text
+    assert "analista-spa" in vazou.text
