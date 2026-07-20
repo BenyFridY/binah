@@ -622,6 +622,21 @@ def test_dedup_dois_speakers_no_mesmo_evento_e_um_ponto_por_periodo() -> None:
     ]
 
 
+def test_evento_extraordinario_nao_colapsa_na_call_trimestral() -> None:
+    """sig-tom-2: dois event_types no mesmo trimestre/speaker NÃO colapsam — um
+    evento extraordinário no mesmo trimestre da call trimestral é preservado como
+    ponto próprio (antes o dedup por (speaker, período) engolia um)."""
+    from signals.tom import preparar_pontos
+
+    pontos = [
+        _p(50, (2025, 2), confianca=4, event_type="tri"),
+        _p(51, (2025, 2), confianca=2, event_type="extraordinaria"),
+    ]
+    preparados = preparar_pontos(pontos)
+    assert {p.transcript_id for p in preparados} == {50, 51}  # ambos sobrevivem
+    assert {p.event_type for p in preparados} == {"tri", "extraordinaria"}
+
+
 def test_baseline_janela_movel_e_preferencia_por_event_type() -> None:
     """§7.3 sazonalidade: baseline prefere o mesmo event_type quando há n>=4;
     janela móvel K=8 (o tom da era COVID não pesa para sempre); menos de 4
@@ -692,10 +707,56 @@ def test_sigma_piso_e_componente_pooled() -> None:
         for v in avaliar_tom_da_empresa(ana + bruno)
         if v.transcript_id == 5 and v.dimensao == "confianca"
     )
-    # pool (confianca): var([4,4,4,4,3])=0,2 e var([5,3,5,3,5])=1,2, 4 gl cada -> 0,7
-    # w = 4/8 -> sigma = sqrt(0,5*0 + 0,5*0,7) = 0,5916 (acima do piso)
-    assert ultimo.sigma == pytest.approx(math.sqrt(0.35), abs=1e-6)
-    assert ultimo.z == pytest.approx(1.0 / math.sqrt(0.35), abs=1e-4)
+    # pool POINT-IN-TIME (sig-tom-1): no ponto de Ana em 2023T1 o pool cruza só
+    # períodos ANTERIORES — var([4,4,4,4])=0 (3 gl) e var([5,3,5,3])=1,333 (3 gl,
+    # o 5º ponto de Bruno é do MESMO trimestre, não entra) -> pool 0,667.
+    # w = 4/8 -> sigma = sqrt(0,5*0 + 0,5*0,667) = sqrt(1/3) ≈ 0,5774 (> piso)
+    assert ultimo.sigma == pytest.approx(math.sqrt(1 / 3), abs=1e-6)
+    assert ultimo.z == pytest.approx(math.sqrt(3), abs=1e-4)
+
+
+def test_veredito_historico_reproduzivel_ao_anexar_calls_futuras() -> None:
+    """sig-tom-1/sig-tom-3: o veredito de um ponto do MEIO da série NÃO pode mudar
+    quando pontos FUTUROS (inclusive degradados e um colega volátil) são anexados
+    depois — antes maioria_degradada e a variância pooled olhavam a série INTEIRA
+    (look-ahead), tornando o veredito histórico não-reproduzível."""
+    from signals.tom import avaliar_tom_da_empresa
+
+    ana = [_p(i, per, confianca=4) for i, per in enumerate(_trimestres((2022, 1), 6), 1)]
+    ana.append(_p(7, (2023, 3), confianca=3))  # ponto do meio, com baseline pooled (n=6<8)
+    colega = [
+        _p(20 + i, per, confianca=n, speaker="Bruno Sá")
+        for i, (per, n) in enumerate(
+            zip(_trimestres((2022, 1), 6), [5, 3, 5, 3, 5, 3], strict=True)
+        )
+    ]
+    antes = next(
+        v
+        for v in avaliar_tom_da_empresa(ana + colega)
+        if v.transcript_id == 7 and v.dimensao == "confianca"
+    )
+
+    futuro = [
+        _p(8, (2023, 4), confianca=2, degradado=True),
+        _p(9, (2024, 1), confianca=1, degradado=True),
+    ]
+    colega_futuro = [
+        _p(28, (2023, 4), confianca=1, speaker="Bruno Sá"),
+        _p(29, (2024, 1), confianca=1, speaker="Bruno Sá"),
+    ]
+    depois = next(
+        v
+        for v in avaliar_tom_da_empresa(ana + futuro + colega + colega_futuro)
+        if v.transcript_id == 7 and v.dimensao == "confianca"
+    )
+
+    assert (antes.sigma, antes.z, antes.media_baseline, antes.n_baseline, antes.drift) == (
+        depois.sigma,
+        depois.z,
+        depois.media_baseline,
+        depois.n_baseline,
+        depois.drift,
+    )
 
 
 def test_drift_dispara_em_piora_nao_em_melhora() -> None:

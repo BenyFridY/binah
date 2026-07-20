@@ -151,9 +151,14 @@ def preparar_pontos(pontos: list[PontoTom]) -> list[PontoTom]:
     #    1T26: a captura EN deu hedging 4 e o áudio PT do RI deu 3); empresa de
     #    call original EN (Vale) não é afetada: lá o PT é tradução simultânea e
     #    já perde na chave `degradado`.
-    por_periodo: dict[tuple[str, int], list[PontoTom]] = {}
+    # event_type entra na chave: a MESMA call capturada 2x partilha event_type
+    # (o dedup pretendido segue valendo), mas um evento EXTRAORDINÁRIO no mesmo
+    # trimestre da call trimestral NÃO é engolido (sig-tom-2).
+    por_periodo: dict[tuple[str, int, str], list[PontoTom]] = {}
     for ponto in deduplicados:
-        por_periodo.setdefault((ponto.speaker, ponto.periodo.ordinal), []).append(ponto)
+        por_periodo.setdefault((ponto.speaker, ponto.periodo.ordinal, ponto.event_type), []).append(
+            ponto
+        )
     escolhidos = [
         min(grupo, key=lambda p: (p.degradado, (p.idioma or "pt") != "pt", p.transcript_id))
         for grupo in por_periodo.values()
@@ -197,13 +202,23 @@ def avaliar_tom_da_empresa(pontos: list[PontoTom]) -> list[VereditoDrift]:
     series: dict[str, list[PontoTom]] = {}
     for ponto in preparados:
         series.setdefault(ponto.speaker, []).append(ponto)
-    pool = _pool_por_dimensao(series)
 
     vereditos: list[VereditoDrift] = []
     for speaker, serie in series.items():
-        maioria_degradada = sum(p.degradado for p in serie) * 2 > len(serie)
         episodios: dict[str, _Episodio | None] = dict.fromkeys(DIMENSOES)
         for idx, ponto in enumerate(serie):
+            # POINT-IN-TIME (sig-tom-1): o veredito de um ponto só pode depender do
+            # passado. maioria_degradada olha só o baseline (serie[:idx]); a
+            # variância pooled cruza speakers mas só com períodos ANTERIORES ao
+            # ponto — antes ambos usavam a série INTEIRA (futuro incluído) e o
+            # veredito histórico mudava ao anexar calls novas.
+            maioria_degradada = sum(p.degradado for p in serie[:idx]) * 2 > idx
+            pool = _pool_por_dimensao(
+                {
+                    sp: [p for p in pts if p.periodo.ordinal < ponto.periodo.ordinal]
+                    for sp, pts in series.items()
+                }
+            )
             threshold_ponto = (
                 THRESHOLD_CONSERVADOR if (ponto.incerto or ponto.degradado) else THRESHOLD_DRIFT
             )
