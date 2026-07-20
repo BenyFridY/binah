@@ -217,9 +217,19 @@ def executar_carga(
         for dia in dias:
             try:
                 linhas_do_dia: list[LinhaAluguel] = []
-                pagina, paginas = 1, 1
-                while pagina <= paginas:
-                    linhas, paginas = parse_pagina(baixar(dia, pagina))
+                pagina, paginas = 1, None
+                while paginas is None or pagina <= paginas:
+                    linhas, pagecount = parse_pagina(baixar(dia, pagina))
+                    if paginas is None:
+                        paginas = pagecount  # o total é fixado pela PRIMEIRA página
+                    elif pagecount != paginas:
+                        # página posterior com total diferente: anomalia, nunca
+                        # truncar o dia em silêncio (ingest-mkt-1) → DLQ.
+                        msg = (
+                            f"pageCount divergente no dia {dia}: página 1 disse "
+                            f"{paginas}, página {pagina} disse {pagecount}"
+                        )
+                        raise LayoutInesperado(msg)
                     linhas_do_dia.extend(linhas)
                     pagina += 1
             except Exception as excecao:

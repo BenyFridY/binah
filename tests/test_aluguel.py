@@ -137,6 +137,28 @@ def test_falha_de_um_dia_vira_carta_dlq_e_nao_derruba_o_lote(banco: sa.Engine) -
         assert carta == "2026-07-14"
 
 
+@pytest.mark.integration
+def test_paginacao_com_pagecount_divergente_vira_dlq_nao_trunca(banco: sa.Engine) -> None:
+    """ingest-mkt-1: o total de páginas é fixado pela PRIMEIRA página; se uma
+    página posterior devolve pageCount diferente, o dia vira carta DLQ (anomalia),
+    nunca truncamento silencioso do dia."""
+
+    def baixar_encolhe(dia: date, pagina: int) -> dict[str, Any]:
+        env: dict[str, Any] = json.loads(json.dumps(PAYLOAD))
+        env["table"]["values"] = env["table"]["values"][:1]
+        env["table"]["pageCount"] = 3 if pagina == 1 else 1  # pág 2 "encolhe" o total
+        return env
+
+    resultado = executar_carga(banco, baixar=baixar_encolhe, de=DIA, ate=DIA)
+    assert resultado.falhas == 1  # dia isolado na DLQ, não truncado em silêncio
+    with Session(banco) as sessao:
+        carta = sessao.execute(
+            sa.text("SELECT referencia FROM dlq WHERE job = :j AND resolvido_em IS NULL"),
+            {"j": JOB_ALUGUEL},
+        ).scalar_one()
+        assert carta == DIA.isoformat()
+
+
 def test_baixador_producao_retry_no_transiente_b3() -> None:
     """gap-1-1: o baixador de produção do aluguel (POST próprio, cópia do retry)
     trata 429/408 como transiente — um throttle da B3 sofre backoff em vez de
