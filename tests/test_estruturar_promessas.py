@@ -169,6 +169,17 @@ def test_divergem_por_conta_valores_ou_periodo() -> None:
     assert divergem(a, _resposta())  # nao_mapeavel vs capex
 
 
+def test_divergem_ignora_campos_residuais_em_nao_mapeavel() -> None:
+    # extr-guid-3: duas passadas nao_mapeavel — uma com valor_alvo residual que o
+    # modelo deixou solto — NÃO divergem: downstream nao_mapeavel é ignorado
+    # (nao_confrontavel), então marcar divergência só inflaria o contador de
+    # anomalias sem significado nenhum.
+    assert not divergem(_resposta(), _resposta(valor_alvo=15.0, periodo_alvo="2025"))
+    assert not divergem(_resposta(), _resposta())  # controle: idênticas
+    # nao_mapeavel vs conta mapeável CONTINUA divergindo (a conta mudou de fato)
+    assert divergem(_resposta(), _resposta(**FAIXA_CAPEX_2023))
+
+
 # ---------------------------------------------------------------------------
 # retry 1x sobre leitura incoerente (mesma semântica da citação do FR)
 # ---------------------------------------------------------------------------
@@ -192,6 +203,52 @@ def test_estruturar_promessa_duas_incoerencias_viram_extracao_invalida() -> None
     with pytest.raises(ExtracaoInvalida) as erro:
         estruturar_promessa(lambda: incoerente)
     assert erro.value.tokens_entrada == 200
+
+
+def test_estruturar_promessa_retenta_truncamento_e_conta_tokens() -> None:
+    # gap-2-4: passada truncada (parsed_output None -> ExtracaoInvalida) NÃO pode
+    # escapar o retry §14 nem sumir do custo — retenta e soma os tokens já pagos
+    # (mesmo padrão do extrair_fato_relevante).
+    boa = GuidanceComUso(_resposta(**FAIXA_CAPEX_2023), 100, 10)
+    passos: list[object] = [
+        ExtracaoInvalida("truncado (MAX_TOKENS)", tokens_entrada=100, tokens_saida=50),
+        boa,
+    ]
+
+    def chamar() -> GuidanceComUso:
+        item = passos.pop(0)
+        if isinstance(item, ExtracaoInvalida):
+            raise item
+        assert isinstance(item, GuidanceComUso)
+        return item
+
+    resultado = estruturar_promessa(chamar)
+    assert resultado.resposta.conta_mapeavel == "capex"
+    assert resultado.tokens_entrada == 200  # 100 truncada + 100 boa (custo real)
+    assert resultado.tokens_saida == 60
+
+
+def test_estruturar_promessa_preserva_tokens_quando_api_falha() -> None:
+    # extr-guid-2: tentativa 1 incoerente (tokens já pagos), tentativa 2 estoura
+    # anthropic.APIError -> os tokens da tentativa 1 não podem sumir do custo.
+    import anthropic
+    import httpx
+
+    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+    incoerente = GuidanceComUso(_resposta(**{**FAIXA_CAPEX_2023, "unidade": "pct"}), 100, 10)
+    passos: list[object] = [incoerente]
+
+    def chamar() -> GuidanceComUso:
+        if passos:
+            item = passos.pop(0)
+            assert isinstance(item, GuidanceComUso)
+            return item
+        raise anthropic.APIError("500 do servidor", request=req, body=None)
+
+    with pytest.raises(anthropic.APIError) as erro:
+        estruturar_promessa(chamar)
+    assert getattr(erro.value, "tokens_entrada", 0) == 100  # tentativa 1 não some
+    assert getattr(erro.value, "tokens_saida", 0) == 10
 
 
 def test_conteudo_leva_metrica_texto_prazo_e_origem() -> None:

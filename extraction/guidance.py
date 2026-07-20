@@ -136,6 +136,11 @@ def divergem(a: RespostaGuidance, b: RespostaGuidance) -> bool:
     justificativa é texto livre e varia por natureza — fica de fora."""
 
     def leitura(r: RespostaGuidance) -> tuple[object, ...]:
+        # nao_mapeavel ignora TODOS os campos downstream (nao_confrontavel), como
+        # em validar_coerencia — comparar os residuais soltos só inflaria o
+        # contador de divergências sem significado. (extr-guid-3)
+        if r.conta_mapeavel == "nao_mapeavel":
+            return ("nao_mapeavel",)
         return (
             r.conta_mapeavel,
             r.direcao,
@@ -175,9 +180,22 @@ def estruturar_promessa(chamar: Callable[[], GuidanceComUso]) -> ResultadoEstrut
     for _ in range(TENTATIVAS):
         try:
             resposta = chamar()
+        except ExtracaoInvalida as excecao:
+            # truncamento/sem payload: os tokens JÁ foram gastos — conta e retenta
+            # (§14), nunca pula o retry nem perde o custo. (gap-2-4)
+            entrada += excecao.tokens_entrada
+            saida += excecao.tokens_saida
+            ultima_falha = excecao
+            continue
         except pydantic.ValidationError as excecao:
             ultima_falha = excecao
             continue
+        except anthropic.APIError as excecao:
+            # erro de API no meio do retry: anexa o já-cobrado p/ o custo não sumir
+            # (extr-guid-2)
+            excecao.tokens_entrada = entrada  # type: ignore[attr-defined]
+            excecao.tokens_saida = saida  # type: ignore[attr-defined]
+            raise
         entrada += resposta.tokens_entrada
         saida += resposta.tokens_saida
         try:

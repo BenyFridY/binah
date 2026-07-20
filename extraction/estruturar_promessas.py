@@ -102,6 +102,8 @@ def executar_estruturacao(
                     falha = excecao
                     break
                 except anthropic.APIError as excecao:
+                    tokens_entrada += getattr(excecao, "tokens_entrada", 0)
+                    tokens_saida += getattr(excecao, "tokens_saida", 0)
                     falha = excecao
                     break
             tokens_entrada += sum(p.tokens_entrada for p in passadas)
