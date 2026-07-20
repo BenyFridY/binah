@@ -24,6 +24,7 @@ from core.models import Company, LendingPosition, Price
 from ingestion.carga_aluguel import (
     JOB_ALUGUEL,
     LayoutInesperado,
+    baixador_producao,
     executar_carga,
     parse_pagina,
 )
@@ -134,6 +135,27 @@ def test_falha_de_um_dia_vira_carta_dlq_e_nao_derruba_o_lote(banco: sa.Engine) -
             {"j": JOB_ALUGUEL},
         ).scalar_one()
         assert carta == "2026-07-14"
+
+
+def test_baixador_producao_retry_no_transiente_b3() -> None:
+    """gap-1-1: o baixador de produção do aluguel (POST próprio, cópia do retry)
+    trata 429/408 como transiente — um throttle da B3 sofre backoff em vez de
+    derrubar o dia para a DLQ no primeiro 429."""
+    import httpx
+
+    n = 0
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        nonlocal n
+        n += 1
+        return httpx.Response(200, json=PAYLOAD) if n >= 2 else httpx.Response(429)
+
+    esperas: list[float] = []
+    with httpx.Client(transport=httpx.MockTransport(handler)) as cliente:
+        baixar = baixador_producao(cliente, espera=esperas.append)
+        corpo = baixar(DIA, 1)
+    assert corpo == PAYLOAD
+    assert esperas == [1.0]  # 1 retry após o 429 (antes: DLQ no primeiro 429)
 
 
 # ---------------------------------------------------------------------------

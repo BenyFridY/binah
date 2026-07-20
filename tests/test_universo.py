@@ -199,3 +199,27 @@ def test_montar_universo_ticker_sem_mapeamento_erra_com_relatorio() -> None:
         _montar({"PETR4", "VALE3"}, busca=lambda radical: [])
     assert exc.value.tickers == ["VALE3"]
     assert "VALE3" in str(exc.value)
+
+
+def test_downloads_do_universo_passam_por_get_com_retry() -> None:
+    """ingest-cvm-2: os downloads do universo passam pelo get_com_retry (§18) —
+    um 429 transitório sofre backoff em vez de derrubar a carga inteira; o 404
+    do FCA segue devolvendo None (guarda preservada)."""
+    import httpx
+
+    from ingestion.universo import baixar_cadastro, baixar_fca_valor_mobiliario
+
+    n = 0
+
+    def handler(_req: httpx.Request) -> httpx.Response:
+        nonlocal n
+        n += 1
+        return httpx.Response(200, content=b"cadastro-ok") if n >= 2 else httpx.Response(429)
+
+    esperas: list[float] = []
+    with httpx.Client(transport=httpx.MockTransport(handler)) as cliente:
+        assert baixar_cadastro(cliente, espera=esperas.append) == b"cadastro-ok"
+    assert esperas == [1.0]  # 1 retry após o 429 (antes: raise no primeiro 429)
+
+    with httpx.Client(transport=httpx.MockTransport(lambda _r: httpx.Response(404))) as cliente:
+        assert baixar_fca_valor_mobiliario(cliente, 1999, espera=lambda _f: None) is None

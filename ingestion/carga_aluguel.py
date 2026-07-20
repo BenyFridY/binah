@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 
 from core.config import Settings
 from core.models import CompanyAlias, LendingPosition
+from ingestion.http import _STATUS_RETRY
 from ingestion.pipeline import registrar_carta_dlq, registrar_execucao, resolver_carta_dlq
 
 JOB_ALUGUEL = "carga_aluguel"
@@ -252,7 +253,10 @@ def baixador_producao(
         for tentativa in range(1, TENTATIVAS + 1):
             try:
                 resposta = cliente.post(url, json={})
-                if resposta.status_code < 500:
+                # 429/408 são transientes (mesma disciplina §18 do get_com_retry):
+                # tratá-los como definitivo mandava o dia p/ DLQ no primeiro 429.
+                retryavel = resposta.status_code >= 500 or resposta.status_code in _STATUS_RETRY
+                if not retryavel:
                     resposta.raise_for_status()
                     corpo: dict[str, Any] = resposta.json()
                     return corpo

@@ -22,6 +22,7 @@ import csv
 import io
 import json
 import re
+import time
 import zipfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, datetime
@@ -29,6 +30,8 @@ from typing import Literal
 
 import httpx
 from pydantic import BaseModel
+
+from ingestion.http import get_com_retry
 
 URL_CADASTRO = "https://dados.cvm.gov.br/dados/CIA_ABERTA/CAD/DADOS/cad_cia_aberta.csv"
 URL_FCA_ZIP = "https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/FCA/DADOS/fca_cia_aberta_{ano}.zip"
@@ -301,15 +304,17 @@ def _payload_b64(parametros: Mapping[str, object]) -> str:
     return base64.b64encode(json.dumps(parametros).encode("utf-8")).decode("ascii")
 
 
-def baixar_cadastro(cliente: httpx.Client) -> bytes:
-    resposta = cliente.get(URL_CADASTRO)
+def baixar_cadastro(cliente: httpx.Client, espera: Callable[[float], None] = time.sleep) -> bytes:
+    resposta = get_com_retry(cliente, URL_CADASTRO, espera)
     resposta.raise_for_status()
     return resposta.content
 
 
-def baixar_fca_valor_mobiliario(cliente: httpx.Client, ano: int) -> bytes | None:
+def baixar_fca_valor_mobiliario(
+    cliente: httpx.Client, ano: int, espera: Callable[[float], None] = time.sleep
+) -> bytes | None:
     """CSV valor mobiliário de dentro do ZIP anual do FCA; None se o ano não existir."""
-    resposta = cliente.get(URL_FCA_ZIP.format(ano=ano))
+    resposta = get_com_retry(cliente, URL_FCA_ZIP.format(ano=ano), espera)
     if resposta.status_code == 404:
         return None
     resposta.raise_for_status()
@@ -317,7 +322,9 @@ def baixar_fca_valor_mobiliario(cliente: httpx.Client, ano: int) -> bytes | None
         return pacote.read(f"fca_cia_aberta_valor_mobiliario_{ano}.csv")
 
 
-def baixar_carteira_ibrx(cliente: httpx.Client) -> bytes:
+def baixar_carteira_ibrx(
+    cliente: httpx.Client, espera: Callable[[float], None] = time.sleep
+) -> bytes:
     payload = _payload_b64(
         {
             "language": "pt-br",
@@ -327,15 +334,17 @@ def baixar_carteira_ibrx(cliente: httpx.Client) -> bytes:
             "segment": "1",
         }
     )
-    resposta = cliente.get(URL_CARTEIRA_INDICE.format(payload=payload))
+    resposta = get_com_retry(cliente, URL_CARTEIRA_INDICE.format(payload=payload), espera)
     resposta.raise_for_status()
     return resposta.content
 
 
-def buscar_listadas_b3(cliente: httpx.Client, radical: str) -> list[EmpresaB3]:
+def buscar_listadas_b3(
+    cliente: httpx.Client, radical: str, espera: Callable[[float], None] = time.sleep
+) -> list[EmpresaB3]:
     payload = _payload_b64(
         {"language": "pt-br", "pageNumber": 1, "pageSize": 20, "company": radical}
     )
-    resposta = cliente.get(URL_BUSCA_LISTADAS.format(payload=payload))
+    resposta = get_com_retry(cliente, URL_BUSCA_LISTADAS.format(payload=payload), espera)
     resposta.raise_for_status()
     return parse_busca_b3(resposta.content)
