@@ -819,6 +819,48 @@ def test_fato_relevante_material_dispara_por_materialidade_e_severidade_por_tipo
     assert por_ref["111001"].data_evento == date(2026, 7, 15)
 
 
+def test_fr_com_tipo_evento_nao_mapeado_nao_derruba_a_run(banco: sa.Engine) -> None:
+    """alerts-2: um FR com tipo_evento fora do mapa de severidade (schema novo /
+    payload legado) NÃO pode derrubar a RUN INTEIRA de alertas — o FR bom segue
+    virando alerta e o ruim é isolado (§18)."""
+    from alerts.gerar_alertas import executar_gerar_alertas
+    from core.models import Extraction
+
+    entrega = datetime(2026, 7, 15, 3, 0, tzinfo=UTC)
+    with Session(banco) as sessao, sessao.begin():
+        company_id, _codigo, _nome = _empresa(sessao)
+        doc_ok, _l = _documento(sessao, company_id, 222001, entrega)
+        for passada in (1, 2):
+            _extracao_fr(sessao, doc_ok, passada=passada, nivel="alta", tipo_evento="ma")
+        # payload CRU com tipo_evento fantasma (bypassa o enum fechado do pydantic)
+        doc_bad, _l2 = _documento(sessao, company_id, 222002, entrega)
+        payload_cru = {
+            "tipo_evento": "tipo_fantasma",
+            "resumo": "x",
+            "materialidade": {"nivel": "alta", "justificativa": "y"},
+            "entidades": [],
+            "trecho_chave": {"texto": "z", "pagina": 1},
+        }
+        for passada in (1, 2):
+            sessao.add(
+                Extraction(
+                    document_id=doc_bad,
+                    schema_type=SCHEMA_TYPE_FR,
+                    schema_versao=SCHEMA_VERSAO_FR,
+                    versao_pipeline=VERSAO_FR_ATUAL,
+                    passada=passada,
+                    payload=payload_cru,
+                    divergencia=False,
+                    criado_em=datetime.now(tz=UTC),
+                )
+            )
+
+    resultado = executar_gerar_alertas(banco, corte=CORTE_ANTIGO)  # não levanta
+    assert resultado is not None
+    alertas = [a for a in _alertas(banco) if a.tipo == "fato_relevante_material"]
+    assert {a.referencia for a in alertas} == {"222001"}  # o bom alerta; o ruim é isolado
+
+
 def test_fato_relevante_divergente_dispara_pela_passada_2_com_marca(banco: sa.Engine) -> None:
     """R4 conservador pró-superalerta: p1 média + divergência + p2 ALTA →
     dispara pela p2, com a divergência declarada no corpo e no detalhe."""

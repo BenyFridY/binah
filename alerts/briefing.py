@@ -70,10 +70,12 @@ def _janela_dia_anterior(data: date) -> tuple[datetime, datetime]:
     return fim - timedelta(days=1), fim
 
 
-def _ja_enviado_para_a_data(engine: sa.Engine, data: date) -> bool:
-    """Guarda pela DATA DO BRIEFING gravada em pipeline_runs.detalhe — nunca
-    pelo relógio de parede do run (bug real: `--data D` rodado noutro dia
-    reenviava; a Idempotency-Key do provedor expira em 24h)."""
+def _ja_enviado_para_a_data(engine: sa.Engine, data: date, portfolio_id: int) -> bool:
+    """Guarda por (CARTEIRA, DATA DO BRIEFING) gravada em pipeline_runs.detalhe —
+    a mesma granularidade da Idempotency-Key `briefing-{portfolio}-{data}`. Nunca
+    pelo relógio de parede (bug real: `--data D` rodado noutro dia reenviava; a
+    Idempotency-Key do provedor expira em 24h). alerts-1: sem o portfolio_id no
+    filtro, um segundo portfolio na mesma data era silenciosamente pulado."""
     with Session(engine) as sessao:
         return (
             sessao.execute(
@@ -82,6 +84,7 @@ def _ja_enviado_para_a_data(engine: sa.Engine, data: date) -> bool:
                     PipelineRun.status == "sucesso",
                     PipelineRun.docs_processados > 0,
                     PipelineRun.detalhe["briefing_data"].astext == data.isoformat(),
+                    PipelineRun.detalhe["portfolio_id"].astext == str(portfolio_id),
                 )
             ).first()
             is not None
@@ -252,8 +255,8 @@ def executar_briefing(
     with registrar_execucao(engine, JOB_BRIEFING) as execucao:
         # §18: até o run pulado fica em pipeline_runs (docs_processados=0 —
         # por isso ele mesmo não aciona a guarda em runs futuros)
-        execucao.detalhe = {"briefing_data": data.isoformat()}
-        if _ja_enviado_para_a_data(engine, data):
+        execucao.detalhe = {"briefing_data": data.isoformat(), "portfolio_id": portfolio_id}
+        if _ja_enviado_para_a_data(engine, data, portfolio_id):
             execucao.custo_llm = Decimal(0)
             return ResultadoBriefing(eventos=0, enviados=0, falhas=0, pulado=True)
 

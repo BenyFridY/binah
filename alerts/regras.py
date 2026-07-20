@@ -555,6 +555,19 @@ def candidatos_fato_relevante(
         payload = payload_p1 if dispara_p1 else extracao_p2.payload  # type: ignore[union-attr]
         tipo_evento = payload["tipo_evento"]
         referencia = str(doc.protocolo_enet)
+        severidade = SEVERIDADE_FR_POR_TIPO.get(tipo_evento)
+        if severidade is None:
+            # alerts-2: tipo_evento não mapeado (schema novo/payload legado) vira
+            # carta DLQ, não derruba a RUN INTEIRA de alertas (§18).
+            falhas.append(
+                FalhaCandidato(
+                    "fato_relevante_material",
+                    company.codigo_cvm,
+                    referencia,
+                    f"tipo_evento sem severidade mapeada: {tipo_evento!r}",
+                )
+            )
+            continue
         trecho_chave = payload.get("trecho_chave") or {}
         if not trecho_chave.get("texto"):
             falhas.append(
@@ -580,7 +593,7 @@ def candidatos_fato_relevante(
                 company_id=company.id,
                 codigo_cvm=company.codigo_cvm,
                 tipo="fato_relevante_material",
-                severidade=SEVERIDADE_FR_POR_TIPO[tipo_evento],
+                severidade=severidade,
                 titulo=titulo,
                 corpo=corpo,
                 evidencias=[

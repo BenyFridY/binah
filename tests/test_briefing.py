@@ -249,6 +249,46 @@ def test_idempotente_pela_data_do_briefing_com_pipeline_run_registrado(
         assert all(e.status == "sucesso" for e in execucoes)
 
 
+def test_briefing_idempotente_por_carteira_nao_so_por_data(banco: sa.Engine) -> None:
+    """alerts-1: a guarda de idempotência é por (carteira, data), como a
+    Idempotency-Key `briefing-{portfolio}-{data}` — um SEGUNDO portfolio na MESMA
+    data não pode ser pulado por causa do briefing do primeiro."""
+    from alerts.briefing import executar_briefing
+
+    amanha = HOJE + timedelta(days=1)  # janela do briefing = HOJE (D-1)
+    quando = datetime.combine(HOJE, time(12, 0), tzinfo=FUSO_SP)
+    with Session(banco) as sessao, sessao.begin():
+        empresas = _empresas(sessao)
+        a, b = empresas[0], empresas[1]
+        carteira_a = _carteira(sessao, vivas=[a.id])
+        carteira_b = _carteira(sessao, vivas=[b.id])
+        _alerta_enviado(sessao, a.id, quando=quando)
+        _alerta_enviado(sessao, b.id, quando=quando)
+
+    enviador = EnviadorConsole()
+    r_a = executar_briefing(
+        banco,
+        enviador,
+        data=amanha,
+        portfolio_id=carteira_a,
+        de="x@y",
+        para=["z@w"],
+        base_url=BASE_URL,
+    )
+    r_b = executar_briefing(
+        banco,
+        enviador,
+        data=amanha,
+        portfolio_id=carteira_b,
+        de="x@y",
+        para=["z@w"],
+        base_url=BASE_URL,
+    )
+    assert r_a.enviados == 1
+    assert r_b.enviados == 1  # 2ª carteira NÃO é pulada pela 1ª (antes: pulada)
+    assert len(enviador.emails) == 2
+
+
 def test_falha_de_provedor_vira_carta_dlq_e_rerun_resolve(banco: sa.Engine) -> None:
     from alerts.briefing import JOB_BRIEFING, executar_briefing
 
