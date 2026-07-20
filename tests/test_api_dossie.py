@@ -291,39 +291,45 @@ def test_tom_marcadores_troca_speaker_troca_fonte_e_drift_confirmado(
                 criado_em=AGORA,
             )
         )
-        sessao.add(
-            ToneDrift(
-                company_id=company_id,
-                transcript_id=t2,
-                speaker="Paulo Sousa",
-                cargo=None,
-                dimensao="hedging",
-                periodo="2025T4",
-                event_type="tri",
-                nota=4,
-                media_baseline=2.0,
-                sigma=0.5,
-                n_baseline=8,
-                tier_baseline="mesmo_tipo",
-                z=4.0,
-                threshold=2.0,
-                drift=True,
-                confirmado=True,
-                prev_transcript_id=t1,
-                ponto_incerto=False,
-                ponto_degradado=True,
-                dedup_speakers=False,
-                vigente=True,
-                versao_pipeline=VERSAO_SINAIS_ATUAL,
-                criado_em=AGORA,
+        for dim, periodo in (("hedging", "2025T4"), ("evasao", "2022T1")):
+            sessao.add(
+                ToneDrift(
+                    company_id=company_id,
+                    transcript_id=t2,
+                    speaker="Paulo Sousa",
+                    cargo=None,
+                    dimensao=dim,
+                    periodo=periodo,
+                    event_type="tri",
+                    nota=4,
+                    media_baseline=2.0,
+                    sigma=0.5,
+                    n_baseline=8,
+                    tier_baseline="mesmo_tipo",
+                    z=4.0,
+                    threshold=2.0,
+                    drift=True,
+                    confirmado=True,
+                    prev_transcript_id=t1,
+                    ponto_incerto=False,
+                    ponto_degradado=True,
+                    dedup_speakers=False,
+                    vigente=True,
+                    versao_pipeline=VERSAO_SINAIS_ATUAL,
+                    criado_em=AGORA,
+                )
             )
-        )
 
     corpo = _cliente(banco).get(f"/api/empresas/{codigo}/tom").json()
     tipos = {m["tipo"] for m in corpo["marcadores"]}
     assert tipos == {"troca_speaker", "troca_fonte", "drift_confirmado"}
-    drift = next(m for m in corpo["marcadores"] if m["tipo"] == "drift_confirmado")
-    assert "hedging" in drift["descricao"] and "Paulo Sousa" in drift["descricao"]
+    drifts = [m for m in corpo["marcadores"] if m["tipo"] == "drift_confirmado"]
+    assert any("hedging" in m["descricao"] and "Paulo Sousa" in m["descricao"] for m in drifts)
+    # gap-3-2: o marcador carrega a recência calculada no servidor (mesma régua do
+    # placar) — o drift de 2022 NÃO é "atenção agora"; o de 2025T4 é.
+    por_periodo = {m["periodo"]: m["recente"] for m in drifts}
+    assert por_periodo["2025T4"] is True
+    assert por_periodo["2022T1"] is False
 
 
 def test_tom_detalhe_clicavel_traz_trecho_por_dimensao_e_link_com_timestamp(

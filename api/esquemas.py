@@ -62,6 +62,7 @@ class Marcador(BaseModel):
     tipo: str  # troca_speaker | troca_fonte | drift_confirmado
     periodo: str | None
     descricao: str
+    recente: bool = False  # dentro da janela de recência do placar (gap-3-2)
 
 
 class SerieTom(BaseModel):
@@ -167,6 +168,7 @@ class AchadoDizerFazer(BaseModel):
     cargo: str
     pct_saldo_vendido: float
     confianca_media: float  # tom da call do MESMO trimestre (régua vigente)
+    recente: bool = False  # dentro da janela de recência do placar (gap-3-2)
 
 
 class InsidersResposta(BaseModel):

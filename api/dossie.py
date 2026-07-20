@@ -209,6 +209,9 @@ def serie_de_tom(
             esquemas.Marcador(
                 tipo="drift_confirmado",
                 periodo=drift.periodo,
+                # recência calculada no servidor, mesma régua do placar (gap-3-2):
+                # o painel "atenção agora" não pode gritar um drift de anos atrás.
+                recente=drift.periodo is not None and _e_recente(drift.periodo, date.today()),
                 descricao=(
                     f"{drift.speaker}: {DIMENSAO_HUMANA[drift.dimensao]} piorou "
                     f"({_num_pt(drift.z or 0.0)}σ, 2º evento consecutivo)"
@@ -653,6 +656,9 @@ def insiders(
                     cargo=mes_insider.cargo,
                     pct_saldo_vendido=mes_insider.pct_saldo_vendido or 0.0,
                     confianca_media=media,
+                    # mesma régua de recência do placar (gap-3-2): o painel só lista
+                    # "dizer vs fazer" recente, não uma venda de 2 anos atrás.
+                    recente=_e_recente(trimestre, date.today()),
                 )
             )
     return esquemas.InsidersResposta(
