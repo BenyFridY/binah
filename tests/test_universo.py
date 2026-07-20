@@ -97,6 +97,21 @@ def test_parse_carteira_ibrx_amostra_real() -> None:
     assert "BBDC3" in por_ticker and "BBDC4" in por_ticker
 
 
+def test_parse_carteira_recusa_resposta_paginada() -> None:
+    # ingest-cvm-4: parse_carteira lia só corpo['results'] (pág. 1) e ignorava
+    # corpo['page']. Se a carteira passar de 120 constituintes (ou a B3 paginar),
+    # a cauda sumia do universo SEM erro. Guarda fail-loud, irmã de
+    # TickersNaoMapeadosError. Fixture REAL com o page ajustado p/ >1 página.
+    import json
+
+    from ingestion.universo import CarteiraPaginadaError
+
+    corpo = json.loads(_carteira())
+    corpo["page"] = {"pageNumber": 1, "pageSize": 120, "totalRecords": 240, "totalPages": 2}
+    with pytest.raises(CarteiraPaginadaError):
+        parse_carteira(json.dumps(corpo).encode("utf-8"))
+
+
 # --- FCA valor mobiliário (lixo real no campo Codigo_Negociacao)
 
 

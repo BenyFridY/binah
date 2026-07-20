@@ -155,13 +155,31 @@ def parse_cadastro(dados: bytes) -> dict[str, EmpresaCadastro]:
     return empresas
 
 
+class CarteiraPaginadaError(Exception):
+    """A carteira veio paginada — ler só a página 1 dropava a cauda em silêncio."""
+
+
 def parse_carteira(dados: bytes) -> list[PapelCarteira]:
     """Resposta do GetPortfolioDay da B3 → papéis da carteira teórica."""
     corpo = json.loads(dados.decode("utf-8"))
-    return [
+    papeis = [
         PapelCarteira(ticker=item["cod"].strip().upper(), nome_pregao=item["asset"].strip())
         for item in corpo["results"]
     ]
+    # ingest-cvm-4: a resposta traz `page` (totalRecords/totalPages). Ler só a
+    # pág. 1 fazia a cauda além do pageSize sumir do universo sem erro — guarda
+    # fail-loud (como TickersNaoMapeadosError), nunca cobertura incompleta calada.
+    page = corpo.get("page") or {}
+    total_paginas = page.get("totalPages")
+    total_registros = page.get("totalRecords")
+    if (total_paginas is not None and total_paginas > 1) or (
+        total_registros is not None and len(papeis) < total_registros
+    ):
+        raise CarteiraPaginadaError(
+            f"carteira paginada: {len(papeis)} de {total_registros} constituintes em "
+            f"{total_paginas} páginas — o pageSize precisa cobrir a carteira inteira"
+        )
+    return papeis
 
 
 def parse_fca_valor_mobiliario(dados: bytes) -> list[PapelFca]:
