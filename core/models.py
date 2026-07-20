@@ -65,7 +65,15 @@ class CompanyAlias(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
     tipo: Mapped[str] = mapped_column(
-        Enum("ticker", "razao_social", "cnpj_antigo", name="alias_tipo", native_enum=False)
+        Enum(
+            "ticker",
+            "razao_social",
+            "cnpj_antigo",
+            name="alias_tipo",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
     )
     valor: Mapped[str]
     vigente_de: Mapped[date | None] = mapped_column(Date)
@@ -111,6 +119,8 @@ class Document(Base):
             "falha",
             name="document_status",
             native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
         )
     )
     substituido_por_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
@@ -177,7 +187,14 @@ class Financial(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
     doc_type: Mapped[str] = mapped_column(
-        Enum("ITR", "DFP", name="financial_doc_type", native_enum=False)
+        Enum(
+            "ITR",
+            "DFP",
+            name="financial_doc_type",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
     )
     dt_refer: Mapped[date] = mapped_column(Date)
     dt_entrega: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -244,10 +261,27 @@ class MediaAsset(Base):
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id"))
     event_date: Mapped[date | None] = mapped_column(Date)
     tipo: Mapped[str] = mapped_column(
-        Enum("call_audio", "call_video", "webcast", name="media_asset_tipo", native_enum=False)
+        Enum(
+            "call_audio",
+            "call_video",
+            "webcast",
+            name="media_asset_tipo",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
     )
     fonte: Mapped[str] = mapped_column(
-        Enum("youtube", "ri", "podcast", "quartr", name="media_asset_fonte", native_enum=False)
+        Enum(
+            "youtube",
+            "ri",
+            "podcast",
+            "quartr",
+            name="media_asset_fonte",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
     )
     url_origem: Mapped[str] = mapped_column(unique=True)
     titulo: Mapped[str | None]
@@ -263,6 +297,8 @@ class MediaAsset(Base):
             "falha",
             name="media_asset_status",
             native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
         )
     )
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -292,7 +328,16 @@ class Transcript(Base):
     media_asset_id: Mapped[int | None] = mapped_column(ForeignKey("media_assets.id"))
     document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id"))
     origem: Mapped[str] = mapped_column(
-        Enum("propria", "mz", "ri", "ipe", name="transcript_origem", native_enum=False)
+        Enum(
+            "propria",
+            "mz",
+            "ri",
+            "ipe",
+            name="transcript_origem",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
     )
     modelo_transcricao: Mapped[str]
     versao_pipeline: Mapped[str]
@@ -375,7 +420,15 @@ class ToneScore(Base):
     transcript_id: Mapped[int] = mapped_column(ForeignKey("transcripts.id"))
     speaker: Mapped[str]
     event_type: Mapped[str] = mapped_column(
-        Enum("tri", "anual", "extraordinaria", name="tone_score_event_type", native_enum=False)
+        Enum(
+            "tri",
+            "anual",
+            "extraordinaria",
+            name="tone_score_event_type",
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+        )
     )
     dim_confianca: Mapped[int]
     dim_hedging: Mapped[int]
