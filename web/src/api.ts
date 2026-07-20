@@ -43,6 +43,7 @@ export interface Marcador {
   tipo: string;
   periodo: string | null;
   descricao: string;
+  recente: boolean;
 }
 export interface SerieTom {
   serie: PontoSerie[];
@@ -173,6 +174,7 @@ export interface AchadoDizerFazer {
   cargo: string;
   pct_saldo_vendido: number;
   confianca_media: number;
+  recente: boolean;
 }
 export interface InsidersResposta {
   meses: InsiderMes[];

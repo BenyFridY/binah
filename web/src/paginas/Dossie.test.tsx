@@ -1,0 +1,88 @@
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../api", () => ({ buscar: vi.fn() }));
+import { buscar } from "../api";
+import { Dossie } from "./Dossie";
+
+function renderizar() {
+  render(
+    <MemoryRouter initialEntries={["/empresas/9512"]}>
+      <Routes>
+        <Route path="/empresas/:codigoCvm" element={<Dossie />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("Dossie", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("não trava em 'carregando' quando o cabeçalho falha (web-1)", async () => {
+    vi.mocked(buscar).mockRejectedValue(new Error("404 em /dossie"));
+    renderizar();
+    // mostra um estado de erro recuperável, não o spinner infinito
+    expect(await screen.findByText(/não|erro|indisponível/i)).toBeInTheDocument();
+    expect(screen.queryByText(/^carregando/i)).not.toBeInTheDocument();
+  });
+
+  it("'atenção agora' só mostra sinais recentes e promessas vivas (gap-3-2)", async () => {
+    const cab = {
+      codigo_cvm: 9512,
+      nome_pregao: "TESTE SA",
+      setor: null,
+      situacao: "ATIVO",
+      tickers: [],
+      ultima_atualizacao: {},
+      contagens: { red_flags_recentes: 0, promessas_vivas: 1, documentos: 0 },
+      disclaimer: "",
+    };
+    const tom = {
+      serie: [],
+      quarentenas: 0,
+      estado: "ok",
+      marcadores: [
+        { tipo: "drift_confirmado", periodo: "2022T1", descricao: "DRIFT VELHO", recente: false },
+        { tipo: "drift_confirmado", periodo: "2026T1", descricao: "DRIFT NOVO", recente: true },
+      ],
+    };
+    const promessa = (metrica: string, dormente: boolean, vencida: boolean) => ({
+      metrica,
+      texto_original: `promessa ${metrica}`,
+      prazo_declarado: null,
+      periodo_origem: "2024T1",
+      status_atual: "abandonada_silenciosamente",
+      dormente,
+      vencida,
+      prazo_fim: null,
+      historico: [],
+      evidencia: { trecho: null, link: null, pagina: null, timestamp_inicio_seg: null },
+      confronto: null,
+    });
+    const porPath: Record<string, unknown> = {
+      dossie: cab,
+      tom,
+      promessas: [promessa("VIVA", false, false), promessa("DORMENTE", true, false)],
+      "red-flags": [],
+      insiders: { meses: [], dizer_fazer: [] },
+      aluguel: { series: [], nota: "" },
+      debentures: { series: [], nota: "" },
+      numeros: { indicadores: [], series: [], nota: "" },
+      placar: { valor: 100, descontos: [], cobertura: [], nota: "" },
+      documentos: { total: 0, pagina: 1, itens: [] },
+    };
+    vi.mocked(buscar).mockImplementation((caminho: string) => {
+      const chave = caminho.split("?")[0].split("/").pop() ?? "";
+      return Promise.resolve((porPath[chave] ?? {}) as never);
+    });
+
+    renderizar();
+    // o drift recente aparece; o de 2022 não é "atenção agora"
+    expect(await screen.findByText(/DRIFT NOVO/)).toBeInTheDocument();
+    expect(screen.queryByText(/DRIFT VELHO/)).not.toBeInTheDocument();
+    // a promessa abandonada VIVA aparece; a dormente não
+    expect(screen.getByText(/promessa VIVA/)).toBeInTheDocument();
+    expect(screen.queryByText(/promessa DORMENTE/)).not.toBeInTheDocument();
+  });
+});

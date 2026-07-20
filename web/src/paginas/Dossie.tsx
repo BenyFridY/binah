@@ -27,6 +27,7 @@ import {
   type RedFlagItem,
   type SerieTom,
 } from "../api";
+import { anosDeDocumentos } from "../anosDocumentos";
 
 // Paleta categórica validada (dataviz: ordem fixa; contraste coberto por rótulos).
 const DIMENSOES = [
@@ -165,6 +166,7 @@ export function Dossie() {
   const [verEncerradas, setVerEncerradas] = useState(false);
   const [speaker, setSpeaker] = useState<string>("");
   const [detalhe, setDetalhe] = useState<DetalheTom | null>(null);
+  const [erro, setErro] = useState(false);
   const [aba, setAba] = useState<AbaId>(() => {
     const hash = window.location.hash.replace("#", "");
     return ABAS.some((a) => a.id === hash) ? (hash as AbaId) : "visao";
@@ -177,15 +179,37 @@ export function Dossie() {
 
   useEffect(() => {
     if (!codigoCvm) return;
-    void buscar<Cabecalho>(`/api/empresas/${codigoCvm}/dossie`).then(setCab);
-    void buscar<SerieTom>(`/api/empresas/${codigoCvm}/tom`).then(setTom);
-    void buscar<Promessa[]>(`/api/empresas/${codigoCvm}/promessas`).then(setPromessas);
-    void buscar<RedFlagItem[]>(`/api/empresas/${codigoCvm}/red-flags`).then(setFlags);
-    void buscar<InsidersResposta>(`/api/empresas/${codigoCvm}/insiders`).then(setInsiders);
-    void buscar<AluguelResposta>(`/api/empresas/${codigoCvm}/aluguel`).then(setAluguel);
-    void buscar<DebenturesResposta>(`/api/empresas/${codigoCvm}/debentures`).then(setDeb);
-    void buscar<NumerosResposta>(`/api/empresas/${codigoCvm}/numeros`).then(setNums);
-    void buscar<PlacarResposta>(`/api/empresas/${codigoCvm}/placar`).then(setPlacar);
+    // web-1: o cabeçalho gateia a página; se o fetch falha (deep-link inválido,
+    // 404/500, rede) sem .catch, `cab` fica null e a tela trava em "carregando…"
+    // para sempre. Falha do cabeçalho vira estado de erro recuperável; as demais
+    // seções degradam em silêncio (nunca unhandled rejection).
+    setErro(false);
+    const silenciar = () => {};
+    void buscar<Cabecalho>(`/api/empresas/${codigoCvm}/dossie`)
+      .then(setCab)
+      .catch(() => setErro(true));
+    void buscar<SerieTom>(`/api/empresas/${codigoCvm}/tom`).then(setTom).catch(silenciar);
+    void buscar<Promessa[]>(`/api/empresas/${codigoCvm}/promessas`)
+      .then(setPromessas)
+      .catch(silenciar);
+    void buscar<RedFlagItem[]>(`/api/empresas/${codigoCvm}/red-flags`)
+      .then(setFlags)
+      .catch(silenciar);
+    void buscar<InsidersResposta>(`/api/empresas/${codigoCvm}/insiders`)
+      .then(setInsiders)
+      .catch(silenciar);
+    void buscar<AluguelResposta>(`/api/empresas/${codigoCvm}/aluguel`)
+      .then(setAluguel)
+      .catch(silenciar);
+    void buscar<DebenturesResposta>(`/api/empresas/${codigoCvm}/debentures`)
+      .then(setDeb)
+      .catch(silenciar);
+    void buscar<NumerosResposta>(`/api/empresas/${codigoCvm}/numeros`)
+      .then(setNums)
+      .catch(silenciar);
+    void buscar<PlacarResposta>(`/api/empresas/${codigoCvm}/placar`)
+      .then(setPlacar)
+      .catch(silenciar);
   }, [codigoCvm]);
   useEffect(() => {
     if (!codigoCvm) return;
@@ -197,9 +221,9 @@ export function Dossie() {
       parametros.set("ate", `${filtroDoc.ano}-12-31`);
     }
     parametros.set("pagina", String(filtroDoc.pagina));
-    void buscar<PaginaDocumentos>(
-      `/api/empresas/${codigoCvm}/documentos?${parametros.toString()}`,
-    ).then(setDocs);
+    void buscar<PaginaDocumentos>(`/api/empresas/${codigoCvm}/documentos?${parametros.toString()}`)
+      .then(setDocs)
+      .catch(() => {});
   }, [codigoCvm, filtroDoc]);
 
   const speakers = useMemo(
@@ -216,6 +240,12 @@ export function Dossie() {
   const trocas = (tom?.marcadores ?? []).filter((m) => m.tipo === "troca_speaker");
   const abandonadas = promessas.filter((p) => p.status_atual === "abandonada_silenciosamente");
   const flagsRecentes = flags.filter((f) => f.ativa && f.recente);
+  // gap-3-2: o painel "atenção agora" alinha à recência do placar (calculada no
+  // servidor) — só drift/venda recente e promessa abandonada ainda VIVA. As
+  // variáveis acima (gráfico de tom, contagem do cabeçalho) seguem completas.
+  const driftsAtencao = drifts.filter((m) => m.recente);
+  const abandonadasAtencao = abandonadas.filter((p) => !p.dormente && !p.vencida);
+  const dizerFazerAtencao = (insiders?.dizer_fazer ?? []).filter((a) => a.recente);
   const ultimaMencao = (p: Promessa) =>
     p.historico.length > 0 ? p.historico[p.historico.length - 1].periodo : p.periodo_origem;
   const porMencao = (lista: Promessa[]) =>
@@ -231,10 +261,7 @@ export function Dossie() {
         ? flags
         : flags.filter((f) => f.quando.slice(0, 4) === filtroFlag)),
   ].sort((a, b) => b.quando.localeCompare(a.quando));
-  const anosDocs = Array.from(
-    { length: new Date().getFullYear() - 2022 },
-    (_, i) => String(new Date().getFullYear() - i),
-  );
+  const anosDocs = anosDeDocumentos(new Date().getFullYear());
   const numeroPorChave = useMemo(() => {
     const mapa = new Map<string, IndicadorNumero>();
     for (const item of nums?.indicadores ?? []) mapa.set(item.chave, item);
@@ -274,6 +301,18 @@ export function Dossie() {
       .catch(() => setDetalhe(null));
   }
 
+  if (erro)
+    return (
+      <main className="pagina">
+        <Link className="volta" to="/">
+          ← carteira
+        </Link>
+        <p className="nota">
+          Não consegui carregar este dossiê. Verifique o código da empresa ou se a API
+          está no ar, e recarregue.
+        </p>
+      </main>
+    );
   if (!cab) return <main className="pagina">carregando…</main>;
   const fontes = FONTES.map((f) => {
     const data = cab.ultima_atualizacao[f.chave];
@@ -404,7 +443,7 @@ export function Dossie() {
         <p className="explica">
           Só aparece aqui o que fugiu do padrão desta empresa — lista vazia é bom sinal.
         </p>
-        {drifts.map((m, i) => (
+        {driftsAtencao.map((m, i) => (
           <div key={`d${i}`} className="achado critico">
             <strong>Tom piorou de forma consistente</strong> ({m.periodo}) — {m.descricao}
           </div>
@@ -414,13 +453,13 @@ export function Dossie() {
             <strong>Troca de porta-voz</strong> ({m.periodo}) — {m.descricao}
           </div>
         ))}
-        {abandonadas.map((p) => (
+        {abandonadasAtencao.map((p) => (
           <div key={p.metrica} className="achado critico">
             <strong>Promessa sumiu sem explicação</strong> — “{p.texto_original}” (citada
             desde {p.periodo_origem})
           </div>
         ))}
-        {(insiders?.dizer_fazer ?? []).map((a, i) => (
+        {dizerFazerAtencao.map((a, i) => (
           <div key={`i${i}`} className="achado critico">
             <strong>Dizer vs fazer</strong> — no {a.trimestre}, o tom da call veio confiante
             (média {a.confianca_media.toFixed(1)}) enquanto {a.cargo.toLowerCase()} vendia{" "}
@@ -436,10 +475,11 @@ export function Dossie() {
             — detalhes na seção de red flags, abaixo.
           </div>
         )}
-        {drifts.length === 0 &&
+        {driftsAtencao.length === 0 &&
           trocas.length === 0 &&
+          abandonadasAtencao.length === 0 &&
           flagsRecentes.length === 0 &&
-          (insiders?.dizer_fazer ?? []).length === 0 && (
+          dizerFazerAtencao.length === 0 && (
             <p className="achado">
               <span className="ok">Nada fora do padrão nos últimos 12 meses.</span>
             </p>

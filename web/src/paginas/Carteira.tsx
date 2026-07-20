@@ -18,21 +18,39 @@ export function Carteira() {
   const [saude, setSaude] = useState<Saude | null>(null);
   const [novo, setNovo] = useState("");
   const [ordenarPorPlacar, setOrdenarPorPlacar] = useState(false);
+  const [erro, setErro] = useState(false);
 
   async function carregar() {
-    setSaude(await buscar<Saude>("/api/saude"));
-    const carteiras = await buscar<CarteiraResumo[]>("/api/carteiras");
-    if (carteiras.length === 0) return;
-    setCarteira(carteiras[0]);
-    setPosicoes(await buscar<PosicaoResumo[]>(`/api/carteiras/${carteiras[0].id}/posicoes`));
-    setEmpresas(await buscar<EmpresaResumo[]>("/api/empresas"));
-    void buscar<PlacarResumo[]>("/api/placares").then((lista) =>
-      setPlacares(new Map(lista.map((p) => [p.codigo_cvm, p.valor]))),
-    );
+    // web-2: distingue "API fora do ar" de "carteira vazia" — sem o try/catch, uma
+    // falha de fetch caía no mesmo estado de carteira-vazia e mandava re-seedar um
+    // banco já populado.
+    try {
+      setSaude(await buscar<Saude>("/api/saude"));
+      const carteiras = await buscar<CarteiraResumo[]>("/api/carteiras");
+      if (carteiras.length === 0) return;
+      setCarteira(carteiras[0]);
+      setPosicoes(await buscar<PosicaoResumo[]>(`/api/carteiras/${carteiras[0].id}/posicoes`));
+      setEmpresas(await buscar<EmpresaResumo[]>("/api/empresas"));
+      void buscar<PlacarResumo[]>("/api/placares").then((lista) =>
+        setPlacares(new Map(lista.map((p) => [p.codigo_cvm, p.valor]))),
+      );
+    } catch {
+      setErro(true);
+    }
   }
   useEffect(() => {
     void carregar();
   }, []);
+
+  if (erro)
+    return (
+      <main className="pagina">
+        <p className="nota">
+          Não consegui falar com o servidor. Verifique se a API está no ar
+          (<code>uv run python -m api.app</code>) e recarregue.
+        </p>
+      </main>
+    );
 
   if (!carteira)
     return (
