@@ -1099,6 +1099,34 @@ def test_promessa_abandonada_exige_3_citacoes_e_2_ausencias_validas() -> None:
     assert resultado.flags == []
 
 
+def test_ausencia_na_trimestral_nao_e_mascarada_por_call_extraordinaria() -> None:
+    """gap-2-5: um trimestre com a call trimestral (promessa AUSENTE) E uma call
+    extraordinária não pode colapsar num único event_type — senão a ausência na
+    trimestral é mascarada e o abandono some. O período guarda o conjunto de
+    event_types válidos; a ausência conta se um tipo já citado teve call."""
+    from signals.promessas import rastrear_promessas
+
+    eventos = [
+        _evento(1, (2024, 1)),
+        _evento(2, (2024, 2)),
+        _evento(3, (2024, 3)),
+        # extraordinária com id MENOR vence o colapso, mas a trimestral existe:
+        _evento(4, (2024, 4), event_type="extraordinaria"),
+        _evento(5, (2024, 4)),
+        _evento(6, (2025, 1), event_type="extraordinaria"),
+        _evento(7, (2025, 1)),
+    ]
+    guidances = [
+        _guidance(1, (2024, 1), "VSO", "42%"),
+        _guidance(2, (2024, 2), "VSO", "42%"),
+        _guidance(3, (2024, 3), "VSO", "42%"),
+    ]
+    resultado = rastrear_promessas(eventos, guidances, {})
+    ativas = [f for f in resultado.flags if f.ativa]
+    assert len(ativas) == 1  # abandono detectado (antes: mascarado -> 0 flags)
+    assert ativas[0].periodo_abertura == "2025T1"
+
+
 def test_reaparicao_resolve_a_red_flag() -> None:
     """Nada é deletado: a meta que volta a ser citada resolve a flag
     (periodo_resolucao) e o status volta a pendente."""

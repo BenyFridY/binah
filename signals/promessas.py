@@ -160,10 +160,16 @@ class _PeriodoDaEmpresa:
     event_type: str
     degradado: bool
     transcript_id: int
+    event_types_validos: frozenset[str]  # todos os event_types NÃO-degradados do trimestre
 
 
 def _linha_do_tempo(eventos: list[EventoCall]) -> list[_PeriodoDaEmpresa]:
-    """Um período por trimestre: a mesma call capturada 2x é UM evento."""
+    """Um período por trimestre: a mesma call capturada 2x é UM evento.
+
+    Guarda o CONJUNTO de event_types não-degradados do trimestre (gap-2-5): dois
+    event_types no mesmo trimestre (ex.: call trimestral + extraordinária) não
+    podem colapsar num só, senão uma ausência real na trimestral fica mascarada.
+    """
     por_ordinal: dict[int, list[EventoCall]] = {}
     for evento in eventos:
         por_ordinal.setdefault(evento.periodo.ordinal, []).append(evento)
@@ -178,6 +184,7 @@ def _linha_do_tempo(eventos: list[EventoCall]) -> list[_PeriodoDaEmpresa]:
                 event_type=escolhido.event_type,
                 degradado=all(e.degradado for e in grupo),
                 transcript_id=escolhido.transcript_id,
+                event_types_validos=frozenset(e.event_type for e in grupo if not e.degradado),
             )
         )
     return linha
@@ -254,8 +261,8 @@ def rastrear_promessas(
                 ultima_citacao = citacao
                 continue
 
-            if abandonada or p.degradado or p.event_type not in tipos_citados:
-                continue  # ausência só conta em call válida do tipo já citado
+            if abandonada or p.degradado or tipos_citados.isdisjoint(p.event_types_validos):
+                continue  # ausência só conta em call válida de um tipo já citado
             ausencias += 1
             if periodos_citados >= MINIMO_PERIODOS_CITADA and ausencias >= AUSENCIAS_ABANDONO:
                 abandonada = True
