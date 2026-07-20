@@ -167,3 +167,50 @@ def test_estudo_integrado_fr_material_com_series_reais(banco: sa.Engine) -> None
     assert curta is not None and curta.car == pytest.approx(0.0) and curta.parcial is False
     longa = linha.janelas["+1..+60"]
     assert longa is not None and longa.parcial is True  # a série da fixture tem 15 pregões
+
+
+def test_insider_dedup_por_empresa_e_ancora_nao_infla_o_n(banco: sa.Engine) -> None:
+    """gap-2-2: duas vendas relevantes no MESMO mês/empresa (Diretoria + Conselho)
+    partilham a data de entrega -> a MESMA medição de CAR (função pura de série +
+    âncora). O estudo conta UM evento, não dois — senão o N do maior peso do
+    placar (insider) infla com medições idênticas duplicadas."""
+    from datetime import UTC as _UTC
+    from datetime import datetime as _dt
+
+    from alerts.gerar_alertas import versoes_padrao
+    from core.config import Settings
+    from core.models import Company, InsiderMove
+    from signals.estudo_evento import _eventos_dos_sinais
+
+    mes = date(2026, 3, 1)
+    entrega = date(2026, 4, 10)
+    with Session(banco) as sessao, sessao.begin():
+        emp = sessao.execute(sa.select(Company).order_by(Company.id)).scalars().first()
+        assert emp is not None
+        for cargo, venda in (
+            ("Diretor ou Vinculado", "2500"),
+            ("Conselho de Administração ou Vinculado", "3000"),
+        ):
+            for tipo, qtd in (("Saldo Inicial", "10000"), ("Venda à vista", venda)):
+                sessao.add(
+                    InsiderMove(
+                        company_id=emp.id,
+                        data_referencia=mes,
+                        versao=1,
+                        data_entrega=entrega,
+                        tipo_cargo=cargo,
+                        tipo_movimentacao=tipo,
+                        tipo_operacao=None,
+                        tipo_ativo="Ações",
+                        caracteristica="ON",
+                        quantidade=Decimal(qtd),
+                        hash_linha=f"g22-{cargo}-{tipo}",
+                        criado_em=_dt.now(tz=_UTC),
+                    )
+                )
+    with Session(banco) as sessao:
+        eventos, _contagem = _eventos_dos_sinais(
+            sessao, versoes_padrao(Settings().extraction_modelo)
+        )
+    insiders = [e for e in eventos if e.tipo == "insider_venda_relevante"]
+    assert len(insiders) == 1  # antes: 2 (mesma medição de CAR contada 2x)

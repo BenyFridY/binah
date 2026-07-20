@@ -335,7 +335,17 @@ def _eventos_dos_sinais(sessao: Session, versoes: Versoes) -> tuple[list[_Evento
     eventos_de_insider, sem_entrega = eventos_insider(sessao)
     if sem_entrega:
         excluidos["insider_venda_relevante:sem_data_entrega"] = sem_entrega
+    # dedup por (company_id, ancora): duas vendas relevantes no MESMO mês/empresa
+    # (ex.: Diretoria + Conselho) partilham a data de entrega, e o CAR é função
+    # pura de (série, âncora) — são a MESMA medição. Contá-las 2x inflaria o N do
+    # maior peso do placar com observações idênticas duplicadas (gap-2-2). O
+    # dedup é LOCAL ao estudo: o briefing (outro consumidor) segue vendo os dois.
+    vistos_insider: set[tuple[int, date]] = set()
     for insider in eventos_de_insider:
+        chave = (insider.company_id, insider.ancora)
+        if chave in vistos_insider:
+            continue
+        vistos_insider.add(chave)
         eventos.append(
             _Evento(
                 tipo="insider_venda_relevante",

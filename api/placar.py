@@ -31,7 +31,7 @@ from core.models import (
 from extraction.fato_relevante import SCHEMA_TYPE_FR
 from extraction.guidance import SCHEMA_VERSAO_GUIDANCE
 from signals.identidade import carregar_seed_speakers
-from signals.insiders import resumo_insiders
+from signals.insiders import MesInsider, resumo_insiders
 from signals.placar import (
     CAP_FR_MATERIAIS,
     CAP_INSIDER_MESES,
@@ -212,11 +212,17 @@ def _descontos_flags(
 
 def _descontos_insiders(sessao: Session, company: Company, hoje: date) -> list[Desconto]:
     corte = hoje - timedelta(days=365)
-    relevantes = sorted(
-        (mes for mes in resumo_insiders(sessao, company.id) if mes.relevante and mes.mes >= corte),
-        key=lambda mes: mes.mes,
-        reverse=True,
-    )
+    # colapsa para UMA venda por mês-calendário (a mais severa): CAP_INSIDER_MESES
+    # e o texto "+N outros meses" contam MESES, não pares (mês, cargo) — um mês
+    # com Diretoria E Conselho relevantes é UM mês, não -24 (gap-2-3).
+    por_mes: dict[date, MesInsider] = {}
+    for mes in resumo_insiders(sessao, company.id):
+        if not (mes.relevante and mes.mes >= corte):
+            continue
+        atual = por_mes.get(mes.mes)
+        if atual is None or (mes.pct_saldo_vendido or 0) > (atual.pct_saldo_vendido or 0):
+            por_mes[mes.mes] = mes
+    relevantes = sorted(por_mes.values(), key=lambda mes: mes.mes, reverse=True)
     excedente = len(relevantes) - CAP_INSIDER_MESES
     descontos = []
     for indice, mes in enumerate(relevantes[:CAP_INSIDER_MESES]):

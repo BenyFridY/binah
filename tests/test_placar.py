@@ -467,6 +467,30 @@ def test_insider_vendas_relevantes_com_cap_explicito(banco: sa.Engine) -> None:
     assert any("outros" in v.descricao for v in vendas)  # o excedente é declarado
 
 
+def test_insider_conta_meses_nao_par_mes_cargo(banco: sa.Engine) -> None:
+    """gap-2-3: um mês com Diretoria E Conselho vendendo relevante é UM mês (um
+    desconto da mais severa), não dois — CAP_INSIDER_MESES e o texto '+N outros
+    meses' contam MESES-calendário, não pares (mês, cargo)."""
+    from api.placar import _descontos_insiders
+
+    mes = date(2026, 3, 1)
+    with Session(banco) as sessao, sessao.begin():
+        company_id, _ = _empresa(sessao)
+        for cargo, qtd in (
+            ("Diretor ou Vinculado", "2500"),  # 25%
+            ("Conselho de Administração ou Vinculado", "3000"),  # 30% (mais severa)
+        ):
+            _mov(sessao, company_id, mes=mes, tipo="Saldo Inicial", quantidade="10000", cargo=cargo)
+            _mov(sessao, company_id, mes=mes, tipo="Venda à vista", quantidade=qtd, cargo=cargo)
+    with Session(banco) as sessao:
+        company = sessao.get(Company, company_id)
+        assert company is not None
+        vendas = _descontos_insiders(sessao, company, hoje=date(2026, 4, 1))
+    assert len(vendas) == 1  # UM mês -> um desconto (antes: 2)
+    assert vendas[0].pontos == -PESO_INSIDER_VENDA
+    assert "30%" in vendas[0].descricao  # a mais severa do mês vence (Conselho 30%)
+
+
 def test_fr_material_so_na_janela_de_90_dias(banco: sa.Engine) -> None:
     with Session(banco) as sessao, sessao.begin():
         company_id, _ = _empresa(sessao)
