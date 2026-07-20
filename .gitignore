@@ -25,3 +25,4 @@ evals/golden/calls/saidas/
 # web (Etapa 11)
 web/node_modules/
 web/dist/
+web/tsconfig.tsbuildinfo
