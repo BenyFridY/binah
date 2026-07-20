@@ -80,10 +80,29 @@ def test_parse_consolidado_conta_linha_invalida_sem_abortar_o_ano() -> None:
 def test_parse_individual_real_junta_entrega_e_protocolo_do_link() -> None:
     from ingestion.carga_vlmo import parse_individual
 
-    entregas = parse_individual(IND)
+    entregas, invalidas = parse_individual(IND)
+    assert invalidas == 0  # a amostra real está limpa
     entrega = entregas[(CNPJ_PETROBRAS, date(2026, 1, 1), 1)]
     assert entrega.data_entrega == date(2026, 2, 10)
     assert entrega.protocolo_enet == 1476150  # numProtocolo do link, nunca Protocolo_Entrega
+
+
+def test_parse_individual_conta_linha_invalida_sem_abortar_o_ano() -> None:
+    # ingest-mkt-3: espelha o consolidado (D3). Uma Data_Entrega não-parseável é
+    # CONTADA e pulada — as boas seguem, o ano não morre por uma linha suja.
+    from ingestion.carga_vlmo import parse_individual
+    from ingestion.ipe import ENCODING_CVM
+
+    texto = IND.decode(ENCODING_CVM).splitlines()
+    idx_de = texto[0].split(";").index("Data_Entrega")
+    campos = texto[1].split(";")
+    campos[idx_de] = "NAO_E_DATA"  # corrompe só a Data_Entrega de uma cópia
+    ind_sujo = ("\n".join([*texto, ";".join(campos)]) + "\n").encode(ENCODING_CVM)
+
+    entregas, invalidas = parse_individual(ind_sujo)
+    assert invalidas == 1
+    # a linha original limpa continua presente (a corrompida foi só contada)
+    assert (CNPJ_PETROBRAS, date(2026, 1, 1), 1) in entregas
 
 
 def test_carga_grava_universo_conta_fora_e_e_idempotente(banco: sa.Engine) -> None:

@@ -137,24 +137,36 @@ def parse_consolidado(conteudo: bytes) -> tuple[list[LinhaVlmo], int]:
     return linhas, invalidas
 
 
-def parse_individual(conteudo: bytes) -> dict[tuple[str, date, int], EntregaVlmo]:
-    """Entrega do formulário por (cnpj, mês de referência, versão)."""
+def parse_individual(conteudo: bytes) -> tuple[dict[tuple[str, date, int], EntregaVlmo], int]:
+    """Entrega do formulário por (cnpj, mês de referência, versão) → (entregas, invalidas).
+
+    Resiliência POR LINHA (como parse_consolidado/D3): uma entrega com valor sujo
+    (data/versão inválida) é CONTADA e pulada — uma linha não derruba o ano
+    inteiro para a DLQ. Coluna faltando (esquema errado) ainda levanta KeyError e
+    o chamador manda o arquivo todo para a DLQ.
+    """
     leitor = csv.DictReader(io.StringIO(conteudo.decode(ENCODING_CVM)), delimiter=";")
     entregas: dict[tuple[str, date, int], EntregaVlmo] = {}
+    invalidas = 0
     for bruto in leitor:
-        link = bruto["Link_Download"].strip()
-        protocolo = _RE_PROTOCOLO_ENET.search(link)
-        chave = (
-            _cnpj14(bruto["CNPJ_Companhia"]),
-            date.fromisoformat(bruto["Data_Referencia"]),
-            int(bruto["Versao"]),
-        )
-        entregas[chave] = EntregaVlmo(
-            data_entrega=date.fromisoformat(bruto["Data_Entrega"]),
-            protocolo_enet=int(protocolo.group(1)) if protocolo else None,
-            link=link,
-        )
-    return entregas
+        try:
+            link = bruto["Link_Download"].strip()
+            protocolo = _RE_PROTOCOLO_ENET.search(link)
+            chave = (
+                _cnpj14(bruto["CNPJ_Companhia"]),
+                date.fromisoformat(bruto["Data_Referencia"]),
+                int(bruto["Versao"]),
+            )
+            entrega = EntregaVlmo(
+                data_entrega=date.fromisoformat(bruto["Data_Entrega"]),
+                protocolo_enet=int(protocolo.group(1)) if protocolo else None,
+                link=link,
+            )
+        except (ValueError, InvalidOperation):
+            invalidas += 1  # valor sujo numa linha: contado, nunca mudo
+            continue
+        entregas[chave] = entrega
+    return entregas, invalidas
 
 
 def _baixar_ano(ano: int, cliente: httpx.Client) -> tuple[bytes, bytes]:
@@ -194,9 +206,9 @@ def executar_carga_vlmo(
         for ano in anos:
             try:
                 con_bytes, ind_bytes = baixar(ano)
-                entregas = parse_individual(ind_bytes)
+                entregas, invalidas_ind = parse_individual(ind_bytes)
                 leitor, invalidas_ano = parse_consolidado(con_bytes)
-                invalidas += invalidas_ano
+                invalidas += invalidas_ano + invalidas_ind
 
                 with Session(engine) as sessao, sessao.begin():
                     for linha in leitor:

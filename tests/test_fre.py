@@ -261,8 +261,9 @@ def test_parse_csv_fre_real() -> None:
 
     from ingestion.carga_fre import parse_fre_meta
 
-    linhas = parse_fre_meta((FIXTURES / "fre_cia_aberta_2025_amostra.csv").read_bytes())
+    linhas, invalidas = parse_fre_meta((FIXTURES / "fre_cia_aberta_2025_amostra.csv").read_bytes())
     assert len(linhas) == 73
+    assert invalidas == 0  # a amostra real está limpa
 
     dire = sorted((x for x in linhas if x.codigo_cvm == 21350), key=lambda x: x.versao)
     # 6 reapresentações REAIS do FRE 2025 da Direcional — a última versão é a v6
@@ -277,6 +278,25 @@ def test_parse_csv_fre_real() -> None:
     assert all(str(x.id_doc) in x.link for x in linhas)
 
 
+def test_parse_fre_meta_conta_linha_invalida_sem_abortar_o_universo() -> None:
+    # ingest-fre-2: espelha o VLMO/D3. Uma VERSAO não-numérica é CONTADA e pulada
+    # — uma linha suja não pode abortar a carga do universo inteiro nem travar a
+    # fase de download.
+    from ingestion.carga_fre import parse_fre_meta
+    from ingestion.ipe import ENCODING_CVM
+
+    bruto = (FIXTURES / "fre_cia_aberta_2025_amostra.csv").read_bytes()
+    texto = bruto.decode(ENCODING_CVM).splitlines()
+    idx_versao = texto[0].split(";").index("VERSAO")
+    campos = texto[1].split(";")
+    campos[idx_versao] = "NAO_E_NUMERO"  # corrompe só a VERSAO de uma cópia
+    sujo = ("\n".join([*texto, ";".join(campos)]) + "\n").encode(ENCODING_CVM)
+
+    linhas, invalidas = parse_fre_meta(sujo)
+    assert invalidas == 1
+    assert len(linhas) == 73  # as 73 boas entram; a corrompida é só contada
+
+
 @pytest.mark.integration
 def test_carga_fre_upsert_idempotente_e_preserva_progresso(banco: sa.Engine) -> None:
     """Re-carga não duplica (chave id_doc) e NUNCA desfaz progresso do
@@ -289,7 +309,7 @@ def test_carga_fre_upsert_idempotente_e_preserva_progresso(banco: sa.Engine) -> 
             Company(codigo_cvm=21350, cnpj="0" * 14, nome_pregao="DIRECIONAL", situacao="ATIVO")
         )
 
-    linhas = parse_fre_meta((FIXTURES / "fre_cia_aberta_2025_amostra.csv").read_bytes())
+    linhas, _invalidas = parse_fre_meta((FIXTURES / "fre_cia_aberta_2025_amostra.csv").read_bytes())
     novos, fora = carregar_fre_docs(banco, linhas)
     assert novos == 6  # só a Direcional está no universo do banco de teste
     assert fora == 67

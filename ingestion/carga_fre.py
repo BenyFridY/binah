@@ -29,7 +29,7 @@ from typing import Any
 
 import httpx
 import sqlalchemy as sa
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -62,13 +62,20 @@ class LinhaFre(BaseModel):
     link: str
 
 
-def parse_fre_meta(dados: bytes) -> list[LinhaFre]:
-    """Parseia o CSV principal do dataset FRE (latin-1, ';' — §15.1)."""
+def parse_fre_meta(dados: bytes) -> tuple[list[LinhaFre], int]:
+    """Parseia o CSV principal do dataset FRE (latin-1, ';' — §15.1) → (linhas, invalidas).
+
+    Resiliência POR LINHA (como VLMO/D3): uma entrega com valor sujo (CD_CVM/
+    VERSAO/ID_DOC/data inválidos) é CONTADA e pulada — uma linha não pode abortar
+    a carga do universo inteiro e travar a fase de download. Coluna faltando
+    (esquema errado) ainda levanta KeyError.
+    """
     leitor = csv.DictReader(io.StringIO(dados.decode(ENCODING_CVM)), delimiter=";")
     linhas = []
+    invalidas = 0
     for registro in leitor:
-        linhas.append(
-            LinhaFre(
+        try:
+            linha = LinhaFre(
                 cnpj=registro["CNPJ_CIA"],
                 codigo_cvm=int(registro["CD_CVM"]),
                 denominacao=registro["DENOM_CIA"],
@@ -78,8 +85,11 @@ def parse_fre_meta(dados: bytes) -> list[LinhaFre]:
                 dt_receb=date.fromisoformat(registro["DT_RECEB"]),
                 link=registro["LINK_DOC"],
             )
-        )
-    return linhas
+        except (ValueError, ValidationError):
+            invalidas += 1  # valor sujo numa linha: contado, nunca mudo
+            continue
+        linhas.append(linha)
+    return linhas, invalidas
 
 
 def baixar_fre_meta(
@@ -251,6 +261,7 @@ def executar_carga_fre(
         fora_total = 0
         anos_sem_arquivo: list[int] = []
 
+        invalidas_total = 0
         proprio_dados = cliente_dados is None
         cliente_dados = cliente_dados or httpx.Client(timeout=120.0, follow_redirects=True)
         try:
@@ -259,7 +270,9 @@ def executar_carga_fre(
                 if dados is None:
                     anos_sem_arquivo.append(ano)
                     continue
-                gravados, fora = carregar_fre_docs(engine, parse_fre_meta(dados))
+                linhas, invalidas = parse_fre_meta(dados)
+                invalidas_total += invalidas
+                gravados, fora = carregar_fre_docs(engine, linhas)
                 gravados_total += gravados
                 fora_total += fora
         finally:
@@ -286,6 +299,8 @@ def executar_carga_fre(
                     cliente_pacotes.close()
 
         erros["fora_do_universo"] = fora_total
+        if invalidas_total:
+            erros["linhas_invalidas_metadados"] = invalidas_total
         if anos_sem_arquivo:
             erros["anos_sem_arquivo"] = anos_sem_arquivo
         if resultado.anomalias:
