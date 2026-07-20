@@ -439,6 +439,78 @@ def test_falha_de_validacao_faz_retry_uma_vez_depois_propaga(
     assert len(chamadas) == 2  # exatamente 1 retry, nunca loop
 
 
+def test_truncamento_conta_tokens_e_nao_pula_o_retry(
+    texto_real: tuple[str, list[dict[str, int]]],
+) -> None:
+    """extr-fr-1: resposta truncada (o chamador levanta ExtracaoInvalida com o
+    usage já gasto) NÃO pode pular o retry §14 nem perder os tokens do custo."""
+    texto, paginas = texto_real
+    citacao_boa = texto[paginas[0]["inicio"] : paginas[0]["inicio"] + 80].strip()
+    boa = RespostaComUso(
+        resposta=_resposta(TipoEventoFR.OUTRO, "baixa", citacao_boa),
+        tokens_entrada=100,
+        tokens_saida=20,
+    )
+
+    chamadas: list[int] = []
+
+    def trunca_uma_vez() -> RespostaComUso:
+        chamadas.append(1)
+        if len(chamadas) == 1:
+            raise ExtracaoInvalida("max_tokens", tokens_entrada=70, tokens_saida=8192)
+        return boa
+
+    resultado = extrair_fato_relevante(trunca_uma_vez, texto, paginas)
+    assert len(chamadas) == 2  # truncou, tentou de novo, passou (retry NÃO pulado)
+    assert resultado.tokens_entrada == 170  # 70 da truncada + 100 da boa: nada some
+    assert resultado.tokens_saida == 8212
+
+    def trunca_sempre() -> RespostaComUso:
+        chamadas.append(1)
+        raise ExtracaoInvalida("max_tokens", tokens_entrada=70, tokens_saida=8192)
+
+    chamadas.clear()
+    with pytest.raises(ExtracaoInvalida) as exc:
+        extrair_fato_relevante(trunca_sempre, texto, paginas)
+    assert len(chamadas) == 2  # 1 retry
+    assert exc.value.tokens_entrada == 140  # as 2 tentativas contadas no custo
+    assert exc.value.tokens_saida == 16384
+
+
+def test_apierror_no_retry_preserva_tokens_ja_cobrados(
+    texto_real: tuple[str, list[dict[str, int]]],
+) -> None:
+    """extr-fr-2: um anthropic.APIError na 2ª tentativa não descarta os tokens já
+    cobrados na 1ª — a exceção propagada carrega o acumulado p/ o custo real."""
+    import anthropic
+    import httpx
+
+    texto, paginas = texto_real
+    ruim = RespostaComUso(
+        resposta=_resposta(TipoEventoFR.OUTRO, "baixa", "citação inventada pelo modelo"),
+        tokens_entrada=100,
+        tokens_saida=20,
+    )
+
+    chamadas: list[int] = []
+
+    def falha_depois_apierror() -> RespostaComUso:
+        chamadas.append(1)
+        if len(chamadas) == 1:
+            return ruim  # 1ª: gasta tokens, cita errado -> TrechoNaoEncontrado -> retry
+        raise anthropic.APIError(
+            "500 interno", request=httpx.Request("POST", "https://api.anthropic.com"), body=None
+        )
+
+    with pytest.raises(anthropic.APIError) as exc:
+        extrair_fato_relevante(falha_depois_apierror, texto, paginas)
+    assert len(chamadas) == 2
+    assert (
+        exc.value.tokens_entrada == 100
+    )  # tokens da 1ª tentativa não somem  # type: ignore[attr-defined]
+    assert exc.value.tokens_saida == 20  # type: ignore[attr-defined]
+
+
 @llm_local
 def test_extracao_real_fr_petrobras() -> None:
     """E2e de UMA passada contra a API real, no FR real da Petrobras (fixture)."""

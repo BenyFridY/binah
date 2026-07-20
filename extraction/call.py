@@ -486,10 +486,22 @@ def extrair_call(
     for _ in range(TENTATIVAS):
         try:
             resposta = chamar(correcao)
+        except ExtracaoInvalida as excecao:
+            # truncamento/sem payload: tokens JÁ gastos — conta e retenta (§14)
+            entrada += excecao.tokens_entrada
+            saida += excecao.tokens_saida
+            ultima_falha = excecao
+            correcao = str(excecao)
+            continue
         except pydantic.ValidationError as excecao:
             ultima_falha = excecao
             correcao = f"a resposta anterior violou o schema: {excecao}"
             continue
+        except anthropic.APIError as excecao:
+            # erro de API no meio do retry: anexa o já-cobrado p/ o custo não sumir
+            excecao.tokens_entrada = entrada  # type: ignore[attr-defined]
+            excecao.tokens_saida = saida  # type: ignore[attr-defined]
+            raise
         entrada += resposta.tokens_entrada
         saida += resposta.tokens_saida
         try:
@@ -538,7 +550,11 @@ def chamador_api_call(
             timeout=2400.0,
         )
         if resposta.parsed_output is None:
-            raise ExtracaoInvalida(f"resposta sem payload estruturado ({resposta.stop_reason})")
+            raise ExtracaoInvalida(
+                f"resposta sem payload estruturado ({resposta.stop_reason})",
+                tokens_entrada=resposta.usage.input_tokens,
+                tokens_saida=resposta.usage.output_tokens,
+            )
         return RespostaCallComUso(
             resposta=resposta.parsed_output,
             tokens_entrada=resposta.usage.input_tokens,

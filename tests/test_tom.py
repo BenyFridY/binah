@@ -418,6 +418,66 @@ def test_retry_recebe_o_motivo_da_falha() -> None:
     assert resultado.tokens_entrada == 20  # custo real: as DUAS tentativas
 
 
+def test_truncamento_e_apierror_preservam_tokens_na_call() -> None:
+    """extr-calls-2: espelha o FR. Resposta truncada não pula o retry §14 e os
+    tokens sobrevivem; um anthropic.APIError no meio do retry carrega o já-cobrado."""
+    import anthropic
+    import httpx
+
+    from extraction.call import RespostaCallComUso, extrair_call
+    from extraction.fato_relevante import ExtracaoInvalida
+
+    segments = _segments_reais()
+    texto = _texto_do_transcript(segments)
+    boa = segments[2]["texto"]
+
+    def resposta(trecho_qa: str) -> Any:
+        from extraction.schemas import ParQA, RespostaCall
+
+        return RespostaCall(
+            participantes=[],
+            guidances=[],
+            qa=[ParQA(pergunta="P", tema="margem", resposta_tipo="direta", trecho=trecho_qa)],
+            tom_por_speaker=[],
+            mencoes_alavancagem=[],
+            red_flags_candidatas=[],
+        )
+
+    n = 0
+
+    def trunca(correcao: str | None = None) -> RespostaCallComUso:
+        nonlocal n
+        n += 1
+        if n == 1:
+            raise ExtracaoInvalida("max_tokens", tokens_entrada=90, tokens_saida=8192)
+        return RespostaCallComUso(resposta=resposta(boa), tokens_entrada=10, tokens_saida=5)
+
+    resultado = extrair_call(trunca, texto, segments)
+    assert n == 2  # truncou, retentou (retry NÃO pulado)
+    assert resultado.tokens_entrada == 100  # 90 truncada + 10 boa: nada some
+    assert resultado.tokens_saida == 8197
+
+    m = 0
+
+    def apierror(correcao: str | None = None) -> RespostaCallComUso:
+        nonlocal m
+        m += 1
+        if m == 1:
+            return RespostaCallComUso(
+                resposta=resposta("citação que não existe no áudio"),
+                tokens_entrada=10,
+                tokens_saida=5,
+            )
+        raise anthropic.APIError(
+            "500 interno", request=httpx.Request("POST", "https://api.anthropic.com"), body=None
+        )
+
+    with pytest.raises(anthropic.APIError) as exc:
+        extrair_call(apierror, texto, segments)
+    assert exc.value.tokens_entrada == 10  # type: ignore[attr-defined]
+    assert exc.value.tokens_saida == 5  # type: ignore[attr-defined]
+
+
 # ------------------------------------------------------------ job (§18)
 
 
