@@ -496,7 +496,7 @@ def test_confronto_de_guidance_respeita_o_hoje_parametrizado(
         )
 
     capturado: dict[str, object] = {}
-    real_confrontar = dossie_mod.confrontar
+    real_confrontar = dossie_mod.confrontar  # type: ignore[attr-defined]
 
     def espia(alvo: Any, series: Any, hoje: date, **kw: Any) -> Any:
         capturado["hoje"] = hoje

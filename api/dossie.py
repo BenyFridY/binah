@@ -386,6 +386,11 @@ def promessas(
     com_confronto: bool = False,
     hoje: date | None = None,
 ) -> list[esquemas.Promessa]:
+    """Promessas vigentes da empresa, com confronto opcional.
+
+    `hoje` é âncora de recência/vencimento e determinismo de teste, NÃO um
+    seletor point-in-time: a leitura é sempre do estado atual (ver contrato
+    em api/placar.py::descontos_da_empresa)."""
     hoje = hoje or date.today()
     mencoes = _ultimas_mencoes(sessao, company.id, versoes)
     corte = _corte_dormencia(mencoes)

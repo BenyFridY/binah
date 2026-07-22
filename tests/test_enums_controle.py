@@ -26,7 +26,7 @@ _CHECKS: dict[str, list[str]] = {
 def test_enums_de_controle_etapas_1_8_tem_check_no_banco(banco: sa.Engine) -> None:
     insp = sa.inspect(banco)
     for tabela, esperados in _CHECKS.items():
-        nomes = {c["name"] for c in insp.get_check_constraints(tabela)}
+        nomes = {c["name"] for c in insp.get_check_constraints(tabela) if c["name"] is not None}
         for ck in esperados:
             assert ck in nomes, f"{ck} ausente em {tabela}: {sorted(nomes)}"
 

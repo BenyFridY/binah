@@ -102,6 +102,13 @@ def _descontos_tom(
 
 
 def _descontos_promessas(sessao: Session, company: Company, versoes: Versoes) -> list[Desconto]:
+    """Promessa abandonada em silêncio (e não dormente) desconta.
+
+    Por desenho, uma promessa pode descontar aqui E em _descontos_guidance
+    (-8 e -6): são dois pecados independentes — calou sobre o compromisso
+    (história de citação em call) E errou o alvo (confronto determinístico
+    contra a série CVM). Suprimir um deles esconderia um achado real; o
+    placar é a soma explicável (sig-score-3, decisão 2026-07-22)."""
     descontos = []
     for promessa in dossie.promessas(sessao, company, versoes):
         if promessa.status_atual == "abandonada_silenciosamente" and not promessa.dormente:
@@ -435,6 +442,15 @@ def cobertura_da_empresa(
 def descontos_da_empresa(
     sessao: Session, company: Company, versoes: Versoes, hoje: date | None = None
 ) -> list[Desconto]:
+    """Todos os descontos vigentes da empresa, as-of AGORA.
+
+    Contrato de `hoje` (decisão 2026-07-22, fecha gap-4-2/gap-3-1): `hoje` é a
+    ÂNCORA das janelas de recência/shelf-life e o determinismo dos testes —
+    NÃO é um seletor point-in-time. Nenhum pilar corta eventos superiormente
+    em `hoje`, e o read-model lê o estado atual (última versão/reapresentação).
+    A verdade point-in-time vive na BASE (financials.dt_entrega/versao,
+    documents.data_entrega; nada é deletado) — um backtest futuro se
+    reconstrói de lá, não deste read-model."""
     hoje = hoje or date.today()
     return [
         *_descontos_tom(sessao, company, versoes, hoje),

@@ -505,9 +505,8 @@ def test_apierror_no_retry_preserva_tokens_ja_cobrados(
     with pytest.raises(anthropic.APIError) as exc:
         extrair_fato_relevante(falha_depois_apierror, texto, paginas)
     assert len(chamadas) == 2
-    assert (
-        exc.value.tokens_entrada == 100
-    )  # tokens da 1ª tentativa não somem  # type: ignore[attr-defined]
+    # tokens da 1ª tentativa não somem
+    assert exc.value.tokens_entrada == 100  # type: ignore[attr-defined]
     assert exc.value.tokens_saida == 20  # type: ignore[attr-defined]
 
 

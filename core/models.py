@@ -220,6 +220,11 @@ class FinancialDerived(Base):
     líquido; o nível 2 de banco diverge do de indústria). Recomputada a cada
     carga sobre a MAIOR versão de cada entrega (autocorretiva); `versao_pipeline`
     audita a regra que gerou o número (§18).
+
+    Cache do estado ATUAL, não point-in-time (gap-1-4, decisão 2026-07-22):
+    não há dt_entrega/versão aqui de propósito — a verdade point-in-time vive
+    em `financials` (dt_entrega + versao, nada deletado) e uma reconstrução
+    "como se sabia em D" recomputa de lá.
     """
 
     __tablename__ = "financials_derived"
