@@ -50,6 +50,11 @@ _SEM_BASE = "sem base comparável no mesmo período"
 _SEM_DA = "empresa não destaca depreciação e amortização no fluxo de caixa"
 _SEM_PRECO = "sem série de preço para a empresa"
 _SEM_ACOES = "sem lucro dos controladores e LPA no mesmo trimestre para estimar ações"
+PISO_LPA = Decimal("0.10")  # abaixo disto as 2 casas da CVM dominam o quociente
+_LPA_PEQUENO = (
+    "LPA do trimestre mais recente abaixo do piso de 0,10 — com 2 casas decimais "
+    "da CVM a estimativa de ações poderia sair ~50% errada; n/d em vez de número errado"
+)
 _NAO_SE_APLICA_IF = (
     "não se aplica a instituição financeira (o caixa operacional de IF inclui "
     "captação; prática de mercado: usar P/L, P/VP, ROE e dividendos)"
@@ -548,14 +553,26 @@ def preco_mais_liquido(sessao: Session, company_id: int, *, janela_dias: int = 9
 
 def _acoes_estimadas(series: dict[str, Serie]) -> tuple[Decimal, Tri] | None:
     """Nº de ações ≈ lucro dos controladores ÷ LPA básico do MESMO tri (aprox.
-    honesta: o LPA da CVM tem 2 casas — erro da ordem de ~1%; rotulado)."""
+    honesta: o LPA da CVM tem 2 casas — erro da ordem de ~1% com LPA ~0,4;
+    rotulado). Abaixo de PISO_LPA o arredondamento domina o quociente (0,0052
+    publicado como 0,01 → ações ~48% erradas) → None em vez de número errado
+    (api-2). Sem fallback a tri antigo: split mudaria a base de ações."""
     lucro = series.get("lucro_controladores", {})
     lpa = series.get("lpa_basico", {})
     comuns = [tri for tri in lucro.keys() & lpa.keys() if lpa[tri] != 0]
     if not comuns:
         return None
     tri = max(comuns)
+    if abs(lpa[tri]) < PISO_LPA:
+        return None
     return lucro[tri] / lpa[tri], tri
+
+
+def _lpa_abaixo_do_piso(series: dict[str, Serie]) -> bool:
+    lucro = series.get("lucro_controladores", {})
+    lpa = series.get("lpa_basico", {})
+    comuns = [tri for tri in lucro.keys() & lpa.keys() if lpa[tri] != 0]
+    return bool(comuns) and abs(lpa[max(comuns)]) < PISO_LPA
 
 
 def indicadores_tier2(
@@ -735,6 +752,7 @@ def indicadores_tier2(
     # ações estimadas e múltiplos de mercado
     metodo_acoes = "≈ lucro dos controladores (3.11.01) ÷ LPA básico ON do mesmo tri"
     acoes = _acoes_estimadas(series)
+    motivo_acoes = _LPA_PEQUENO if _lpa_abaixo_do_piso(series) else _SEM_ACOES
     if acoes is not None:
         registrar(
             Indicador(
@@ -758,12 +776,12 @@ def indicadores_tier2(
         else:
             nd("bvps", "R$/ação", _SEM_BASE)
     else:
-        nd("acoes_estimadas", "ações", _SEM_ACOES, metodo=metodo_acoes)
-        nd("bvps", "R$/ação", _SEM_ACOES)
+        nd("acoes_estimadas", "ações", motivo_acoes, metodo=metodo_acoes)
+        nd("bvps", "R$/ação", motivo_acoes)
 
     metodo_mcap = "preço da classe mais líquida vs ações estimadas"
     if preco is None or acoes is None or acoes[0] <= 0:
-        motivo = _SEM_PRECO if preco is None else _SEM_ACOES
+        motivo = _SEM_PRECO if preco is None else motivo_acoes
         for chave, unidade in (
             ("market_cap", "R$"),
             ("ev", "R$"),

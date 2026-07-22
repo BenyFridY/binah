@@ -977,3 +977,31 @@ def test_individual_nao_contamina_consolidado(banco: sa.Engine) -> None:
     with Session(banco) as sessao:
         series = coletar_series(sessao, company_id)
     assert "receita" not in series
+
+
+def test_lpa_minusculo_vira_nd_com_motivo() -> None:
+    """api-2: o LPA da CVM tem 2 casas — com LPA trimestral minúsculo o
+    arredondamento estoura (0,0052 publicado como 0,01 → ações ~48% erradas)
+    e viraria market cap/múltiplos ERRADOS publicados como número. Piso:
+    abaixo dele, n/d com motivo; sem fallback a tri antigo (risco de split)."""
+    from api.numeros import PISO_LPA, _acoes_estimadas, indicadores_tier1, indicadores_tier2
+
+    assert Decimal("0.10") == PISO_LPA
+    series = {
+        "lucro_controladores": {(2025, 4): Decimal("211432000"), (2026, 1): Decimal("2600000")},
+        "lpa_basico": {(2025, 4): Decimal("0.41"), (2026, 1): Decimal("0.01")},
+    }
+    # o tri comum mais recente (2026T1) tem LPA 0,01 < piso → sem estimativa,
+    # mesmo havendo tri antigo saudável (fallback teria risco de split)
+    assert _acoes_estimadas(series) is None
+    tier2 = indicadores_tier2(series, indicadores_tier1(series), None)
+    assert tier2["acoes_estimadas"].valor is None
+    assert "piso" in (tier2["acoes_estimadas"].motivo_nd or "")
+
+    # LPA saudável no tri mais recente segue estimando (piloto DIRR: 0,41)
+    series_ok = {
+        "lucro_controladores": {(2026, 1): Decimal("213160000")},
+        "lpa_basico": {(2026, 1): Decimal("0.41")},
+    }
+    acoes = _acoes_estimadas(series_ok)
+    assert acoes is not None and acoes[1] == (2026, 1)
