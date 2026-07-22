@@ -45,6 +45,7 @@ from ingestion.carga_precos import BENCHMARK
 from ingestion.pipeline import registrar_execucao
 from signals.aluguel import series_aluguel, variacao_pct
 from signals.debentures import familia_do_indice, series_debentures, variacao_bps
+from signals.estatistica import bootstrap_ic_mediana, teste_sinal_binomial
 from signals.identidade import carregar_seed_speakers
 
 JOB_ESTUDO = "estudo_evento"
@@ -482,6 +483,17 @@ def _pct(valor: float) -> str:
     return f"{valor * 100:+.2f}%".replace(".", ",")
 
 
+def _ic_bootstrap(valores: Sequence[float]) -> str:
+    ic = bootstrap_ic_mediana(valores)
+    return f"[{_pct(ic.inferior)}, {_pct(ic.superior)}]"
+
+
+def _celula_p(valores: Sequence[float]) -> str:
+    teste = teste_sinal_binomial(valores)
+    sufixo = f" ({teste.zeros} zero(s) fora)" if teste.zeros else ""
+    return f"{teste.p_valor:.3f}".replace(".", ",") + sufixo
+
+
 def render_relatorio(relatorio: Relatorio) -> str:
     grupos: dict[tuple[str, str], list[LinhaEstudo]] = {}
     for linha in relatorio.linhas:
@@ -496,14 +508,47 @@ def render_relatorio(relatorio: Relatorio) -> str:
         "",
         "**Leitura honesta (§7.5):** sinais recomputados com as réguas de hoje sobre o "
         "passado (viés de look-ahead da régua); promessa abandonada fora (âncora "
-        "trimestral). Isto valida DIREÇÃO — não é backtest de estratégia e não há "
-        "teste de significância.",
+        "trimestral). Isto valida DIREÇÃO — não é backtest de estratégia. "
+        "Significância: IC 95% da MEDIANA por bootstrap (seed fixa, "
+        "reamostragem com reposição) e teste de sinal exato (binomial bicaudal vs "
+        "50%) — medem se a direção difere do acaso; o caveat de look-ahead permanece.",
         "",
         "**Clustering por emissor:** sinais de mercado contam por SÉRIE — ticker no "
         "short, papel no crédito. Vários papéis de um mesmo emissor viram vários "
         "eventos correlacionados; leia o N ao lado das empresas distintas do grupo.",
         "",
     ]
+
+    rotulos_destaque = ("+1..+20", "+1..+60")
+    linhas_destaque: list[str] = []
+    for (tipo, severidade), linhas in sorted(grupos.items()):
+        for rotulo in rotulos_destaque:
+            valores = [
+                janela.car for li in linhas if (janela := li.janelas.get(rotulo)) is not None
+            ]
+            if not valores:
+                continue
+            negativos = sum(1 for v in valores if v < 0) / len(valores)
+            linhas_destaque.append(
+                f"| {tipo} · {severidade} | {rotulo} | {len(valores)} | "
+                f"{_pct(median(valores))} | {_ic_bootstrap(valores)} | "
+                f"{negativos * 100:.0f}% | {_celula_p(valores)} |"
+            )
+    if linhas_destaque:
+        partes.extend(
+            [
+                "## Destaque: +1..+20 vs +1..+60",
+                "",
+                "A janela que ancora os pesos vs a janela em que a deriva se esgota — "
+                "mediana, IC bootstrap e teste de sinal lado a lado (a pergunta da "
+                "auditoria ao pilar insider).",
+                "",
+                "| sinal | janela | N | CAR mediano | IC95% mediana | % negativo | p sinal |",
+                "|---|---|---|---|---|---|---|",
+                *linhas_destaque,
+                "",
+            ]
+        )
     for (tipo, severidade), linhas in sorted(grupos.items()):
         emissores = len({linha.codigo_cvm for linha in linhas})
         rotulo_emp = "empresa" if emissores == 1 else "empresas"
@@ -511,8 +556,11 @@ def render_relatorio(relatorio: Relatorio) -> str:
             f"## {tipo} · severidade {severidade} (N={len(linhas)} · {emissores} {rotulo_emp})"
         )
         partes.append("")
-        partes.append("| janela | N | CAR médio | CAR mediano | % negativo |")
-        partes.append("|---|---|---|---|---|")
+        partes.append(
+            "| janela | N | CAR médio | CAR mediano | IC95% mediana (bootstrap) | "
+            "% negativo | p sinal |"
+        )
+        partes.append("|---|---|---|---|---|---|---|")
         rotulos = [rotulo_janela(de, ate) for de, ate in JANELAS]
         for rotulo in ["pré -5..-1", *rotulos]:
             if rotulo == "pré -5..-1":
@@ -522,12 +570,13 @@ def render_relatorio(relatorio: Relatorio) -> str:
                     janela.car for li in linhas if (janela := li.janelas.get(rotulo)) is not None
                 ]
             if not valores:
-                partes.append(f"| {rotulo} | 0 | — | — | — |")
+                partes.append(f"| {rotulo} | 0 | — | — | — | — | — |")
                 continue
             negativos = sum(1 for v in valores if v < 0) / len(valores)
             partes.append(
                 f"| {rotulo} | {len(valores)} | {_pct(sum(valores) / len(valores))} | "
-                f"{_pct(median(valores))} | {negativos * 100:.0f}% |"
+                f"{_pct(median(valores))} | {_ic_bootstrap(valores)} | "
+                f"{negativos * 100:.0f}% | {_celula_p(valores)} |"
             )
         partes.append("")
     if relatorio.excluidos:

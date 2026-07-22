@@ -214,3 +214,55 @@ def test_insider_dedup_por_empresa_e_ancora_nao_infla_o_n(banco: sa.Engine) -> N
         )
     insiders = [e for e in eventos if e.tipo == "insider_venda_relevante"]
     assert len(insiders) == 1  # antes: 2 (mesma medição de CAR contada 2x)
+
+
+def test_render_inclui_significancia_e_destaque_20_vs_60() -> None:
+    """Render em memória (sem banco): colunas IC95%/p sinal por grupo, seção
+    'Destaque +1..+20 vs +1..+60' e nota de honestidade descrevendo o método.
+    p conferido à mão: 5 negativos em 5 → 0,0625 (exibido 0,062); 2 em 5 → 1,0."""
+    from signals.estudo_evento import (
+        JANELAS,
+        Janela,
+        LinhaEstudo,
+        Relatorio,
+        render_relatorio,
+        rotulo_janela,
+    )
+
+    def _janela(de: int, ate: int, car: float) -> Janela:
+        return Janela(de=de, ate=ate, car=car, dias=ate - de + 1, parcial=False)
+
+    cars_20 = [-0.01, -0.02, -0.03, -0.04, -0.05]  # mediana -3,00%, p 0,0625
+    cars_60 = [0.01, 0.02, -0.01, 0.03, -0.02]  # 2 neg em 5 → p 1,0
+    linhas = [
+        LinhaEstudo(
+            "insider_venda_relevante",
+            "regua-v0",
+            9512,
+            "PETROBRAS",
+            "PETR4",
+            date(2026, 1, 5),
+            {
+                rotulo_janela(de, ate): _janela(de, ate, cars_20[i] if ate == 20 else cars_60[i])
+                for de, ate in JANELAS
+            },
+            None,
+        )
+        for i in range(5)
+    ]
+    texto = render_relatorio(Relatorio(linhas=linhas, excluidos={}))
+
+    assert "| IC95% mediana (bootstrap) |" in texto
+    assert "| p sinal |" in texto
+    linha_20 = next(li for li in texto.splitlines() if li.startswith("| +1..+20 |"))
+    assert "-3,00%" in linha_20 and "| 0,062 |" in linha_20 and "[-" in linha_20
+    linha_60 = next(li for li in texto.splitlines() if li.startswith("| +1..+60 |"))
+    assert "| 1,000 |" in linha_60
+
+    assert "## Destaque: +1..+20 vs +1..+60" in texto
+    destaque = texto.split("## Destaque: +1..+20 vs +1..+60")[1].split("##")[0]
+    assert destaque.count("insider_venda_relevante · regua-v0") == 2  # uma linha por janela
+
+    assert "não há" not in texto  # a nota antiga ("não há teste de significância") saiu
+    assert "teste de sinal exato" in texto and "bootstrap" in texto
+    assert "look-ahead" in texto  # o caveat da régua permanece
