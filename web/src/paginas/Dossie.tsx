@@ -461,9 +461,10 @@ export function Dossie() {
         ))}
         {dizerFazerAtencao.map((a, i) => (
           <div key={`i${i}`} className="achado critico">
-            <strong>Dizer vs fazer</strong> — no {a.trimestre}, o tom da call veio confiante
-            (média {a.confianca_media.toFixed(1)}) enquanto {a.cargo.toLowerCase()} vendia{" "}
-            {(a.pct_saldo_vendido * 100).toFixed(0)}% da própria posição no mês.
+            <strong>Dizer vs fazer</strong> — {a.cargo.toLowerCase()} vendeu{" "}
+            {(a.pct_saldo_vendido * 100).toFixed(0)}% da própria posição durante o {a.trimestre};
+            na call sobre o {a.trimestre}, realizada depois do fecho, o tom veio confiante
+            (média {a.confianca_media.toFixed(1)}).
           </div>
         ))}
         {flagsRecentes.length > 0 && (
@@ -919,7 +920,8 @@ export function Dossie() {
           <p className="nota">
             <strong>Relevante</strong> = o grupo vendeu 20% ou mais da posição no mês
             (topo da distribuição histórica da B3). O cruzamento que importa: management
-            confiante na call enquanto vende a própria posição.
+            vendeu a própria posição no trimestre e, na call sobre esse trimestre
+            (realizada depois do fecho), soou confiante.
           </p>
         </details>
         {(insiders?.meses ?? []).filter((m) => m.comprado > 0 || m.vendido > 0).length ===

@@ -85,4 +85,51 @@ describe("Dossie", () => {
     expect(screen.getByText(/promessa VIVA/)).toBeInTheDocument();
     expect(screen.queryByText(/promessa DORMENTE/)).not.toBeInTheDocument();
   });
+
+  it("dizer vs fazer conta a ordem temporal real, sem 'enquanto vendia' (honestidade-2)", async () => {
+    // A venda ocorre DURANTE o trimestre T; a call sobre T acontece DEPOIS do
+    // fecho (0-2 tri) — o copy não pode insinuar simultaneidade de relógio.
+    const porPath: Record<string, unknown> = {
+      dossie: {
+        codigo_cvm: 9512,
+        nome_pregao: "TESTE SA",
+        setor: null,
+        situacao: "ATIVO",
+        tickers: [],
+        ultima_atualizacao: {},
+        contagens: { red_flags_recentes: 0, promessas_vivas: 0, documentos: 0 },
+        disclaimer: "",
+      },
+      tom: { serie: [], quarentenas: 0, estado: "ok", marcadores: [] },
+      promessas: [],
+      "red-flags": [],
+      insiders: {
+        meses: [],
+        dizer_fazer: [
+          {
+            trimestre: "2026T1",
+            cargo: "Diretor ou Vinculado",
+            pct_saldo_vendido: 0.21,
+            confianca_media: 4.5,
+            recente: true,
+          },
+        ],
+      },
+      aluguel: { series: [], nota: "" },
+      debentures: { series: [], nota: "" },
+      numeros: { indicadores: [], series: [], nota: "" },
+      placar: { valor: 100, descontos: [], cobertura: [], nota: "" },
+      documentos: { total: 0, pagina: 1, itens: [] },
+    };
+    vi.mocked(buscar).mockImplementation((caminho: string) => {
+      const chave = caminho.split("?")[0].split("/").pop() ?? "";
+      return Promise.resolve((porPath[chave] ?? {}) as never);
+    });
+
+    renderizar();
+    const card = await screen.findByText(/Dizer vs fazer/);
+    expect(card.closest("div")).toHaveTextContent(/vendeu 21%.*durante o 2026T1/);
+    expect(card.closest("div")).toHaveTextContent(/call sobre o 2026T1.*depois/);
+    expect(screen.queryByText(/enquanto vend/i)).not.toBeInTheDocument();
+  });
 });
