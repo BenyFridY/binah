@@ -224,6 +224,7 @@ export interface PlacarResposta {
 export interface PlacarResumo {
   codigo_cvm: number;
   valor: number;
+  pilares_sem_dado: number; // 0-6 — 100 sem dado não é 100 impecável (web-3)
 }
 export interface CarteiraResumo {
   id: number;

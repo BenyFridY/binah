@@ -9,12 +9,13 @@ import {
   type PosicaoResumo,
   type Saude,
 } from "../api";
+import { fmtData } from "../formatos";
 
 export function Carteira() {
   const [carteira, setCarteira] = useState<CarteiraResumo | null>(null);
   const [posicoes, setPosicoes] = useState<PosicaoResumo[]>([]);
   const [empresas, setEmpresas] = useState<EmpresaResumo[]>([]);
-  const [placares, setPlacares] = useState<Map<number, number>>(new Map());
+  const [placares, setPlacares] = useState<Map<number, PlacarResumo>>(new Map());
   const [saude, setSaude] = useState<Saude | null>(null);
   const [novo, setNovo] = useState("");
   const [ordenarPorPlacar, setOrdenarPorPlacar] = useState(false);
@@ -32,7 +33,7 @@ export function Carteira() {
       setPosicoes(await buscar<PosicaoResumo[]>(`/api/carteiras/${carteiras[0].id}/posicoes`));
       setEmpresas(await buscar<EmpresaResumo[]>("/api/empresas"));
       void buscar<PlacarResumo[]>("/api/placares").then((lista) =>
-        setPlacares(new Map(lista.map((p) => [p.codigo_cvm, p.valor]))),
+        setPlacares(new Map(lista.map((p) => [p.codigo_cvm, p]))),
       );
     } catch {
       setErro(true);
@@ -46,18 +47,27 @@ export function Carteira() {
     return (
       <main className="pagina">
         <p className="nota">
-          Não consegui falar com o servidor. Verifique se a API está no ar
-          (<code>uv run python -m api.app</code>) e recarregue.
+          Sem resposta do servidor. Recarregue a página; se persistir, avise o operador.
         </p>
+        <details className="como-ler">
+          <summary>para o operador</summary>
+          <p className="nota">
+            Suba a API com <code>uv run python -m api.app</code> e recarregue.
+          </p>
+        </details>
       </main>
     );
 
   if (!carteira)
     return (
       <main className="pagina">
-        <p className="nota">
-          Rode o seed do piloto: <code>uv run python -m api.seed_piloto</code>
-        </p>
+        <p className="nota">A carteira ainda não tem empresas carregadas.</p>
+        <details className="como-ler">
+          <summary>para o operador</summary>
+          <p className="nota">
+            Carregue o banco com <code>uv run python -m api.seed_piloto</code>.
+          </p>
+        </details>
       </main>
     );
 
@@ -67,7 +77,7 @@ export function Carteira() {
   return (
     <main className="pagina">
       <header className="cabecalho">
-        <div className="eyebrow">análise de disclosure B3 · piloto</div>
+        <div className="eyebrow">análise de disclosure · B3</div>
         <h1>Cobertura contínua da sua carteira</h1>
         <p className="explica">
           A Binah lê tudo que cada empresa publica e mantém um dossiê por empresa. Quando
@@ -89,9 +99,9 @@ export function Carteira() {
             documentos, sempre com link para a fonte original.
           </li>
           <li>
-            <strong>Receba os alertas por e-mail</strong> — cada um passa antes pela{" "}
-            <a href="http://127.0.0.1:8010">fila de revisão</a>. Se não chegou nada, é
-            porque nada mudou: silêncio é sinal, não defeito.
+            <strong>Receba os alertas por e-mail</strong> — cada um passa antes por
+            revisão humana. Se não chegou nada, é porque nada mudou: silêncio é sinal,
+            não defeito.
           </li>
         </ol>
       </section>
@@ -160,12 +170,14 @@ export function Carteira() {
             {(ordenarPorPlacar
               ? [...posicoes].sort(
                   (a, b) =>
-                    (placares.get(a.codigo_cvm) ?? 100) - (placares.get(b.codigo_cvm) ?? 100),
+                    (placares.get(a.codigo_cvm)?.valor ?? 100) -
+                    (placares.get(b.codigo_cvm)?.valor ?? 100),
                 )
               : posicoes
             ).map((p) => {
               const info = porCodigo.get(p.codigo_cvm);
-              const valor = placares.get(p.codigo_cvm);
+              const resumo = placares.get(p.codigo_cvm);
+              const valor = resumo?.valor;
               return (
                 <tr key={p.codigo_cvm}>
                   <td>
@@ -184,6 +196,14 @@ export function Carteira() {
                     >
                       {valor ?? "—"}
                     </span>
+                    {resumo != null && resumo.pilares_sem_dado >= 3 && (
+                      <span
+                        className="chip neutro chip-apos"
+                        title={`${resumo.pilares_sem_dado} de 6 pilares do placar sem dado — este valor não é atestado de saúde`}
+                      >
+                        poucos dados
+                      </span>
+                    )}
                   </td>
                   <td>
                     {info?.tem_calls ? (
@@ -192,7 +212,7 @@ export function Carteira() {
                       <span className="chip neutro">docs + balanços</span>
                     )}
                   </td>
-                  <td>{p.adicionado_em.slice(0, 10)}</td>
+                  <td>{fmtData(p.adicionado_em)}</td>
                   <td>
                     <button
                       onClick={async () => {

@@ -132,4 +132,55 @@ describe("Dossie", () => {
     expect(card.closest("div")).toHaveTextContent(/call sobre o 2026T1.*depois/);
     expect(screen.queryByText(/enquanto vend/i)).not.toBeInTheDocument();
   });
+
+  it("badge da aba promessas usa a contagem do SERVIDOR e datas saem em DD/MM/AAAA (web-5)", async () => {
+    const porPath: Record<string, unknown> = {
+      dossie: {
+        codigo_cvm: 9512,
+        nome_pregao: "TESTE SA",
+        setor: null,
+        situacao: "ATIVO",
+        tickers: [],
+        ultima_atualizacao: { documentos: "2026-03-15" },
+        contagens: { red_flags_recentes: 0, promessas_vivas: 3, documentos: 1 },
+        disclaimer: "",
+      },
+      tom: { serie: [], quarentenas: 0, estado: "ok", marcadores: [] },
+      // o cliente só recebeu 1 promessa (paginação/filtro futuro não pode
+      // divergir do cabeçalho): o badge tem que mostrar o 3 do servidor
+      promessas: [
+        {
+          metrica: "margem",
+          texto_original: "p",
+          prazo_declarado: null,
+          periodo_origem: "2026T1",
+          status_atual: "abandonada_silenciosamente",
+          dormente: false,
+          vencida: false,
+          prazo_fim: null,
+          historico: [],
+          evidencia: { trecho: null, link: null, pagina: null, timestamp_inicio_seg: null },
+          confronto: null,
+        },
+      ],
+      "red-flags": [],
+      insiders: { meses: [], dizer_fazer: [] },
+      aluguel: { series: [], nota: "" },
+      debentures: { series: [], nota: "" },
+      numeros: { indicadores: [], series: [], nota: "" },
+      placar: { valor: 100, descontos: [], cobertura: [], nota: "" },
+      documentos: { total: 0, pagina: 1, itens: [] },
+    };
+    vi.mocked(buscar).mockImplementation((caminho: string) => {
+      const chave = caminho.split("?")[0].split("/").pop() ?? "";
+      return Promise.resolve((porPath[chave] ?? {}) as never);
+    });
+
+    renderizar();
+    await screen.findByText(/TESTE SA/);
+    const abaPromessas = screen.getByRole("button", { name: /promessas/i });
+    expect(abaPromessas).toHaveTextContent("3"); // servidor, não o length local
+    // status humano, sem enum manipulado na view; data BR nas fontes
+    expect(screen.getByText(/até 15\/03\/2026/)).toBeInTheDocument();
+  });
 });

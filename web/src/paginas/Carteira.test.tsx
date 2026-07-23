@@ -24,12 +24,44 @@ describe("Carteira", () => {
     expect(screen.queryByText(/seed_piloto/)).not.toBeInTheDocument();
   });
 
-  it("com carteira vazia (sem erro), aí sim manda rodar o seed", async () => {
+  it("com carteira vazia (sem erro), o aviso é de produto; o comando fica com o operador", async () => {
     vi.mocked(buscar).mockImplementation((caminho: string) => {
       if (caminho === "/api/carteiras") return Promise.resolve([] as never);
       return Promise.resolve({ ok: true, versoes: {}, cobertura: {} } as never);
     });
     renderizar();
+    // o comando existe, mas dentro de <details> "para o operador" — a gestora
+    // lê um texto de produto, não uma instrução de shell
     expect(await screen.findByText(/seed_piloto/)).toBeInTheDocument();
+    expect(screen.getByText(/para o operador/i)).toBeInTheDocument();
+  });
+
+  it("placar 100 sem dado ganha chip 'poucos dados' no ranking (web-3/api-3)", async () => {
+    const porPath: Record<string, unknown> = {
+      "/api/saude": { ok: true, versoes: {}, cobertura: {} },
+      "/api/carteiras": [{ id: 1, nome: "piloto" }],
+      "/api/carteiras/1/posicoes": [
+        { codigo_cvm: 9512, nome_pregao: "COBERTA SA", adicionado_em: "2026-07-01" },
+        { codigo_cvm: 14311, nome_pregao: "VAZIA SA", adicionado_em: "2026-07-02" },
+      ],
+      "/api/empresas": [
+        { codigo_cvm: 9512, nome_pregao: "COBERTA SA", tickers: [], tem_calls: true },
+        { codigo_cvm: 14311, nome_pregao: "VAZIA SA", tickers: [], tem_calls: false },
+      ],
+      "/api/placares": [
+        { codigo_cvm: 9512, valor: 92, pilares_sem_dado: 1 },
+        { codigo_cvm: 14311, valor: 100, pilares_sem_dado: 6 },
+      ],
+    };
+    vi.mocked(buscar).mockImplementation((caminho: string) =>
+      Promise.resolve(porPath[caminho] as never),
+    );
+    renderizar();
+    expect(await screen.findByText(/VAZIA SA/)).toBeInTheDocument();
+    // a empresa sem dado não pode parecer 100-impecável
+    expect(screen.getByText(/poucos dados/i)).toBeInTheDocument();
+    // datas do produto em DD/MM/AAAA, não ISO
+    expect(screen.getByText("01/07/2026")).toBeInTheDocument();
+    expect(screen.queryByText("2026-07-01")).not.toBeInTheDocument();
   });
 });

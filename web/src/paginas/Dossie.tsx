@@ -28,6 +28,7 @@ import {
   type SerieTom,
 } from "../api";
 import { anosDeDocumentos } from "../anosDocumentos";
+import { fmtData, fmtDataOuPeriodo, fmtMesAno, fmtPct } from "../formatos";
 import { DIMENSOES_CORES, VIZ } from "../tokens";
 
 // Paleta categórica validada contra a superfície escura (tokens.ts): ordem fixa;
@@ -117,6 +118,26 @@ const CHIP_CONFRONTO: Record<string, { classe: string; rotulo: string }> = {
   venceu_sem_dado: { classe: "baixa", rotulo: "venceu sem dado" },
 };
 
+// enums NUNCA chegam crus na tela — todo valor de domínio tem rótulo humano
+const ESTADO_SERIE: Record<string, string> = {
+  ok: "série ok",
+  em_formacao: "em formação",
+  degradado: "degradada",
+};
+const STATUS_PROMESSA: Record<string, string> = {
+  abandonada_silenciosamente: "abandonada",
+  pendente: "pendente",
+  reafirmada: "reafirmada",
+  revisada: "revisada",
+  cumprida: "cumprida",
+};
+const SEVERIDADE_HUMANA: Record<string, string> = {
+  alta: "alta",
+  media_alta: "média-alta",
+  media: "média",
+  baixa: "baixa",
+};
+
 // pilares que dependem de cobertura profunda (universo tem CVM; estes, não)
 const ROTULO_PILAR: Record<string, string> = {
   tom: "tom das calls",
@@ -129,7 +150,7 @@ function renderConfronto(c: ConfrontoPromessa | null) {
     return (
       <span
         className="nota"
-        title="alvo ainda não estruturado — a fala não trouxe número verificável (carta aberta na fila de reprocesso)"
+        title="alvo ainda não estruturado — a fala não trouxe número verificável"
       >
         sem alvo
       </span>
@@ -138,7 +159,10 @@ function renderConfronto(c: ConfrontoPromessa | null) {
   if (c.status === "nao_confrontavel" || !c.alvo) {
     return <span className="nota" title={c.motivo ?? undefined}>—</span>;
   }
-  const chip = CHIP_CONFRONTO[c.status] ?? { classe: "neutro", rotulo: c.status };
+  const chip = CHIP_CONFRONTO[c.status] ?? {
+    classe: "neutro",
+    rotulo: c.status.replaceAll("_", " "),
+  };
   return (
     <span title={c.metodo ?? c.motivo ?? undefined}>
       <span className={`chip ${chip.classe}`}>{chip.rotulo}</span>{" "}
@@ -310,15 +334,15 @@ export function Dossie() {
           ← carteira
         </Link>
         <p className="nota">
-          Não consegui carregar este dossiê. Verifique o código da empresa ou se a API
-          está no ar, e recarregue.
+          Este dossiê não pôde ser carregado. Confira o código da empresa ou recarregue a
+          página; se persistir, avise o operador.
         </p>
       </main>
     );
   if (!cab) return <main className="pagina">carregando…</main>;
   const fontes = FONTES.map((f) => {
     const data = cab.ultima_atualizacao[f.chave];
-    return `${f.rotulo} ${data ? `(até ${data.slice(0, 10)})` : "(sem dados)"}`;
+    return `${f.rotulo} ${data ? `(até ${fmtData(data)})` : "(sem dados)"}`;
   }).join(" · ");
   return (
     <main className="pagina">
@@ -327,7 +351,7 @@ export function Dossie() {
           ← carteira
         </Link>
         <div className="eyebrow">
-          dossiê · {cab.setor ?? "setor n/d"} · situação {cab.situacao}
+          dossiê · {cab.setor ?? "setor n/d"} · situação {cab.situacao.toLowerCase()}
         </div>
         <h1>{cab.nome_pregao}</h1>
         {cab.tickers.length > 0 && (
@@ -428,8 +452,8 @@ export function Dossie() {
             onClick={() => trocarAba(a.id)}
           >
             {a.rotulo}
-            {a.id === "promessas" && vivas.length > 0 && (
-              <span className="aba-badge">{vivas.length}</span>
+            {a.id === "promessas" && cab.contagens.promessas_vivas > 0 && (
+              <span className="aba-badge">{cab.contagens.promessas_vivas}</span>
             )}
             {a.id === "eventos" && flagsRecentes.length > 0 && (
               <span className="aba-badge quente">{flagsRecentes.length}</span>
@@ -464,9 +488,9 @@ export function Dossie() {
         {dizerFazerAtencao.map((a, i) => (
           <div key={`i${i}`} className="achado critico">
             <strong>Dizer vs fazer</strong> — {a.cargo.toLowerCase()} vendeu{" "}
-            {(a.pct_saldo_vendido * 100).toFixed(0)}% da própria posição durante o {a.trimestre};
-            na call sobre o {a.trimestre}, realizada depois do fecho, o tom veio confiante
-            (média {a.confianca_media.toFixed(1)}).
+            {fmtPct(a.pct_saldo_vendido, 0)} da posição durante o {a.trimestre}; na call
+            sobre o {a.trimestre}, depois do fecho, manteve tom confiante (
+            {a.confianca_media.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}/5).
           </div>
         ))}
         {flagsRecentes.length > 0 && (
@@ -629,8 +653,8 @@ export function Dossie() {
         </details>
         {tom && tom.serie.length === 0 ? (
           <p className="nota">
-            Esta empresa ainda não tem calls analisadas neste piloto — o dossiê cobre
-            documentos, balanços e red flags.
+            Esta empresa ainda não tem calls analisadas — o dossiê cobre documentos,
+            balanços e red flags.
           </p>
         ) : (
           <>
@@ -641,7 +665,10 @@ export function Dossie() {
                   <option key={s}>{s}</option>
                 ))}
               </select>{" "}
-              · série <span className="chip neutro">{tom?.estado}</span>
+              · série{" "}
+              <span className="chip neutro">
+                {ESTADO_SERIE[tom?.estado ?? ""] ?? tom?.estado}
+              </span>
               {tom && tom.quarentenas > 0 && (
                 <> · {tom.quarentenas} call(s) sem período identificável</>
               )}
@@ -789,7 +816,7 @@ export function Dossie() {
                       {p.vencida ? (
                         <span
                           className="chip baixa"
-                          title={p.prazo_fim ? `prazo encerrado em ${p.prazo_fim}` : undefined}
+                          title={p.prazo_fim ? `prazo encerrado em ${fmtData(p.prazo_fim)}` : undefined}
                         >
                           encerrada{p.prazo_fim ? ` · ${p.prazo_fim.slice(0, 4)}` : ""}
                         </span>
@@ -797,7 +824,7 @@ export function Dossie() {
                         <span
                           className={`chip ${p.status_atual === "abandonada_silenciosamente" ? "alta" : "neutro"}`}
                         >
-                          {p.status_atual.replace("_silenciosamente", "")}
+                          {STATUS_PROMESSA[p.status_atual] ?? p.status_atual.replaceAll("_", " ")}
                         </span>
                       )}{" "}
                       {p.dormente && <span className="chip baixa">adormecida</span>}{" "}
@@ -880,8 +907,11 @@ export function Dossie() {
             )}
             {flagsVisiveis.map((f, i) => (
               <div key={i} className={`achado ${f.ativa && f.recente ? "critico" : ""}`}>
-                <span className={`chip ${f.severidade}`}>{f.severidade}</span>{" "}
-                <strong>{f.resumo ?? f.tipo.replaceAll("_", " ")}</strong> · {f.quando}
+                <span className={`chip ${f.severidade}`}>
+                  {SEVERIDADE_HUMANA[f.severidade] ?? f.severidade}
+                </span>{" "}
+                <strong>{f.resumo ?? f.tipo.replaceAll("_", " ")}</strong> ·{" "}
+                {fmtDataOuPeriodo(f.quando)}
                 {!f.ativa && " · resolvida"}
                 {f.ativa && !f.recente && " · histórica"}
                 {f.trecho && (
@@ -947,14 +977,12 @@ export function Dossie() {
                 .filter((m) => m.comprado > 0 || m.vendido > 0)
                 .map((m, i) => (
                   <tr key={i}>
-                    <td className="num">{m.mes.slice(0, 7)}</td>
+                    <td className="num">{fmtMesAno(m.mes)}</td>
                     <td>{m.cargo.replace(" ou Vinculado", "")}</td>
                     <td>{m.comprado > 0 ? m.comprado.toLocaleString("pt-BR") : "—"}</td>
                     <td>{m.vendido > 0 ? m.vendido.toLocaleString("pt-BR") : "—"}</td>
                     <td>
-                      {m.pct_saldo_vendido != null
-                        ? `${(m.pct_saldo_vendido * 100).toFixed(1).replace(".", ",")}%`
-                        : "—"}
+                      {m.pct_saldo_vendido != null ? fmtPct(m.pct_saldo_vendido, 1) : "—"}
                     </td>
                     <td>{m.relevante && <span className="chip alta">relevante</span>}</td>
                   </tr>
@@ -1199,7 +1227,7 @@ export function Dossie() {
           <tbody>
             {(docs?.itens ?? []).map((d, i) => (
               <tr key={i}>
-                <td className="nowrap">{d.data_entrega}</td>
+                <td className="nowrap">{fmtDataOuPeriodo(d.data_entrega)}</td>
                 <td className="nota nowrap">
                   {d.categoria}
                 </td>
