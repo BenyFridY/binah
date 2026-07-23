@@ -203,6 +203,17 @@ export function Dossie() {
     window.history.replaceState(null, "", `#${id}`);
   }
 
+  // deep-link vivo: mudar o #hash com a página aberta (link colado, voltar/avançar)
+  // também troca a aba — sem isto só o hash do primeiro load contava
+  useEffect(() => {
+    const aoMudarHash = () => {
+      const hash = window.location.hash.replace("#", "");
+      if (ABAS.some((a) => a.id === hash)) setAba(hash as AbaId);
+    };
+    window.addEventListener("hashchange", aoMudarHash);
+    return () => window.removeEventListener("hashchange", aoMudarHash);
+  }, []);
+
   useEffect(() => {
     if (!codigoCvm) return;
     // web-1: o cabeçalho gateia a página; se o fetch falha (deep-link inválido,
