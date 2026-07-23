@@ -67,9 +67,7 @@ export function Carteira() {
   return (
     <main className="pagina">
       <header className="cabecalho">
-        <div className="eyebrow" style={{ marginTop: "0.4rem" }}>
-          análise de disclosure B3 · piloto
-        </div>
+        <div className="eyebrow">análise de disclosure B3 · piloto</div>
         <h1>Cobertura contínua da sua carteira</h1>
         <p className="explica">
           A Binah lê tudo que cada empresa publica e mantém um dossiê por empresa. Quando
@@ -141,6 +139,7 @@ export function Carteira() {
             meses — a composição de cada placar (achado a achado) está no topo do dossiê.
           </p>
         </details>
+        <div className="tabela-rolagem">
         <table className="lista">
           <thead>
             <tr>
@@ -174,9 +173,7 @@ export function Carteira() {
                       <strong>{p.nome_pregao}</strong>
                     </Link>
                     {info && info.tickers.length > 0 && (
-                      <span className="nota" style={{ marginLeft: "0.5rem" }}>
-                        {info.tickers.join(" · ")}
-                      </span>
+                      <span className="nota nota-inline">{info.tickers.join(" · ")}</span>
                     )}
                   </td>
                   <td>
@@ -184,7 +181,6 @@ export function Carteira() {
                       className={`placar-num ${valor != null && valor < 70 ? "quente" : ""} ${
                         valor != null && valor >= 70 && valor < 90 ? "morno" : ""
                       }`}
-                      style={{ fontWeight: 650, fontVariantNumeric: "tabular-nums" }}
                     >
                       {valor ?? "—"}
                     </span>
@@ -215,6 +211,7 @@ export function Carteira() {
             })}
           </tbody>
         </table>
+        </div>
         <p>
           <select value={novo} onChange={(e) => setNovo(e.target.value)}>
             <option value="">adicionar empresa…</option>

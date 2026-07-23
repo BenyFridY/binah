@@ -1,35 +1,57 @@
-/* v4 — dossiê em ABAS (feedback do Beny 2026-07-16: página comprida, caixas com
-   texto demais, formatos mais modernos). A marca fica: papel + tinta + índigo +
-   âmbar-sinal, serif nos títulos. O que muda: navegação por abas sticky com o
-   ponto âmbar de indicador, explicadores de 1 linha com "como ler" expansível,
-   cartões mais compactos. Cores fortes seguem reservadas a severidade e dataviz. */
+/* v5 — grafite-first (escolha do Beny 2026-07-22): o produto vive no escuro e o
+   ponto âmbar da marca finalmente ACENDE. A identidade fica — paleta C "três que
+   viram um" (névoa · grafite · azul elétrico · âmbar como SINAL), abas sticky com
+   filete âmbar, ponto que acende — o que muda é a execução: tokens completos
+   (cor/radius/espaço/foco), IBM Plex empacotada, beges da era "papel" removidos,
+   dataviz alinhada aos tokens (web/src/tokens.ts). */
 :root {
-  /* paleta Binah — direção C "três que viram um" (escolha do Beny 2026-07-18):
-     névoa fria + grafite + azul elétrico; o âmbar segue como cor de SINAL
-     (o ponto que acende) e nunca vira cor decorativa. */
-  --canvas: #e8eaf0;
-  --cartao: #fbfcfe;
-  --tinta: #14161c;
-  --tinta-2: #46505f;
-  --tinta-3: #7d8794;
-  --linha: #d3d8e2;
-  --linha-forte: #14161c;
-  --acento: #2f7de1;
+  color-scheme: dark;
+
+  /* superfícies (grafite da marca como canvas; elevação clareia) */
+  --canvas: #14161c;
+  --cartao: #1b1f28;
+  --cartao-2: #232834; /* elevação 2: tooltips, controles */
+  --painel: #171a21; /* rebaixado dentro do cartão (gráficos) */
+
+  /* tinta (névoa da marca como texto) */
+  --tinta: #e8eaf0;
+  --tinta-2: #aab3c0;
+  --tinta-3: #78818f;
+
+  /* linhas */
+  --linha: #2a2f3a;
+  --linha-forte: #e8eaf0;
+
+  /* azul elétrico da marca: vivo p/ superfícies, claro p/ texto (>=4.5:1) */
+  --acento: #5c9aea;
+  --acento-vivo: #2f7de1;
+
+  /* âmbar = SINAL (sobre grafite passa contraste — pode ser texto) */
   --ambar: #eda100;
-  --ambar-texto: #8f6200;
-  --critico: #b00020;
-  --critico-fundo: #fbf1f3;
-  --alerta: #8f6200;
-  --alerta-fundo: #f7f2e6;
-  --ok: #1c7a44;
-  --serif: Georgia, "Times New Roman", serif;
-  --sombra: 0 1px 2px rgba(20, 22, 28, 0.06);
+  --ambar-texto: #f3b93f;
+
+  /* severidade (fundos translúcidos escuros, texto claro) */
+  --critico: #f26d6d;
+  --critico-fundo: rgba(242, 109, 109, 0.09);
+  --alerta: #f3b93f;
+  --alerta-fundo: rgba(237, 161, 0, 0.08);
+  --ok: #5ec48a;
+
+  /* tipografia */
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+
+  /* escala */
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 14px;
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --topbar-altura: 64px;
 }
 * { box-sizing: border-box; }
 html { font-size: 16px; }
 body {
   margin: 0;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   color: var(--tinta);
   background: var(--canvas);
   line-height: 1.65;
@@ -37,12 +59,30 @@ body {
 }
 main.pagina { max-width: 980px; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
 
-/* top bar — a marca mora aqui, em todas as páginas (pedido 2026-07-17) */
+/* foco visível em tudo que navega por teclado */
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+  border-radius: var(--radius-s);
+}
+
+/* utilitários de espaçamento (substituem os style={{}} de protótipo) */
+.mt-1 { margin-top: 0.5rem; }
+.mt-2 { margin-top: 0.9rem; }
+.mt-3 { margin-top: 1.4rem; }
+.mb-0 { margin-bottom: 0; }
+.nota-inline { margin-left: 0.5rem; }
+.chip-apos { margin-left: 0.4rem; }
+.num { white-space: nowrap; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 0.88em; }
+.nowrap { white-space: nowrap; }
+tr.apagada > td { opacity: 0.62; }
+
+/* top bar — a marca mora aqui, em todas as páginas */
 header.topbar {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: color-mix(in srgb, var(--canvas) 85%, transparent);
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--linha);
@@ -62,14 +102,18 @@ header.topbar {
   text-decoration: none;
   color: var(--tinta);
 }
-.topbar-emblema { flex: 0 0 auto; border-radius: 10px; box-shadow: var(--sombra); }
+.topbar-emblema {
+  flex: 0 0 auto;
+  border-radius: var(--radius-m);
+  box-shadow: 0 0 0 1px var(--linha), var(--sombra);
+}
 .topbar-nome {
-  font-family: var(--serif);
-  font-size: 2rem;
-  letter-spacing: -0.02em;
+  font-size: 1.9rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
-.topbar-nome .i { color: var(--ambar-texto); }
+.topbar-nome .i { color: var(--ambar); }
 .topbar-tag {
   font-size: 0.7rem;
   font-weight: 600;
@@ -96,7 +140,7 @@ header.topbar {
 }
 .topbar-nav a:hover { color: var(--tinta); border-bottom-color: var(--ambar); }
 .topbar-hebraico {
-  font-family: var(--serif);
+  font-family: Georgia, serif;
   font-size: 1.02rem;
   color: var(--tinta-3);
   user-select: none;
@@ -116,21 +160,11 @@ header.topbar {
 /* cabeçalho da página — direto no canvas, sem caixa */
 .cabecalho { padding-bottom: 0.4rem; }
 .cabecalho .volta { font-size: 0.9rem; }
-.marca {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-family: var(--serif);
-  font-size: 1.2rem;
-  letter-spacing: -0.01em;
-  color: var(--tinta);
-}
-.marca-linha { display: flex; justify-content: space-between; align-items: baseline; }
+.cabecalho .eyebrow { margin-top: 0.7rem; }
 h1 {
-  font-family: var(--serif);
-  font-size: 2.3rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: 2.2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   margin: 0.5rem 0 0.4rem;
   text-wrap: balance;
 }
@@ -142,6 +176,7 @@ h1 {
   border-radius: 999px;
   background: var(--cartao);
   color: var(--tinta-2);
+  font-family: var(--mono);
 }
 .ticker-chip strong { color: var(--acento); letter-spacing: 0.03em; }
 .eyebrow {
@@ -158,23 +193,24 @@ h1 {
   margin: 0.4rem 0 1rem;
 }
 
-/* faixa de fatos — cartão próprio, com divisórias verticais entre os números */
+/* faixa de fatos — cartão próprio, filete âmbar no topo (sinal da marca) */
 .fatos {
   display: flex;
   flex-wrap: wrap;
   background: var(--cartao);
   border: 1px solid var(--linha);
   border-top: 3px solid var(--ambar);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   box-shadow: var(--sombra);
   margin: 1.2rem 0 0;
 }
 .fato { padding: 0.9rem 1.6rem; border-left: 1px solid var(--linha); flex: 1 1 auto; }
 .fato:first-child { border-left: none; }
 .fato .valor {
-  font-size: 1.7rem;
-  font-weight: 650;
+  font-size: 1.65rem;
+  font-weight: 600;
   line-height: 1.25;
+  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
 .fato .valor.quente { color: var(--critico); }
@@ -189,14 +225,14 @@ h1 {
 /* abas — navegação sticky; o ativo acende o filete âmbar (a marca em movimento) */
 nav.abas {
   position: sticky;
-  top: 64px; /* logo abaixo da topbar */
+  top: var(--topbar-altura);
   z-index: 10;
   display: flex;
   gap: 0.25rem;
   overflow-x: auto;
   margin: 1.4rem 0 0;
   padding: 0.35rem 0.25rem 0;
-  background: color-mix(in srgb, var(--canvas) 88%, transparent);
+  background: color-mix(in srgb, var(--canvas) 90%, transparent);
   backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--linha);
 }
@@ -204,7 +240,7 @@ nav.abas .aba {
   appearance: none;
   border: none;
   background: transparent;
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
   padding: 0.5rem 0.85rem 0.6rem;
   font-size: 0.78rem;
   font-weight: 600;
@@ -216,7 +252,7 @@ nav.abas .aba {
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
 }
-nav.abas .aba:hover { color: var(--tinta); background: rgba(26, 29, 33, 0.04); }
+nav.abas .aba:hover { color: var(--tinta); background: rgba(232, 234, 240, 0.05); }
 nav.abas .aba.ativa {
   color: var(--tinta);
   border-bottom-color: var(--ambar);
@@ -227,15 +263,16 @@ nav.abas .aba.ativa {
   margin-left: 0.4rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: #ece7db;
+  background: var(--cartao-2);
   color: var(--tinta-2);
   font-size: 0.68rem;
   text-align: center;
+  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
-.aba-badge.quente { background: var(--critico); color: #fff; }
+.aba-badge.quente { background: #c23434; color: #fff; }
 
-/* explicador curto + "como ler" expansível (caixas sem parágrafos compridos) */
+/* explicador curto + "como ler" expansível */
 details.como-ler { margin: -0.4rem 0 0.9rem; }
 details.como-ler summary {
   cursor: pointer;
@@ -259,13 +296,13 @@ button.link {
   cursor: pointer;
   font-size: 0.9rem;
 }
-button.link:hover { color: #1a3054; }
+button.link:hover { color: var(--tinta); }
 
-/* seções = cartões brancos bem delimitados no canvas */
+/* seções = cartões elevados no grafite */
 section.secao {
   background: var(--cartao);
   border: 1px solid var(--linha);
-  border-radius: 14px;
+  border-radius: var(--radius-l);
   box-shadow: var(--sombra);
   padding: 1.5rem 1.7rem 1.6rem;
   margin-top: 1.4rem;
@@ -279,9 +316,9 @@ section.secao > .eyebrow::before {
   vertical-align: 2px;
 }
 section.secao > h2 {
-  font-family: var(--serif);
-  font-size: 1.28rem;
-  font-weight: 500;
+  font-size: 1.24rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   margin: 0.15rem 0 0;
   padding-bottom: 0.6rem;
   border-bottom: 1px solid var(--linha);
@@ -296,8 +333,8 @@ ol.passos li strong { color: var(--tinta); }
 /* achados (resultado): filete de severidade + fundo suave da severidade */
 .achado {
   border-left: 3px solid var(--tinta-3);
-  border-radius: 0 8px 8px 0;
-  background: #f7f4ec;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+  background: var(--painel);
   padding: 0.6rem 1.1rem;
   margin: 0.9rem 0;
   max-width: 78ch;
@@ -312,19 +349,20 @@ ol.passos li strong { color: var(--tinta); }
   padding: 0.05rem 0.6rem;
   border-radius: 999px;
   font-size: 0.72rem;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: 0.03em;
   color: #fff;
   vertical-align: middle;
 }
-.chip.alta { background: var(--critico); }
+.chip.alta { background: #c23434; }
 .chip.media_alta { background: #b4530a; }
-.chip.media { background: var(--alerta); }
-.chip.baixa { background: var(--tinta-3); }
-.chip.neutro { background: transparent; color: var(--tinta-2); border: 1px solid #cfccc4; }
-.chip.completa { background: transparent; color: var(--ok); border: 1px solid #a8cdb7; }
+.chip.media { background: #8f6200; }
+.chip.baixa { background: #3a4150; color: var(--tinta); }
+.chip.neutro { background: transparent; color: var(--tinta-2); border: 1px solid var(--linha); }
+.chip.completa { background: transparent; color: var(--ok); border: 1px solid rgba(94, 196, 138, 0.45); }
 
 /* placar Binah: número no cabeçalho + breakdown expandível */
+.placar-num { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 600; }
 .placar-num.quente { color: var(--critico); }
 .placar-num.morno { color: var(--ambar-texto); }
 details.placar-detalhe { margin-top: 0.8rem; }
@@ -343,7 +381,8 @@ details.placar-detalhe .desconto {
 details.placar-detalhe .desconto .pontos {
   display: inline-block;
   min-width: 2.4rem;
-  font-weight: 650;
+  font-weight: 600;
+  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   color: var(--critico);
 }
@@ -369,19 +408,20 @@ th.ordenavel:hover { color: var(--acento); }
 @media (max-width: 760px) { .heros { grid-template-columns: 1fr 1fr; } }
 .hero {
   border: 1px solid var(--linha);
-  border-radius: 8px;
-  background: #fbf9f3;
+  border-radius: var(--radius-s);
+  background: var(--painel);
   padding: 0.75rem 1rem 0.7rem;
   cursor: help;
 }
 .hero .valor {
-  font-size: 1.45rem;
-  font-weight: 650;
-  line-height: 1.3;
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.35;
+  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.hero .valor.vazio { color: var(--tinta-3); font-weight: 500; }
+.hero .valor.vazio { color: var(--tinta-3); font-weight: 400; }
 .hero .valor .deriv {
   color: var(--ambar-texto);
   font-size: 0.8rem;
@@ -412,19 +452,38 @@ details.tabela-numeros summary {
 }
 details.tabela-numeros summary:hover { text-decoration: underline; }
 
-/* gráficos: small multiples em painéis levemente rebaixados dentro do cartão */
+/* gráficos: small multiples em painéis rebaixados dentro do cartão */
 .grade-tom { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; margin-top: 1rem; }
 @media (max-width: 760px) { .grade-tom { grid-template-columns: 1fr; } }
 .painel-tom {
   border: 1px solid var(--linha);
-  border-radius: 8px;
+  border-radius: var(--radius-s);
   padding: 0.9rem 0.9rem 0.2rem;
-  background: #fbf9f3;
+  background: var(--painel);
 }
-.painel-tom h3 { margin: 0 0 0.2rem; font-size: 0.95rem; font-weight: 650; }
+.painel-tom h3 { margin: 0 0 0.2rem; font-size: 0.95rem; font-weight: 600; }
 .painel-tom .direcao { color: var(--tinta-3); font-size: 0.78rem; font-weight: 400; }
+/* identidade da série mora num ponto colorido; o texto fica na tinta (dataviz) */
+.serie-ponto {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 0.4rem;
+}
 
-/* tabelas */
+/* tooltip do recharts no tema (o default é branco) */
+.recharts-default-tooltip {
+  background: var(--cartao-2) !important;
+  border: 1px solid var(--linha) !important;
+  border-radius: var(--radius-s);
+  box-shadow: var(--sombra);
+}
+.recharts-default-tooltip .recharts-tooltip-label { color: var(--tinta-2) !important; }
+.recharts-default-tooltip .recharts-tooltip-item { color: var(--tinta) !important; }
+
+/* tabelas (sempre dentro de .tabela-rolagem p/ não estourar em tela estreita) */
+.tabela-rolagem { overflow-x: auto; }
 table.lista { border-collapse: collapse; width: 100%; font-size: 0.93rem; margin-top: 0.8rem; }
 table.lista th {
   text-align: left;
@@ -433,7 +492,7 @@ table.lista th {
   letter-spacing: 0.09em;
   color: var(--tinta-3);
   font-weight: 600;
-  background: #f5f1e8;
+  background: var(--painel);
   border-bottom: 1px solid var(--linha);
   padding: 0.5rem 0.7rem;
 }
@@ -443,36 +502,51 @@ table.lista td {
   vertical-align: top;
 }
 table.lista tr:last-child td { border-bottom: none; }
-table.lista tbody tr:hover td { background: #faf7f0; }
+table.lista tbody tr:hover td { background: rgba(92, 154, 234, 0.06); }
 
 /* evidência (citação da call) */
 .evidencia-detalhe {
   border: 1px solid var(--linha);
   border-left: 3px solid var(--ambar);
-  border-radius: 8px;
+  border-radius: var(--radius-s);
   padding: 1.1rem 1.3rem;
   margin-top: 1.2rem;
-  background: #f7f4ec;
+  background: var(--painel);
 }
-.evidencia-detalhe blockquote { margin: 0.3rem 0; font-family: var(--serif); font-style: italic; font-size: 1.02rem; }
+.evidencia-detalhe blockquote {
+  margin: 0.3rem 0;
+  font-style: italic;
+  font-size: 1.02rem;
+  color: var(--tinta-2);
+  border-left: 2px solid var(--linha);
+  padding-left: 0.8rem;
+}
 
 /* controles */
 button, select, input {
   font: inherit;
   font-size: 0.9rem;
   padding: 0.4rem 0.9rem;
-  border-radius: 6px;
-  border: 1px solid #c9ccc9;
-  background: #fff;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--linha);
+  background: var(--cartao-2);
   color: var(--tinta);
   cursor: pointer;
 }
 button:hover { border-color: var(--acento); color: var(--acento); }
-button.primario { background: var(--acento); border-color: var(--acento); color: #fff; }
-button.primario:hover { background: #1a3054; color: #fff; }
+button.primario { background: var(--acento-vivo); border-color: var(--acento-vivo); color: #fff; }
+button.primario:hover { background: var(--acento); color: #14161c; }
 button:disabled { opacity: 0.4; cursor: default; }
-input { cursor: text; min-width: 240px; }
+input { cursor: text; min-width: min(240px, 100%); }
 a { color: var(--acento); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+code {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  background: var(--painel);
+  border: 1px solid var(--linha);
+  border-radius: 4px;
+  padding: 0.05rem 0.35rem;
+}
 
 .nota { color: var(--tinta-2); font-size: 0.88rem; }
 footer.rodape { margin-top: 2rem; color: var(--tinta-3); font-size: 0.82rem; text-align: center; }

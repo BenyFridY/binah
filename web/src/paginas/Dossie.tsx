@@ -28,13 +28,15 @@ import {
   type SerieTom,
 } from "../api";
 import { anosDeDocumentos } from "../anosDocumentos";
+import { DIMENSOES_CORES, VIZ } from "../tokens";
 
-// Paleta categórica validada (dataviz: ordem fixa; contraste coberto por rótulos).
+// Paleta categórica validada contra a superfície escura (tokens.ts): ordem fixa;
+// a identidade da série mora no ponto colorido ao lado do título, não no texto.
 const DIMENSOES = [
-  { chave: "confianca", rotulo: "confiança", direcao: "cair é piorar", cor: "#2a78d6" },
-  { chave: "hedging", rotulo: "hedging", direcao: "subir é piorar", cor: "#008300" },
-  { chave: "evasao", rotulo: "evasão", direcao: "subir é piorar", cor: "#e87ba4" },
-  { chave: "especificidade", rotulo: "especificidade", direcao: "cair é piorar", cor: "#eda100" },
+  { chave: "confianca", rotulo: "confiança", direcao: "cair é piorar", cor: DIMENSOES_CORES.confianca },
+  { chave: "hedging", rotulo: "hedging", direcao: "subir é piorar", cor: DIMENSOES_CORES.hedging },
+  { chave: "evasao", rotulo: "evasão", direcao: "subir é piorar", cor: DIMENSOES_CORES.evasao },
+  { chave: "especificidade", rotulo: "especificidade", direcao: "cair é piorar", cor: DIMENSOES_CORES.especificidade },
 ] as const;
 
 const FONTES = [
@@ -324,7 +326,7 @@ export function Dossie() {
         <Link className="volta" to="/">
           ← carteira
         </Link>
-        <div className="eyebrow" style={{ marginTop: "0.9rem" }}>
+        <div className="eyebrow">
           dossiê · {cab.setor ?? "setor n/d"} · situação {cab.situacao}
         </div>
         <h1>{cab.nome_pregao}</h1>
@@ -487,9 +489,9 @@ export function Dossie() {
           )}
         {nums && temNumeros && (
           <>
-            <div className="eyebrow" style={{ marginTop: "1.4rem" }}>números-chave</div>
+            <div className="eyebrow mt-3">números-chave</div>
             <div className="heros">{HEROS.slice(0, 6).map(renderHero)}</div>
-            <p style={{ marginBottom: 0 }}>
+            <p className="mb-0">
               <button className="link" onClick={() => trocarAba("numeros")}>
                 ver os {nums.indicadores.length} indicadores e as séries →
               </button>
@@ -547,7 +549,7 @@ export function Dossie() {
                           />
                           <Line
                             dataKey="valor"
-                            stroke="#2f7de1"
+                            stroke={VIZ.serie}
                             strokeWidth={2}
                             dot={false}
                             activeDot={{ r: 5 }}
@@ -557,8 +559,8 @@ export function Dossie() {
                             x={ultimo.periodo}
                             y={ultimo.valor}
                             r={4}
-                            fill="#eda100"
-                            stroke="#fbfcfe"
+                            fill={VIZ.sinal}
+                            stroke={VIZ.anelSinal}
                             strokeWidth={1.5}
                           />
                         </LineChart>
@@ -572,7 +574,7 @@ export function Dossie() {
               <summary>
                 todos os {nums.indicadores.length} indicadores — com período e método
               </summary>
-              <table className="lista">
+              <div className="tabela-rolagem"><table className="lista">
                 <thead>
                   <tr>
                     <th>indicador</th>
@@ -583,12 +585,12 @@ export function Dossie() {
                 </thead>
                 <tbody>
                   {nums.indicadores.map((i) => (
-                    <tr key={i.chave} style={i.valor == null ? { opacity: 0.6 } : undefined}>
+                    <tr key={i.chave} className={i.valor == null ? "apagada" : undefined}>
                       <td>{i.rotulo}</td>
-                      <td style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                      <td className="num">
                         {fmtNumero(i, i.chave.endsWith("_yoy"))}
                       </td>
-                      <td className="nota" style={{ whiteSpace: "nowrap" }}>
+                      <td className="nota nowrap">
                         {i.periodo ?? "—"}
                       </td>
                       <td className="nota">
@@ -597,9 +599,9 @@ export function Dossie() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </details>
-            <p className="nota" style={{ marginTop: "0.9rem" }}>
+            <p className="nota mt-2">
               {nums.nota}
             </p>
           </>
@@ -650,7 +652,8 @@ export function Dossie() {
             <div className="grade-tom">
               {DIMENSOES.map((d) => (
                 <div key={d.chave} className="painel-tom">
-                  <h3 style={{ color: d.cor }}>
+                  <h3>
+                    <span className="serie-ponto" style={{ background: d.cor }} />
                     {d.rotulo} <span className="direcao">· {d.direcao}</span>
                   </h3>
                   <ResponsiveContainer width="100%" height={130}>
@@ -663,17 +666,17 @@ export function Dossie() {
                         if (ponto) abrirDetalhe(ponto.transcript_id, ponto.speaker);
                       }}
                     >
-                      <CartesianGrid stroke="#eeece7" vertical={false} />
+                      <CartesianGrid stroke={VIZ.grade} vertical={false} />
                       <XAxis
                         dataKey="periodo"
-                        tick={{ fontSize: 10, fill: "#8a93a0" }}
+                        tick={{ fontSize: 10, fill: VIZ.tick }}
                         tickLine={false}
                       />
                       <YAxis
                         domain={[1, 5]}
                         ticks={[1, 3, 5]}
                         width={18}
-                        tick={{ fontSize: 10, fill: "#8a93a0" }}
+                        tick={{ fontSize: 10, fill: VIZ.tick }}
                         tickLine={false}
                         axisLine={false}
                       />
@@ -697,7 +700,7 @@ export function Dossie() {
                           <ReferenceLine
                             key={i}
                             x={m.periodo ?? undefined}
-                            stroke="#b00020"
+                            stroke={VIZ.drift}
                             strokeDasharray="4 3"
                           />
                         ))}
@@ -758,7 +761,7 @@ export function Dossie() {
           </p>
         ) : (
           <>
-            <table className="lista">
+            <div className="tabela-rolagem"><table className="lista">
               <thead>
                 <tr>
                   <th>métrica</th>
@@ -777,7 +780,7 @@ export function Dossie() {
                 ].map((p) => (
                   <tr
                     key={p.metrica}
-                    style={p.dormente || p.vencida ? { opacity: 0.65 } : undefined}
+                    className={p.dormente || p.vencida ? "apagada" : undefined}
                   >
                     <td>{p.metrica}</td>
                     <td>“{p.texto_original}”</td>
@@ -813,7 +816,7 @@ export function Dossie() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             {(encerradas.length > 0 || adormecidas.length > 0) && (
               <p>
                 {encerradas.length > 0 && (
@@ -928,7 +931,7 @@ export function Dossie() {
         0 ? (
           <p className="nota">Nenhuma movimentação de insiders registrada no período.</p>
         ) : (
-          <table className="lista">
+          <div className="tabela-rolagem"><table className="lista">
             <thead>
               <tr>
                 <th>mês</th>
@@ -944,7 +947,7 @@ export function Dossie() {
                 .filter((m) => m.comprado > 0 || m.vendido > 0)
                 .map((m, i) => (
                   <tr key={i}>
-                    <td style={{ whiteSpace: "nowrap" }}>{m.mes.slice(0, 7)}</td>
+                    <td className="num">{m.mes.slice(0, 7)}</td>
                     <td>{m.cargo.replace(" ou Vinculado", "")}</td>
                     <td>{m.comprado > 0 ? m.comprado.toLocaleString("pt-BR") : "—"}</td>
                     <td>{m.vendido > 0 ? m.vendido.toLocaleString("pt-BR") : "—"}</td>
@@ -957,7 +960,7 @@ export function Dossie() {
                   </tr>
                 ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
 
@@ -1022,7 +1025,7 @@ export function Dossie() {
                         />
                         <Line
                           dataKey="saldo_quantidade"
-                          stroke="#2f7de1"
+                          stroke={VIZ.serie}
                           strokeWidth={2}
                           dot={false}
                           activeDot={{ r: 5 }}
@@ -1032,8 +1035,8 @@ export function Dossie() {
                           x={ultimo.data.slice(5)}
                           y={ultimo.saldo_quantidade}
                           r={4}
-                          fill="#eda100"
-                          stroke="#fbfcfe"
+                          fill={VIZ.sinal}
+                          stroke={VIZ.anelSinal}
                           strokeWidth={1.5}
                         />
                       </LineChart>
@@ -1042,7 +1045,7 @@ export function Dossie() {
                 );
               })}
             </div>
-            <p className="nota" style={{ marginTop: "0.7rem" }}>
+            <p className="nota mt-2">
               {aluguel.nota}
             </p>
           </>
@@ -1090,7 +1093,7 @@ export function Dossie() {
                           </>
                         )}
                         {s.variacao_bps != null && (
-                          <span className={abriu ? "chip alta" : "chip neutro"} style={{ marginLeft: "0.4rem" }}>
+                          <span className={abriu ? "chip alta chip-apos" : "chip neutro chip-apos"}>
                             {s.variacao_bps > 0 ? "+" : ""}
                             {s.familia === "%DI"
                               ? `${(s.variacao_bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} p.p. do DI`
@@ -1098,7 +1101,7 @@ export function Dossie() {
                           </span>
                         )}
                         {s.percentual_pu_par != null && s.percentual_pu_par < 95 && (
-                          <span className="chip alta" style={{ marginLeft: "0.4rem" }}>
+                          <span className="chip alta chip-apos">
                             {s.percentual_pu_par.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do par
                           </span>
                         )}
@@ -1121,7 +1124,7 @@ export function Dossie() {
                           />
                           <Line
                             dataKey="taxa"
-                            stroke="#2f7de1"
+                            stroke={VIZ.serie}
                             strokeWidth={2}
                             dot={false}
                             activeDot={{ r: 5 }}
@@ -1131,8 +1134,8 @@ export function Dossie() {
                             x={ultimo.data.slice(5)}
                             y={ultimo.taxa}
                             r={4}
-                            fill="#eda100"
-                            stroke="#fbfcfe"
+                            fill={VIZ.sinal}
+                            stroke={VIZ.anelSinal}
                             strokeWidth={1.5}
                           />
                         </LineChart>
@@ -1143,12 +1146,12 @@ export function Dossie() {
               })}
             </div>
             {deb.series.length > 8 && (
-              <p className="nota" style={{ marginTop: "0.5rem" }}>
+              <p className="nota mt-1">
                 Mostrando os 8 papéis com maior variação — a empresa tem {deb.series.length}{" "}
                 debêntures no secundário.
               </p>
             )}
-            <p className="nota" style={{ marginTop: "0.7rem" }}>
+            <p className="nota mt-2">
               {deb.nota}
             </p>
           </>
@@ -1192,12 +1195,12 @@ export function Dossie() {
             onChange={(e) => setFiltroDoc({ ...filtroDoc, q: e.target.value, pagina: 1 })}
           />
         </p>
-        <table className="lista">
+        <div className="tabela-rolagem"><table className="lista">
           <tbody>
             {(docs?.itens ?? []).map((d, i) => (
               <tr key={i}>
-                <td style={{ whiteSpace: "nowrap" }}>{d.data_entrega}</td>
-                <td className="nota" style={{ whiteSpace: "nowrap" }}>
+                <td className="nowrap">{d.data_entrega}</td>
+                <td className="nota nowrap">
                   {d.categoria}
                 </td>
                 <td>
@@ -1212,7 +1215,7 @@ export function Dossie() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
         {docs && docs.total > 50 && (
           <p>
             <button
