@@ -325,6 +325,10 @@ def test_tom_marcadores_troca_speaker_troca_fonte_e_drift_confirmado(
     assert tipos == {"troca_speaker", "troca_fonte", "drift_confirmado"}
     drifts = [m for m in corpo["marcadores"] if m["tipo"] == "drift_confirmado"]
     assert any("hedging" in m["descricao"] and "Paulo Sousa" in m["descricao"] for m in drifts)
+    # honestidade-3: sem "σ" fabricado (sigma tem piso/pooled, não é desvio-padrão
+    # gaussiano) — o marcador fala a régua real: nota atual vs base das últimas calls
+    assert all("σ" not in m["descricao"] for m in drifts)
+    assert any("nota 4" in m["descricao"] and "base 2,0" in m["descricao"] for m in drifts)
     # gap-3-2: o marcador carrega a recência calculada no servidor (mesma régua do
     # placar) — o drift de 2022 NÃO é "atenção agora"; o de 2025T4 é.
     por_periodo = {m["periodo"]: m["recente"] for m in drifts}
@@ -645,6 +649,9 @@ def test_faxina_flags_recentes_e_promessas_adormecidas(banco: sa.Engine) -> None
     flags = {f["tipo"]: f for f in cliente.get(f"/api/empresas/{codigo}/red-flags").json()}
     assert flags["troca_auditor"]["recente"] is True
     assert flags["mudanca_fator_risco"]["recente"] is False
+    # rótulo HUMANO servido para todo tipo (o front não deve exibir enum cru):
+    # reusa o dicionário curado dos alertas (core/textos.py)
+    assert flags["troca_auditor"]["resumo"] == "troca de auditor independente"
 
     promessas = {p["metrica"]: p for p in cliente.get(f"/api/empresas/{codigo}/promessas").json()}
     assert promessas["viva"]["dormente"] is False

@@ -9,6 +9,8 @@ Números em formato pt-BR (vírgula decimal): o leitor é gestora brasileira.
 
 from dataclasses import dataclass
 
+from core.textos import TIPO_FLAG_HUMANO as TIPO_FLAG_HUMANO  # régua única (core)
+
 DIMENSAO_HUMANA = {
     "confianca": "confiança",
     "hedging": "hedging",
@@ -40,21 +42,6 @@ TIPO_EVENTO_FR_HUMANO = {
     "auditor": "auditor",
     "investigacao": "investigação",
     "outro": "outro",
-}
-
-TIPO_FLAG_HUMANO = {
-    "troca_auditor": "troca de auditor independente",
-    "ressalva_auditor": "parecer de auditor com ressalva",
-    "saida_executivo": "saída de executivo fora de ciclo",
-    "atraso_balanco": "atraso de balanço",
-    "reapresentacao": "reapresentação material",
-    "guidance_retirado": "guidance retirado",
-    "promessa_abandonada": "promessa abandonada",
-    "evasao_qa_recorrente": "evasão recorrente no Q&A",
-    "linguagem_alavancagem": "mudança de linguagem sobre alavancagem",
-    "mudanca_fator_risco": "mudança de fator de risco no FRE",
-    "partes_relacionadas": "transações com partes relacionadas atípicas",
-    "mudanca_politica_contabil": "mudança de política contábil",
 }
 
 _TITULO_RESUMO_MAX = 90

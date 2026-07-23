@@ -56,16 +56,14 @@ _DIMENSAO_HUMANA = {
 }
 
 NOTA_PLACAR = (
-    "Placar Binah v1: começa em 100 e desconta o que fugiu do padrão nos "
-    "últimos 12 meses (venda relevante de insider, guidance datada não "
-    "cumprida, piora de tom confirmada, promessa abandonada, red flags) e "
-    "fatos relevantes materiais dos últimos 90 dias. Os pesos foram re-"
-    "ancorados no estudo de evento: quem prevê queda anormal (insider) pesa "
-    "mais; mudança de fator de risco no FRE, que o estudo mostrou não ser "
-    "direcional, virou token. 100 = nada fora do padrão. O placar é a soma "
-    "dos descontos ao lado — sem mágica. Veja a cobertura: empresa sem calls "
-    "analisadas ainda não pontua tom nem promessas — um 100 aí é ausência de "
-    "dado, não atestado de saúde."
+    "O placar começa em 100 e desconta o que fugiu do padrão nos últimos 12 "
+    "meses — venda relevante de insider, guidance não cumprida, piora de tom "
+    "confirmada, promessa abandonada, red flags — e fatos relevantes "
+    "materiais dos últimos 90 dias. Cada peso vem do estudo de evento sobre "
+    "o histórico: o que costuma preceder queda anormal desconta mais. O "
+    "número é a soma dos descontos listados acima, achado a achado. Atenção "
+    "à cobertura: sem calls analisadas, tom e promessas não pontuam — 100 "
+    "nesses pilares é ausência de dado, não atestado de saúde."
 )
 
 
@@ -492,6 +490,9 @@ def ranking_placares(
         esquemas.PlacarResumo(
             codigo_cvm=company.codigo_cvm,
             valor=calcular_placar(descontos_da_empresa(sessao, company, versoes, hoje)).valor,
+            pilares_sem_dado=sum(
+                1 for pilar in cobertura_da_empresa(sessao, company, versoes) if not pilar.avaliavel
+            ),
         )
         for company in empresas
     ]

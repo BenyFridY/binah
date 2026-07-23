@@ -268,6 +268,9 @@ class PlacarResposta(BaseModel):
 class PlacarResumo(BaseModel):
     codigo_cvm: int
     valor: int
+    # api-3/web-3: 100-por-falta-de-dado tem que ser distinguível de
+    # 100-impecável já no ranking (0-6 pilares sem dado ingerido/avaliável)
+    pilares_sem_dado: int = 0
 
 
 class EventoBriefing(BaseModel):

@@ -757,3 +757,9 @@ def test_endpoint_placar_e_ranking(banco: sa.Engine) -> None:
     assert por_codigo[codigo] == 100 - PESO_TOM_DRIFT
     assert len(ranking) >= 2  # universo de teste inteiro, empresa limpa = 100
     assert set(por_codigo.values()) <= {100, 100 - PESO_TOM_DRIFT}
+    # api-3/web-3: o ranking declara a cobertura — 100-por-falta-de-dado tem que
+    # ser distinguível de 100-impecável sem abrir o dossiê de cada empresa
+    sem_dado = {item["codigo_cvm"]: item["pilares_sem_dado"] for item in ranking}
+    assert sem_dado[codigo] < 6  # tem call + drift confirmado → tom avaliável
+    outros = [v for c, v in sem_dado.items() if c != codigo]
+    assert outros and all(v == 6 for v in outros)  # empresa sem nada: 6 pilares sem dado

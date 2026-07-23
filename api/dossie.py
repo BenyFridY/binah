@@ -37,7 +37,7 @@ from core.models import (
     ToneScore,
     Transcript,
 )
-from core.textos import DISCLAIMER
+from core.textos import DISCLAIMER, TIPO_FLAG_HUMANO
 from extraction.guidance import SCHEMA_VERSAO_GUIDANCE
 from signals.computar_sinais import montar_pontos_tom
 from signals.guidance import Alvo, confrontar, fim_do_periodo, formatar_alvo
@@ -212,9 +212,17 @@ def serie_de_tom(
                 # recência calculada no servidor, mesma régua do placar (gap-3-2):
                 # o painel "atenção agora" não pode gritar um drift de anos atrás.
                 recente=drift.periodo is not None and _e_recente(drift.periodo, date.today()),
+                # honestidade-3: nada de "σ" — o sigma tem piso 0,5/pooled e não é
+                # desvio-padrão gaussiano; o marcador fala a régua real (1-5).
                 descricao=(
-                    f"{drift.speaker}: {DIMENSAO_HUMANA[drift.dimensao]} piorou "
-                    f"({_num_pt(drift.z or 0.0)}σ, 2º evento consecutivo)"
+                    f"{drift.speaker}: {DIMENSAO_HUMANA[drift.dimensao]} piorou — "
+                    f"nota {drift.nota} vs base "
+                    + (
+                        _num_pt(drift.media_baseline)
+                        if drift.media_baseline is not None
+                        else "em formação"
+                    )
+                    + f" das últimas {drift.n_baseline} calls (2º evento consecutivo)"
                 ),
             )
         )
@@ -540,11 +548,13 @@ def red_flags(
     itens = []
     for flag in sessao.execute(consulta).scalars():
         quando = flag.data_abertura.isoformat() if flag.data_abertura else flag.periodo_abertura
+        # rótulo HUMANO para todo tipo (a mesma régua de linguagem do e-mail):
+        # enum cru nunca chega na tela; o fator de risco mantém a manchete curada.
         resumo = (
             _resumo_fator_risco(sessao, company.id, flag.referencia)
             if flag.tipo == "mudanca_fator_risco"
             else None
-        )
+        ) or TIPO_FLAG_HUMANO.get(flag.tipo)
         itens.append(
             esquemas.RedFlagItem(
                 tipo=flag.tipo,
