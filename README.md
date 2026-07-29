@@ -1,0 +1,53 @@
+# Binah · בינה
+
+**Análise de disclosure de empresas listadas na B3.** A Binah lê tudo que cada empresa publica — fatos relevantes, balanços, formulários de referência, transcrições de calls — mantém um dossiê longitudinal por empresa e avisa quando o comportamento do management muda: drift de tom, promessas abandonadas, red flags.
+
+![Carteira — cobertura contínua](docs/capturas/carteira.png)
+
+## O que ela entrega
+
+- **Dossiê longitudinal por empresa** — tudo que a Binah já leu, cada achado com link para a fonte original:
+  - **Tom das calls**: nota 1–5 por porta-voz em quatro dimensões (confiança, hedging, evasão, especificidade), com rubrica ancorada e citação que justifica cada nota. Drift só é sinal com dois eventos consecutivos contra a base histórica do próprio porta-voz.
+  - **Promessas × entregas**: o guidance dito nas calls vira alvo estruturado e é confrontado **deterministicamente** com o realizado dos balanços — prometido × entregue, sem opinião no meio.
+  - **Red flags**: saída de executivo fora de ciclo, mudança de fator de risco no FRE, venda relevante de insider (CVM 44), atraso de documento — taxonomia fechada, nada inventado.
+  - **Contexto de mercado**: aluguel/short (B3) e spread de crédito (Anbima) como insumos de leitura, não de score — o estudo de evento mostrou que não predizem.
+- **Placar por empresa** com pesos calibrados por **estudo de evento em dado real** (retorno anormal acumulado vs. índice, janelas +1..+20/+60): cada desconto tem evidência medida, e a cobertura é honesta — pilar sem dado se declara, não finge estar limpo.
+- **Alertas por e-mail com revisão humana** — cada achado passa por um revisor antes de chegar à gestora. Silêncio é sinal, não defeito.
+
+![Dossiê — visão geral](docs/capturas/dossie-visao.png)
+
+## Como funciona
+
+```
+ingestion → parsing → extraction → signals → alerts · api · web
+                          (Postgres no centro; tudo point-in-time)
+```
+
+- **Ingestão** — CSVs e PDFs da CVM (IPE, ITR/DFP, FRE, VLMO), aluguel de ações da B3, debêntures da Anbima. Todo job é idempotente, registrado em `pipeline_runs`, com retry/backoff e fila de cartas mortas (DLQ) — nada falha em silêncio.
+- **Parsing** — pymupdf4llm para o grosso do corpus + Docling/OCR roteado por perda medida (não por palpite). Corpus real: ~34 mil documentos, ~800 mil páginas, 99,997% com texto.
+- **Extração LLM** — Claude com structured outputs, dupla passada com divergência auditada por código, custo contabilizado por documento. Princípio inegociável: **o LLM nunca faz trabalho que código faz melhor** — diffs, hashes, contas e confrontos são determinísticos.
+- **Sinais point-in-time** — a data de entrega na CVM é a verdade temporal; nenhum sinal enxerga o futuro (sem look-ahead), o que permite backtest honesto.
+- **Qualidade é o produto** — golden dataset com gate de eval no CI (mudança de prompt/modelo só entra se os evals passam), TDD com fixtures reais baixadas da CVM (nunca dado sintético que "parece" o formato), mypy estrito, migrações só via Alembic, nada é deletado — status e histórico sempre.
+
+## Stack
+
+Python 3.12 · [uv](https://docs.astral.sh/uv/) · SQLAlchemy + Alembic · PostgreSQL · FastAPI · React (Vite + TypeScript) · Recharts · pytest / ruff / mypy · Claude API (Anthropic)
+
+## Rodando local
+
+```bash
+docker compose up -d postgres      # banco
+uv run alembic upgrade head        # schema
+uv run pytest                      # suíte (fixtures reais, sem rede)
+uv run python -m api.app           # app em http://127.0.0.1:8000
+```
+
+O front é servido pelo próprio FastAPI (build em `web/`: `npm install && npm run build`). As telas nascem vazias — quem as popula são os jobs de pipeline (`ingestion/`, `extraction/`, `signals/`), que baixam apenas dado público.
+
+## Fontes e limites
+
+Todos os dados vêm de fontes públicas: CVM (dados abertos e RAD), B3 e Anbima. Este material é analítico e **não constitui recomendação de investimento**.
+
+---
+
+*Binah (בינה) — "entendimento": a capacidade de distinguir uma coisa da outra.*
