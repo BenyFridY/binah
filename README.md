@@ -1,5 +1,7 @@
 # Binah · בינה
 
+> **🇬🇧 TL;DR** — Binah is an analyst agent for companies listed on B3 (Brazil's stock exchange). It reads everything a company publishes — filings, earnings-call transcripts, IR material (**~34k documents, ~800k pages, 99.997% text extraction**) — keeps a longitudinal dossier per company, and alerts when management behavior changes: tone drift, quietly abandoned guidance, red flags. LLMs do structured extraction; deterministic code does every comparison — **the LLM never does work that code does better**. Quality is enforced by golden datasets and eval gates in CI. Stack: Python 3.12 · PostgreSQL · FastAPI · React. Docs below are in Portuguese — happy to walk through it in English: giberof18@gmail.com
+
 **Análise de disclosure de empresas listadas na B3.** A Binah lê tudo que cada empresa publica — fatos relevantes, balanços, formulários de referência, transcrições de calls — mantém um dossiê longitudinal por empresa e avisa quando o comportamento do management muda: drift de tom, promessas abandonadas, red flags.
 
 ![Carteira — cobertura contínua](docs/capturas/carteira.png)
