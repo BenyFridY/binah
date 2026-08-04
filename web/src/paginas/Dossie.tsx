@@ -1033,7 +1033,18 @@ export function Dossie() {
                     <td>{m.comprado > 0 ? m.comprado.toLocaleString("pt-BR") : "—"}</td>
                     <td>{m.vendido > 0 ? m.vendido.toLocaleString("pt-BR") : "—"}</td>
                     <td>
-                      {m.pct_saldo_vendido != null ? fmtPct(m.pct_saldo_vendido, 1) : "—"}
+                      {m.pct_saldo_vendido != null ? (
+                        fmtPct(m.pct_saldo_vendido, 1)
+                      ) : m.saldo_suspeito ? (
+                        <span
+                          className="nota-inline"
+                          title="o saldo declarado no formulário não fecha com os meses vizinhos — sem base confiável para calcular o percentual"
+                        >
+                          saldo inconsistente na fonte
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td>{m.relevante && <span className="chip alta">relevante</span>}</td>
                   </tr>

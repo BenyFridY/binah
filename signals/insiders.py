@@ -13,6 +13,7 @@ Reapresentação: a leitura usa a ÚLTIMA versão por (empresa, mês) — as
 versões convivem no banco (§12.3).
 """
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -24,9 +25,58 @@ from core.models import Company, InsiderMove
 
 LIMIAR_VENDA_RELEVANTE = 0.20  # ≈ P90 real (calibração 2026-07-16)
 CARGOS_REGUA = ("Diretor ou Vinculado", "Conselho de Administração ou Vinculado")
-MOVIMENTACOES_VENDA = ("Venda", "Venda à vista", "Venda a termo")
-MOVIMENTACOES_COMPRA = ("Compra", "Compra à vista", "Compra a termo")
+# o dado real grava "à termo" (com crase); a grafia sem crase fica por segurança
+MOVIMENTACOES_VENDA = ("Venda", "Venda à vista", "Venda a termo", "Venda à termo")
+MOVIMENTACOES_COMPRA = ("Compra", "Compra à vista", "Compra a termo", "Compra à termo")
 ATIVO_REGUA = "Ações"
+
+# Guarda de consistência do saldo (caso DIRR3, armadilha §15 nova): o VLMO já
+# reportou saldo de grupo 2x/3x inflado (>100% da companhia). A identidade
+# saldo(t+1) = saldo(t) + entradas - saídas verifica o denominador da régua.
+# Classificação FECHADA dos 37 tipos do censo real (2026-08-04; 88,2% das
+# 21.516 transições verificáveis conciliam) — tipo fora das listas torna a
+# transição NÃO VERIFICÁVEL, nunca suspeita.
+MOVIMENTACOES_ENTRADA = frozenset(
+    {
+        *MOVIMENTACOES_COMPRA,
+        "Outras Entradas",
+        "Ações de plano de remuneração",
+        "Desdobramento/bonificação",
+        "Posse",
+        "Doação (donatário)",
+        "Herança (donatário)",
+        "Subscrição",
+        "Homologação de subscrição",
+        "Units de plano de remuneração",
+        "Ações decorrentes de exercício de opção de compra",
+        "Ações de exercício de bônus de subscrição",
+        "Bônus de subscrição exercido",
+        "Recebimento como vantagem adicional em subscrição",
+        "Recebimento de opção de Plano de Remuneração",
+        "Permuta (recebimento)",
+        "Ações resultantes de conversão de debêntures",
+        "Exercício opção de compra",
+        "Devolução de empréstimo (locador)",
+        "Contratação de empréstimo (tomador)",
+    }
+)
+MOVIMENTACOES_SAIDA = frozenset(
+    {
+        *MOVIMENTACOES_VENDA,
+        "Outras Saídas",
+        "Desligamento/saída",
+        "Doação (doador)",
+        "Herança (doador)",
+        "Permuta (entrega)",
+        "Grupamento",
+        "Ações reduzidas (exercício de opção de venda)",
+        "Exercício opção de venda",
+        "Contratação de empréstimo (locador)",
+        "Devolução de empréstimo (tomador)",
+        "Debêntures convertidas",
+    }
+)
+TOLERANCIA_SALDO = Decimal("0.005")  # 0,5% relativo — arredondamento de forma
 
 
 @dataclass(frozen=True)
@@ -39,6 +89,9 @@ class MesInsider:
     pct_saldo_vendido: float | None
     data_entrega: date | None
     relevante: bool
+    # denominador não concilia com NENHUM vizinho verificável (caso DIRR3):
+    # pct fica None — número nenhum em vez de número podre
+    saldo_suspeito: bool = False
 
 
 @dataclass(frozen=True)
@@ -74,6 +127,51 @@ def _linhas_ultima_versao(sessao: Session, company_id: int | None = None) -> lis
     return list(sessao.execute(consulta).scalars())
 
 
+def _mes_seguinte(mes: date) -> date:
+    return date(mes.year + (mes.month == 12), mes.month % 12 + 1, 1)
+
+
+def _saldo_delta(itens: list[InsiderMove]) -> tuple[Decimal | None, Decimal, bool]:
+    """(saldo inicial, movimento líquido classificado, mês verificável?)."""
+    saldos = [i.quantidade for i in itens if i.tipo_movimentacao == "Saldo Inicial"]
+    saldo = sum(saldos, Decimal(0)) if saldos else None
+    delta = Decimal(0)
+    verificavel = True
+    for item in itens:
+        if item.tipo_movimentacao == "Saldo Inicial":
+            continue
+        if item.tipo_movimentacao in MOVIMENTACOES_ENTRADA:
+            delta += item.quantidade
+        elif item.tipo_movimentacao in MOVIMENTACOES_SAIDA:
+            delta -= item.quantidade
+        else:  # tipo novo da CVM: não se inventa sinal do desconhecido
+            verificavel = False
+    return saldo, delta, verificavel
+
+
+def _meses_suspeitos(
+    grupos: dict[tuple[int, date, str], list[InsiderMove]],
+) -> set[tuple[int, date, str]]:
+    """Meses cujo saldo não concilia com NENHUM vizinho verificável.
+
+    Errado-mas-consistente passa (limite honesto do método — sem o total de
+    ações da companhia não há como saber); o que a guarda pega é o mês em que
+    o denominador SALTA sem movimento que explique (DIRR3 nov/2025)."""
+    info = {chave: _saldo_delta(itens) for chave, itens in grupos.items()}
+    concilia: dict[tuple[int, date, str], list[bool]] = defaultdict(list)
+    for (cid, mes, cargo), (saldo, delta, verificavel) in info.items():
+        proxima = (cid, _mes_seguinte(mes), cargo)
+        vizinho = info.get(proxima)
+        if saldo is None or not verificavel or vizinho is None or vizinho[0] is None:
+            continue  # transição não verificável não acusa ninguém
+        esperado = saldo + delta
+        base = max(abs(esperado), abs(vizinho[0]), Decimal(1))
+        fecha = abs(esperado - vizinho[0]) / base <= TOLERANCIA_SALDO
+        concilia[(cid, mes, cargo)].append(fecha)
+        concilia[proxima].append(fecha)
+    return {chave for chave, resultados in concilia.items() if not any(resultados)}
+
+
 def _agregar(linhas: list[InsiderMove]) -> list[MesInsider]:
     grupos: dict[tuple[int, date, str], list[InsiderMove]] = {}
     for linha in linhas:
@@ -83,8 +181,9 @@ def _agregar(linhas: list[InsiderMove]) -> list[MesInsider]:
             linha
         )
 
+    suspeitos = _meses_suspeitos(grupos)
     resumo: list[MesInsider] = []
-    for (_company_id, mes, cargo), itens in sorted(grupos.items(), reverse=True):
+    for (company_id, mes, cargo), itens in sorted(grupos.items(), reverse=True):
         comprado = sum(
             (i.quantidade for i in itens if i.tipo_movimentacao in MOVIMENTACOES_COMPRA),
             Decimal(0),
@@ -95,7 +194,10 @@ def _agregar(linhas: list[InsiderMove]) -> list[MesInsider]:
         )
         saldos = [i.quantidade for i in itens if i.tipo_movimentacao == "Saldo Inicial"]
         saldo = sum(saldos, Decimal(0)) if saldos else None
-        pct = float(vendido / saldo) if saldo and saldo > 0 and vendido > 0 else None
+        suspeito = (company_id, mes, cargo) in suspeitos
+        pct = (
+            float(vendido / saldo) if saldo and saldo > 0 and vendido > 0 and not suspeito else None
+        )
         entregas = [i.data_entrega for i in itens if i.data_entrega is not None]
         resumo.append(
             MesInsider(
@@ -109,6 +211,7 @@ def _agregar(linhas: list[InsiderMove]) -> list[MesInsider]:
                 relevante=(
                     cargo in CARGOS_REGUA and pct is not None and pct >= LIMIAR_VENDA_RELEVANTE
                 ),
+                saldo_suspeito=suspeito,
             )
         )
     return resumo

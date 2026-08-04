@@ -160,6 +160,7 @@ export interface PaginaDocumentos {
   itens: DocumentoItem[];
 }
 export interface InsiderMes {
+  saldo_suspeito: boolean; // saldo do formulário não concilia — % fica em branco
   mes: string;
   cargo: string;
   comprado: number;

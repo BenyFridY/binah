@@ -66,8 +66,10 @@ def test_resumo_mensal_pct_do_saldo_e_regua_conferidos_a_mao(banco: sa.Engine) -
         _mov(sessao, empresa_id, mes=jan, tipo="Saldo Inicial", quantidade="10000")
         _mov(sessao, empresa_id, mes=jan, tipo="Venda à vista", quantidade="900")
         _mov(sessao, empresa_id, mes=jan, tipo="Compra à vista", quantidade="100")
-        # fev: saldo 10.000, vende 2.500 (25%) → relevante (limiar 20% ≈ P90)
-        _mov(sessao, empresa_id, mes=fev, tipo="Saldo Inicial", quantidade="10000")
+        # fev: saldo 9.200 (= 10.000 - 900 + 100 — a guarda de consistência
+        # exige fixture que respeite a identidade contábil), vende 2.500
+        # (27,2%) → relevante (limiar 20% ≈ P90)
+        _mov(sessao, empresa_id, mes=fev, tipo="Saldo Inicial", quantidade="9200")
         _mov(
             sessao,
             empresa_id,
@@ -87,7 +89,7 @@ def test_resumo_mensal_pct_do_saldo_e_regua_conferidos_a_mao(banco: sa.Engine) -
     assert janeiro.pct_saldo_vendido == pytest.approx(0.09)
     assert janeiro.relevante is False
     fevereiro = por_mes[(date(2026, 2, 1), "Diretor ou Vinculado")]
-    assert fevereiro.pct_saldo_vendido == pytest.approx(0.25)
+    assert fevereiro.pct_saldo_vendido == pytest.approx(2500 / 9200)
     assert fevereiro.relevante is True
     assert fevereiro.data_entrega == date(2026, 3, 10)
 
@@ -109,6 +111,97 @@ def test_reapresentacao_usa_ultima_versao_sem_contar_duas_vezes(banco: sa.Engine
         (linha,) = resumo_insiders(sessao, empresa_id)
     assert linha.vendido == Decimal("300")  # só a v2
     assert linha.pct_saldo_vendido == pytest.approx(0.30)
+
+
+def test_saldo_inconsistente_na_fonte_suspende_o_pct(banco: sa.Engine) -> None:
+    """Caso DIRR3 (armadilha §15 nova): o formulário reportou o saldo do
+    controlador inflado (3x/2x — 570 mi > total da companhia) em set-nov/2025
+    e correto de dez em diante; dez concilia EXATO com jan (190.033.650 -
+    2.317.000 = 187.716.650). A identidade saldo(t+1) = saldo(t) + entradas -
+    saídas separa o joio: mês que não concilia com NENHUM vizinho verificável
+    tem denominador podre → pct None (número nenhum em vez de número podre);
+    mês que concilia com o seguinte segue válido — a venda real de dez/2025
+    continua calculada. Valores REAIS do VLMO da Direcional."""
+    from signals.insiders import resumo_insiders
+
+    cargo = "Controlador ou Vinculado"
+    linhas = (
+        # set/2025: saldo 570.250.950 (inflado), vendas 50k — concilia com out
+        (date(2025, 9, 1), "Saldo Inicial", "570250950"),
+        (date(2025, 9, 1), "Venda à vista", "50000"),
+        # out/2025: saldo ainda inflado, mas consistente com set
+        (date(2025, 10, 1), "Saldo Inicial", "570100950"),
+        # nov/2025: não concilia com out NEM com dez
+        (date(2025, 11, 1), "Saldo Inicial", "380067300"),
+        # dez/2025: saldo correto + venda 2.317.000 — concilia EXATO com jan
+        (date(2025, 12, 1), "Saldo Inicial", "190033650"),
+        (date(2025, 12, 1), "Venda à vista", "1187000"),
+        (date(2025, 12, 1), "Venda à vista", "1000000"),
+        (date(2025, 12, 1), "Venda à vista", "130000"),
+        (date(2026, 1, 1), "Saldo Inicial", "187716650"),
+    )
+    with Session(banco) as sessao, sessao.begin():
+        empresa, _ = _empresas(sessao)
+        eid = empresa.id
+        for mes, tipo, quantidade in linhas:
+            _mov(sessao, eid, mes=mes, tipo=tipo, quantidade=quantidade, cargo=cargo)
+
+    with Session(banco) as sessao:
+        por = {(m.mes, m.cargo): m for m in resumo_insiders(sessao, eid)}
+    setembro = por[(date(2025, 9, 1), cargo)]
+    outubro = por[(date(2025, 10, 1), cargo)]
+    novembro = por[(date(2025, 11, 1), cargo)]
+    dezembro = por[(date(2025, 12, 1), cargo)]
+    janeiro = por[(date(2026, 1, 1), cargo)]
+    # set/out conciliam entre si (limite honesto do método: errado-mas-consistente passa)
+    assert setembro.saldo_suspeito is False and outubro.saldo_suspeito is False
+    # nov não concilia com nenhum vizinho -> denominador podre, sem pct
+    assert novembro.saldo_suspeito is True
+    assert novembro.pct_saldo_vendido is None and novembro.relevante is False
+    # dez concilia com jan -> a venda real fica de pé, com o pct certo
+    assert dezembro.saldo_suspeito is False
+    assert dezembro.pct_saldo_vendido == pytest.approx(2_317_000 / 190_033_650)
+    assert janeiro.saldo_suspeito is False
+
+
+def test_venda_a_termo_com_crase_conta_na_regua(banco: sa.Engine) -> None:
+    """O dado real da CVM grava 'Venda à termo' (com crase); a constante antiga
+    só tinha 'Venda a termo' — 74 linhas reais ficavam fora da soma da régua."""
+    from signals.insiders import resumo_insiders
+
+    with Session(banco) as sessao, sessao.begin():
+        empresa, _ = _empresas(sessao)
+        eid = empresa.id
+        _mov(sessao, eid, mes=date(2026, 1, 1), tipo="Saldo Inicial", quantidade="10000")
+        _mov(sessao, eid, mes=date(2026, 1, 1), tipo="Venda à termo", quantidade="2500")
+        # mês seguinte consistente para a guarda de saldo não interferir
+        _mov(sessao, eid, mes=date(2026, 2, 1), tipo="Saldo Inicial", quantidade="7500")
+
+    with Session(banco) as sessao:
+        por = {(m.mes, m.cargo): m for m in resumo_insiders(sessao, eid)}
+    janeiro = por[(date(2026, 1, 1), "Diretor ou Vinculado")]
+    assert janeiro.vendido == Decimal("2500")
+    assert janeiro.pct_saldo_vendido == pytest.approx(0.25)
+    assert janeiro.relevante is True
+
+
+def test_tipo_de_movimentacao_desconhecido_nao_verifica_nem_flagga(banco: sa.Engine) -> None:
+    """Tipo novo da CVM que a classificação fechada não conhece: a transição
+    fica NÃO VERIFICÁVEL (não se inventa sinal do desconhecido) — nenhum dos
+    meses vira suspeito, mesmo com o saldo 'não fechando'."""
+    from signals.insiders import resumo_insiders
+
+    with Session(banco) as sessao, sessao.begin():
+        empresa, _ = _empresas(sessao)
+        eid = empresa.id
+        _mov(sessao, eid, mes=date(2026, 3, 1), tipo="Saldo Inicial", quantidade="10000")
+        _mov(sessao, eid, mes=date(2026, 3, 1), tipo="Movimentação Nova da CVM", quantidade="5000")
+        _mov(sessao, eid, mes=date(2026, 4, 1), tipo="Saldo Inicial", quantidade="3000")
+
+    with Session(banco) as sessao:
+        por = {(m.mes, m.cargo): m for m in resumo_insiders(sessao, eid)}
+    assert por[(date(2026, 3, 1), "Diretor ou Vinculado")].saldo_suspeito is False
+    assert por[(date(2026, 4, 1), "Diretor ou Vinculado")].saldo_suspeito is False
 
 
 def test_endpoint_insiders_com_achado_dizer_fazer(banco: sa.Engine) -> None:

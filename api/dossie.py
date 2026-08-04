@@ -688,6 +688,7 @@ def insiders(
                 pct_saldo_vendido=m.pct_saldo_vendido,
                 data_entrega=m.data_entrega.isoformat() if m.data_entrega else None,
                 relevante=m.relevante,
+                saldo_suspeito=m.saldo_suspeito,
             )
             for m in resumo
         ],

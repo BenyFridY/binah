@@ -163,6 +163,9 @@ class InsiderMes(BaseModel):
     pct_saldo_vendido: float | None
     data_entrega: str | None
     relevante: bool  # régua v0: >= 20% do saldo no mês (≈P90 real)
+    # saldo do formulário não concilia com nenhum vizinho (caso DIRR3):
+    # o % fica em branco e a tabela diz o porquê
+    saldo_suspeito: bool = False
 
 
 class AchadoDizerFazer(BaseModel):

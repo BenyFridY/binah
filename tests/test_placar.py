@@ -264,9 +264,9 @@ def _mov(
     )
 
 
-def _venda_relevante(sessao: Session, company_id: int, mes: date) -> None:
-    _mov(sessao, company_id, mes=mes, tipo="Saldo Inicial", quantidade="10000")
-    _mov(sessao, company_id, mes=mes, tipo="Venda à vista", quantidade="2500")  # 25% >= P90
+def _venda_relevante(sessao: Session, company_id: int, mes: date, *, saldo: str = "10000") -> None:
+    _mov(sessao, company_id, mes=mes, tipo="Saldo Inicial", quantidade=saldo)
+    _mov(sessao, company_id, mes=mes, tipo="Venda à vista", quantidade="2500")  # >= 20% (P90)
 
 
 def _fr_material(
@@ -467,8 +467,15 @@ def test_insider_vendas_relevantes_com_cap_explicito(banco: sa.Engine) -> None:
     DECLARADO no breakdown (no silent caps); mês de 2 anos atrás não conta."""
     with Session(banco) as sessao, sessao.begin():
         company_id, _ = _empresa(sessao)
-        for mes in (date(2026, 3, 1), date(2026, 4, 1), date(2026, 5, 1), date(2026, 6, 1)):
-            _venda_relevante(sessao, company_id, mes)
+        # saldos decrescem venda a venda — a guarda de consistência do saldo
+        # (caso DIRR3) exige meses consecutivos que conciliem entre si
+        for mes, saldo in (
+            (date(2026, 3, 1), "10000"),
+            (date(2026, 4, 1), "7500"),
+            (date(2026, 5, 1), "5000"),
+            (date(2026, 6, 1), "2500"),
+        ):
+            _venda_relevante(sessao, company_id, mes, saldo=saldo)
         _venda_relevante(sessao, company_id, date(2024, 5, 1))
     descontos = _descontos(banco, company_id)
     vendas = [d for d in descontos if d.tipo == "insider_venda"]
