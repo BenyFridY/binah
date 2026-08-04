@@ -31,6 +31,7 @@ def _mov(
     quantidade: str,
     cargo: str = "Diretor ou Vinculado",
     entrega: date | None = None,
+    preco: str | None = None,
 ) -> None:
     global _contador
     _contador += 1
@@ -46,6 +47,7 @@ def _mov(
             tipo_ativo="Ações",
             caracteristica="ON",
             quantidade=Decimal(quantidade),
+            preco_unitario=Decimal(preco) if preco is not None else None,
             hash_linha=f"regua-{_contador}",
             criado_em=AGORA,
         )
@@ -116,6 +118,101 @@ def test_rotina_exige_dois_anos_anteriores_no_mesmo_mes_calendario() -> None:
     assert e_rotineiro(historico, 1, cargo, date(2023, 3, 1)) is False  # só 1 ano anterior
     assert e_rotineiro(historico, 1, cargo, date(2024, 4, 1)) is False  # outro mês-calendário
     assert e_rotineiro(historico, 2, cargo, date(2024, 3, 1)) is False  # outra empresa
+
+
+def test_venda_reais_agregada_por_mes_e_sem_preco_vira_none(banco: sa.Engine) -> None:
+    """Régua absoluta precisa da venda em R$ (quantidade x preço do próprio
+    formulário): soma por (mês, cargo); linha de venda SEM preço torna o mês
+    incompleto — venda_reais None, nunca um total parcial que subestima."""
+    from signals.estudo_regua_insider import meses_grupo_universo
+
+    with Session(banco) as sessao, sessao.begin():
+        from core.models import Company
+
+        emp = sessao.execute(sa.select(Company).order_by(Company.id)).scalars().first()
+        assert emp is not None
+        eid = emp.id
+        jan = date(2026, 1, 1)
+        _mov(sessao, eid, mes=jan, tipo="Saldo Inicial", quantidade="10000")
+        _mov(sessao, eid, mes=jan, tipo="Venda à vista", quantidade="100", preco="10.00")
+        _mov(sessao, eid, mes=jan, tipo="Venda à vista", quantidade="50", preco="20.00")
+        # fev: uma venda com preço e outra SEM -> mês incompleto
+        fev = date(2026, 2, 1)
+        _mov(sessao, eid, mes=fev, tipo="Saldo Inicial", quantidade="9850")
+        _mov(sessao, eid, mes=fev, tipo="Venda à vista", quantidade="10", preco="10.00")
+        _mov(sessao, eid, mes=fev, tipo="Venda à vista", quantidade="20")
+
+    with Session(banco) as sessao:
+        meses = meses_grupo_universo(sessao)
+    por = {(m.company_id, m.resumo.mes): m for m in meses}
+    assert por[(eid, jan)].venda_reais == pytest.approx(2000.0)  # 100x10 + 50x20
+    assert por[(eid, fev)].venda_reais is None  # incompleto não vira número
+
+
+def test_adtv_anterior_mediana_dos_21_pregoes() -> None:
+    # 30 pregões de jan-fev com financeiro diário crescente 1..30
+    from datetime import timedelta
+
+    from signals.estudo_regua_insider import adtv_anterior
+
+    financeiro = [(date(2026, 1, 1) + timedelta(days=i), float(i + 1)) for i in range(30)]
+    # âncora 1º/mar: últimos 21 pregões = valores 10..30 → mediana 20
+    assert adtv_anterior(financeiro, date(2026, 3, 1)) == pytest.approx(20.0)
+    # âncora antes de haver histórico mínimo → None
+    assert adtv_anterior(financeiro[:5], date(2026, 3, 1)) is None
+    # âncora anterior a toda a série → None
+    assert adtv_anterior(financeiro, date(2026, 1, 1)) is None
+
+
+def test_regua_absoluta_inclui_controlador_e_regua_adtv_normaliza(banco: sa.Engine) -> None:
+    """Caso DIRR3: R$ 40 mi do controlador = 1,2% da posição (invisível ao %),
+    mas ~50x o mês típico em R$. As réguas novas olham TODOS os cargos; a
+    adtv_p90 normaliza pela liquidez do papel."""
+    from signals.estudo_regua_insider import eventos_da_regua, meses_grupo_universo
+
+    ctrl = "Controlador ou Vinculado"
+    with Session(banco) as sessao, sessao.begin():
+        from core.models import Company
+
+        emp = sessao.execute(sa.select(Company).order_by(Company.id)).scalars().first()
+        assert emp is not None
+        eid = emp.id
+        dez = date(2025, 12, 1)
+        _mov(sessao, eid, mes=dez, tipo="Saldo Inicial", quantidade="190033650", cargo=ctrl)
+        _mov(
+            sessao,
+            eid,
+            mes=dez,
+            tipo="Venda à vista",
+            quantidade="2317000",
+            cargo=ctrl,
+            preco="17.50",
+            entrega=date(2026, 1, 12),
+        )
+        _mov(
+            sessao,
+            eid,
+            mes=date(2026, 1, 1),
+            tipo="Saldo Inicial",
+            quantidade="187716650",
+            cargo=ctrl,
+        )
+
+    with Session(banco) as sessao:
+        meses = meses_grupo_universo(sessao)
+
+    # absoluta: 2.317.000 x 17,50 = R$ 40,5 mi >= limiar 10 mi → dispara MESMO sendo controlador
+    eventos, _ = eventos_da_regua(meses, "absoluta_p90", limiar_absoluto=10_000_000.0)
+    assert {(e.company_id, e.ancora) for e in eventos} == {(eid, date(2026, 1, 12))}
+    # abaixo do limiar não dispara
+    eventos_alto, _ = eventos_da_regua(meses, "absoluta_p90", limiar_absoluto=100_000_000.0)
+    assert eventos_alto == []
+    # adtv: venda/ADTV = 40,5 mi / 20 mi ≈ 2,0 >= limiar 1,5 → dispara; sem ADTV é contado
+    adtv = {(eid, dez): 20_000_000.0}
+    eventos_adtv, _excl = eventos_da_regua(meses, "adtv_p90", limiar_adtv=1.5, adtv_por_mes=adtv)
+    assert {(e.company_id, e.ancora) for e in eventos_adtv} == {(eid, date(2026, 1, 12))}
+    _, excl_sem = eventos_da_regua(meses, "adtv_p90", limiar_adtv=1.5, adtv_por_mes={})
+    assert excl_sem["sem_adtv"] >= 1
 
 
 def test_baseline_bruta_reproduz_eventos_de_producao(banco: sa.Engine) -> None:
@@ -232,10 +329,16 @@ def test_estudo_reguas_integrado_com_precos_reais(banco: sa.Engine) -> None:
     assert nao_rotineira.eventos == 0
     assert nao_rotineira.excluidos["rotineiro_filtrado"] == 1
 
+    # réguas novas: as vendas da fixture não têm preço unitário → o mês é
+    # incompleto e vira exclusão declarada, nunca R$ parcial
+    absoluta = por_nome["absoluta_p90"]
+    assert absoluta.eventos == 0
+    assert absoluta.excluidos.get("venda_sem_preco_unitario", 0) >= 1
+
     texto = render_relatorio_reguas(relatorio)
     assert "## Derivação dos limiares" in texto
     assert "## Comparativo" in texto
     assert "## Rotina por ano" in texto
-    for nome in ("bruta_20", "liquida_p90", "bruta_nao_rotineira"):
+    for nome in ("bruta_20", "liquida_p90", "bruta_nao_rotineira", "absoluta_p90", "adtv_p90"):
         assert nome in texto
     assert "look-ahead" in texto  # leitura honesta preservada
