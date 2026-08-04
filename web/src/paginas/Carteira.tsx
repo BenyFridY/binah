@@ -74,6 +74,13 @@ export function Carteira() {
   const porCodigo = new Map(empresas.map((e) => [e.codigo_cvm, e]));
   const fora = empresas.filter((e) => !posicoes.some((p) => p.codigo_cvm === e.codigo_cvm));
   const cob = saude?.cobertura ?? {};
+  // recência global (caso DIRR3: base parada = dossiê velho sem avisar) — a
+  // data mais recente entre documentos e preços; > 7 dias, a idade se declara
+  const datasBase = Object.values(saude?.base_ate ?? {}).filter((d): d is string => d != null);
+  const baseAte = datasBase.length > 0 ? datasBase.reduce((a, b) => (a > b ? a : b)) : null;
+  const baseVelha =
+    baseAte != null &&
+    Date.now() - new Date(`${baseAte.slice(0, 10)}T12:00:00`).getTime() > 7 * 86_400_000;
   return (
     <main className="pagina">
       <header className="cabecalho">
@@ -133,6 +140,25 @@ export function Carteira() {
           “análise completa” na tabela abaixo; expandir para as demais é rodar o
           backfill (decisão de custo de API, não de código).
         </p>
+        {baseAte && (
+          <p className="nota">
+            base até {fmtData(baseAte)}
+            {baseVelha && (
+              <>
+                {" "}
+                <span className="chip recencia">desatualizada</span> — o dossiê pode não
+                refletir o que as empresas publicaram desde então.
+                <details className="como-ler">
+                  <summary>para o operador</summary>
+                  <p className="nota">
+                    <code>uv run python -m ingestion.rodar_cargas</code> traz documentos,
+                    preços, aluguel, debêntures e insiders para hoje (sem custo de LLM).
+                  </p>
+                </details>
+              </>
+            )}
+          </p>
+        )}
       </section>
 
       <section className="secao">

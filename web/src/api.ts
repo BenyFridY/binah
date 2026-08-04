@@ -4,6 +4,7 @@ export interface Saude {
   ok: boolean;
   versoes: Record<string, string>;
   cobertura: Record<string, number>;
+  base_ate: Record<string, string | null>; // recência global: documentos, precos
 }
 export interface EmpresaResumo {
   codigo_cvm: number;
@@ -214,6 +215,7 @@ export interface PilarCobertura {
   pilar: string; // insider | fato_relevante | mudanca_fator_risco | tom | promessa | guidance
   avaliavel: boolean;
   motivo: string | null;
+  ultima_observacao: string | null; // data da fonte (evento/entrega), nunca da ingestão
 }
 export interface PlacarResposta {
   valor: number;

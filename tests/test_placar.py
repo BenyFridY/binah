@@ -100,7 +100,9 @@ def _empresa(sessao: Session) -> tuple[int, int]:
     return empresa.id, empresa.codigo_cvm
 
 
-def _call(sessao: Session, company_id: int, *, titulo: str, url: str) -> int:
+def _call(
+    sessao: Session, company_id: int, *, titulo: str, url: str, event_date: date | None = None
+) -> int:
     ma = MediaAsset(
         company_id=company_id,
         tipo="call_video",
@@ -108,7 +110,7 @@ def _call(sessao: Session, company_id: int, *, titulo: str, url: str) -> int:
         url_origem=url,
         titulo=titulo,
         idioma="pt",
-        event_date=None,
+        event_date=event_date,
         status="transcrito",
         criado_em=AGORA,
     )
@@ -130,7 +132,14 @@ def _call(sessao: Session, company_id: int, *, titulo: str, url: str) -> int:
     return t.id
 
 
-def _tone(sessao: Session, company_id: int, transcript_id: int, speaker: str) -> None:
+def _tone(
+    sessao: Session,
+    company_id: int,
+    transcript_id: int,
+    speaker: str,
+    *,
+    data_evento: date | None = None,
+) -> None:
     sessao.add(
         ToneScore(
             company_id=company_id,
@@ -144,7 +153,7 @@ def _tone(sessao: Session, company_id: int, transcript_id: int, speaker: str) ->
             incerto=False,
             fonte_degradada=False,
             versao_pipeline=VERSAO_FONTE_PADRAO,
-            data_evento=None,
+            data_evento=data_evento,
             data_entrega=AGORA,
             criado_em=AGORA,
         )
@@ -233,6 +242,7 @@ def _mov(
     tipo: str,
     quantidade: str,
     cargo: str = "Diretor ou Vinculado",
+    data_entrega: date | None = None,
 ) -> None:
     global _contador
     _contador += 1
@@ -241,7 +251,7 @@ def _mov(
             company_id=company_id,
             data_referencia=mes,
             versao=1,
-            data_entrega=None,
+            data_entrega=data_entrega,
             tipo_cargo=cargo,
             tipo_movimentacao=tipo,
             tipo_operacao=None,
@@ -733,6 +743,59 @@ def test_cobertura_exige_baseline_de_calls_para_tom_e_promessa(banco: sa.Engine)
     assert cob["promessa"].avaliavel is True  # 5 calls → abandono é detectável
 
 
+def test_cobertura_expoe_ultima_observacao_por_pilar(banco: sa.Engine) -> None:
+    """Caso DIRR3: cobertura dizia 'avaliável' com a última call de 4 meses atrás
+    e o dossiê parecia fresco. `ultima_observacao` expõe a IDADE do dado por
+    pilar — a data da fonte, independente de o pilar ser avaliável (existir 1
+    call já data a fonte, mesmo sem baseline p/ veredito)."""
+    from alerts.gerar_alertas import versoes_padrao
+    from api.placar import cobertura_da_empresa
+    from core.config import Settings
+
+    versoes = versoes_padrao(Settings().extraction_modelo)
+    with Session(banco) as sessao, sessao.begin():
+        company_id, _ = _empresa(sessao)
+        tid = _call(
+            sessao,
+            company_id,
+            titulo="4T25",
+            url="https://y/rec1",
+            event_date=date(2026, 3, 11),
+        )
+        _tone(sessao, company_id, tid, "Paulo Sousa", data_evento=date(2026, 3, 11))
+        _mov(
+            sessao,
+            company_id,
+            mes=date(2025, 12, 1),
+            tipo="Saldo Inicial",
+            quantidade="10000",
+            data_entrega=date(2026, 1, 12),
+        )
+        _fr_material(
+            sessao,
+            company_id,
+            protocolo=990101,
+            data_entrega=datetime(2026, 5, 12, 3, 0, tzinfo=UTC),
+        )
+    with Session(banco) as sessao:
+        company = sessao.get(Company, company_id)
+        assert company is not None
+        sem = {p.pilar: p for p in cobertura_da_empresa(sessao, company, versoes)}
+        com = {
+            p.pilar: p for p in cobertura_da_empresa(sessao, company, versoes, com_recencia=True)
+        }
+    # sem o pedido explícito (ranking O(N)), nenhuma query extra é paga
+    assert all(p.ultima_observacao is None for p in sem.values())
+    # a data é a da FONTE (evento/entrega), não a da ingestão
+    assert com["tom"].ultima_observacao == "2026-03-11"
+    assert com["promessa"].ultima_observacao == "2026-03-11"  # data da última call
+    assert com["guidance"].ultima_observacao == "2026-03-11"
+    assert com["insider"].ultima_observacao == "2026-01-12"  # entrega > mês de referência
+    fr = com["fato_relevante"].ultima_observacao
+    assert fr is not None and fr.startswith("2026-05-1")  # entrega em SP (UTC-3)
+    assert com["mudanca_fator_risco"].ultima_observacao is None  # sem FRE diferenciado
+
+
 def test_endpoint_placar_e_ranking(banco: sa.Engine) -> None:
     from api.app import criar_app
     from core.config import Settings
@@ -751,6 +814,8 @@ def test_endpoint_placar_e_ranking(banco: sa.Engine) -> None:
     # a cobertura vem junto: esta empresa TEM call, logo tom é avaliável
     cobertura = {p["pilar"]: p for p in corpo["cobertura"]}
     assert cobertura["tom"]["avaliavel"] is True
+    # contrato: o endpoint por empresa serve a recência por pilar (caso DIRR3)
+    assert "ultima_observacao" in cobertura["tom"]
 
     ranking = cliente.get("/api/placares").json()
     por_codigo = {item["codigo_cvm"]: item["valor"] for item in ranking}

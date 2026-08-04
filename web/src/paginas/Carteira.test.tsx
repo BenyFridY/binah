@@ -64,4 +64,49 @@ describe("Carteira", () => {
     expect(screen.getByText("01/07/2026")).toBeInTheDocument();
     expect(screen.queryByText("2026-07-01")).not.toBeInTheDocument();
   });
+
+  it("base parada avisa 'desatualizada' com a data; base fresca não (caso DIRR3)", async () => {
+    const porPath: Record<string, unknown> = {
+      "/api/saude": {
+        ok: true,
+        versoes: {},
+        cobertura: {},
+        base_ate: { documentos: "2026-07-03", precos: "2026-07-16" },
+      },
+      "/api/carteiras": [{ id: 1, nome: "piloto" }],
+      "/api/carteiras/1/posicoes": [],
+      "/api/empresas": [],
+      "/api/placares": [],
+    };
+    vi.mocked(buscar).mockImplementation((caminho: string) =>
+      Promise.resolve((porPath[caminho] ?? []) as never),
+    );
+    renderizar();
+    // a data mais recente da base, em DD/MM/AAAA, e o aviso de idade
+    expect(await screen.findByText(/base até 16\/07\/2026/)).toBeInTheDocument();
+    expect(screen.getByText(/desatualizada/i)).toBeInTheDocument();
+    expect(screen.getByText(/rodar_cargas/)).toBeInTheDocument();
+  });
+
+  it("base fresca mostra a data sem alarme", async () => {
+    const hoje = new Date().toISOString().slice(0, 10);
+    const porPath: Record<string, unknown> = {
+      "/api/saude": {
+        ok: true,
+        versoes: {},
+        cobertura: {},
+        base_ate: { documentos: hoje, precos: hoje },
+      },
+      "/api/carteiras": [{ id: 1, nome: "piloto" }],
+      "/api/carteiras/1/posicoes": [],
+      "/api/empresas": [],
+      "/api/placares": [],
+    };
+    vi.mocked(buscar).mockImplementation((caminho: string) =>
+      Promise.resolve((porPath[caminho] ?? []) as never),
+    );
+    renderizar();
+    expect(await screen.findByText(/base até/)).toBeInTheDocument();
+    expect(screen.queryByText(/desatualizada/i)).not.toBeInTheDocument();
+  });
 });

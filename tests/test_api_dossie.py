@@ -111,6 +111,7 @@ def _tone(
     *,
     versao: str = VERSAO_FONTE_PADRAO,
     degradado: bool = False,
+    data_evento: date | None = None,
 ) -> None:
     sessao.add(
         ToneScore(
@@ -125,7 +126,7 @@ def _tone(
             incerto=False,
             fonte_degradada=degradado,
             versao_pipeline=versao,
-            data_evento=None,
+            data_evento=data_evento,
             data_entrega=AGORA,
             criado_em=AGORA,
         )
@@ -228,6 +229,58 @@ def test_dossie_cabecalho_com_situacao_ultima_atualizacao_e_disclaimer(
     assert corpo["disclaimer"] == DISCLAIMER
 
     assert _cliente(banco).get("/api/empresas/999999/dossie").status_code == 404
+
+
+def test_recencia_por_fonte_no_cabecalho_e_na_saude(banco: sa.Engine) -> None:
+    """Caso DIRR3: o dossiê parecia fresco com a última call de 4 meses atrás.
+    A idade do dado é a do EVENTO/fonte (call de 11/03), não a da ingestão; e
+    preços/insider entram no mapa de recência. A carteira ganha o 'base até'
+    global via /api/saude."""
+    from decimal import Decimal
+
+    from core.models import InsiderMove, Price
+
+    with Session(banco) as sessao, sessao.begin():
+        company_id, codigo = _empresa(sessao)
+        tid = _call(sessao, company_id, titulo="4T25", url="https://y/rec9")
+        _tone(sessao, company_id, tid, "Paulo Sousa", data_evento=date(2026, 3, 11))
+        sessao.add(
+            Price(
+                company_id=company_id,
+                simbolo="TST3",
+                data=date(2026, 7, 16),
+                fechamento=Decimal("12.39"),
+                fechamento_ajustado=Decimal("12.39"),
+                volume=1000,
+                fonte="yahoo",
+                atualizado_em=AGORA,
+            )
+        )
+        sessao.add(
+            InsiderMove(
+                company_id=company_id,
+                data_referencia=date(2025, 12, 1),
+                versao=1,
+                data_entrega=date(2026, 1, 12),
+                tipo_cargo="Controlador ou Vinculado",
+                tipo_movimentacao="Venda à vista",
+                tipo_operacao=None,
+                tipo_ativo="Ações",
+                caracteristica="ON",
+                quantidade=Decimal("1000"),
+                hash_linha="recencia-hash-1",
+                criado_em=AGORA,
+            )
+        )
+
+    corpo = _cliente(banco).get(f"/api/empresas/{codigo}/dossie").json()
+    assert corpo["ultima_atualizacao"]["tom"] == "2026-03-11"  # data do evento
+    assert corpo["ultima_atualizacao"]["precos"] == "2026-07-16"
+    assert corpo["ultima_atualizacao"]["insider"] == "2026-01-12"  # quando o mercado soube
+
+    saude = _cliente(banco).get("/api/saude").json()
+    assert saude["base_ate"]["precos"] == "2026-07-16"
+    assert saude["base_ate"]["documentos"] is None  # nenhum documento no cenário
 
 
 def test_tom_serie_dedup_por_periodo_regua_vigente_e_quarentena_contada(

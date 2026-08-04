@@ -13,6 +13,9 @@ class Saude(BaseModel):
     # cobertura real por fonte (contada do banco): empresas, com_documentos,
     # com_balancos, com_calls — a UI responde "temos tudo?" com estes números
     cobertura: dict[str, int]
+    # recência global da base (caso DIRR3: cargas paradas = dossiê velho sem
+    # avisar): última data de documentos e de preços, ISO ou None sem dado
+    base_ate: dict[str, str | None] = {}
 
 
 class EmpresaResumo(BaseModel):
@@ -256,6 +259,9 @@ class PilarCobertura(BaseModel):
     pilar: str  # insider | fato_relevante | mudanca_fator_risco | tom | promessa | guidance
     avaliavel: bool  # havia dado para este pilar descontar? (ausência não é saúde)
     motivo: str | None  # por que não é avaliável — dito, nunca mudo
+    # caso DIRR3: "avaliável" não diz IDADE — a última observação da FONTE
+    # (evento/entrega, nunca ingestão), ISO; None sem dado ou fora do dossiê
+    ultima_observacao: str | None = None
 
 
 class PlacarResposta(BaseModel):

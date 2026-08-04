@@ -45,7 +45,25 @@ const FONTES = [
   { chave: "fre", rotulo: "formulário de referência" },
   { chave: "tom", rotulo: "calls de resultado" },
   { chave: "red_flags", rotulo: "red flags" },
+  { chave: "precos", rotulo: "preços (B3)" },
+  { chave: "insider", rotulo: "insiders (CVM 44)" },
 ] as const;
+
+// caso DIRR3: "avaliável" não diz idade — acima destes limites, o dado velho
+// se declara (call é trimestral: 1 tri + folga; insider é mensal + entrega;
+// FRE é anual)
+const LIMITE_DIAS_PILAR: Record<string, number> = {
+  tom: 120,
+  promessa: 120,
+  guidance: 120,
+  insider: 60,
+  fato_relevante: 60,
+  mudanca_fator_risco: 400,
+};
+
+function diasDesde(iso: string): number {
+  return Math.floor((Date.now() - new Date(`${iso.slice(0, 10)}T12:00:00`).getTime()) / 86_400_000);
+}
 
 // abas do dossiê: a página deixou de ser um rolo — cada leitura tem seu lugar
 const ABAS = [
@@ -138,11 +156,13 @@ const SEVERIDADE_HUMANA: Record<string, string> = {
   baixa: "baixa",
 };
 
-// pilares que dependem de cobertura profunda (universo tem CVM; estes, não)
 const ROTULO_PILAR: Record<string, string> = {
   tom: "tom das calls",
   promessa: "promessas",
   guidance: "guidance vs realizado",
+  insider: "insiders (CVM 44)",
+  fato_relevante: "fatos relevantes",
+  mudanca_fator_risco: "fatores de risco (FRE)",
 };
 
 function renderConfronto(c: ConfrontoPromessa | null) {
@@ -450,6 +470,23 @@ export function Dossie() {
                 — um 100 aqui é ausência de dado, não atestado de saúde.
               </p>
             )}
+            {placar.cobertura.some((p) => p.ultima_observacao) && (
+              <p className="cobertura-nota">
+                {placar.cobertura
+                  .filter((p) => p.ultima_observacao)
+                  .map((p) => {
+                    const idade = diasDesde(p.ultima_observacao ?? "");
+                    const velho = idade > (LIMITE_DIAS_PILAR[p.pilar] ?? 60);
+                    return (
+                      <span key={p.pilar} className="pilar-recencia">
+                        {ROTULO_PILAR[p.pilar] ?? p.pilar} até{" "}
+                        {fmtData(p.ultima_observacao ?? "")}
+                        {velho && <span className="chip recencia">há {idade} dias</span>}
+                      </span>
+                    );
+                  })}
+              </p>
+            )}
             <p className="nota">{placar.nota}</p>
           </details>
         )}
@@ -680,6 +717,9 @@ export function Dossie() {
               <span className="chip neutro">
                 {ESTADO_SERIE[tom?.estado ?? ""] ?? tom?.estado}
               </span>
+              {cab.ultima_atualizacao.tom && (
+                <> · última call analisada: {fmtData(cab.ultima_atualizacao.tom)}</>
+              )}
               {tom && tom.quarentenas > 0 && (
                 <> · {tom.quarentenas} call(s) sem período identificável</>
               )}

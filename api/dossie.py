@@ -7,7 +7,7 @@ sempre duplo (versao_pipeline vigente E vigente=true).
 """
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from itertools import pairwise
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -27,6 +27,7 @@ from core.models import (
     FreDoc,
     FreFator,
     FreFatorCasamento,
+    InsiderMove,
     MediaAsset,
     Price,
     Promise,
@@ -694,12 +695,24 @@ def insiders(
     )
 
 
+def ultima_data_iso(sessao: Session, coluna: Any, *filtros: Any) -> str | None:
+    """Máximo de uma coluna de data como ISO — a régua de recência do produto.
+
+    Aceita DateTime tz-aware (convertido para São Paulo) e Date puro; a coluna
+    pode ser uma expressão (ex.: coalesce de data_evento e data_entrega)."""
+    valor = sessao.execute(sa.select(sa.func.max(coluna)).where(*filtros)).scalar_one()
+    if valor is None:
+        return None
+    if isinstance(valor, datetime):
+        return valor.astimezone(FUSO_SP).isoformat()
+    return valor.isoformat()  # type: ignore[no-any-return]
+
+
 def cabecalho(
     sessao: Session, company: Company, versoes: Versoes, hoje: date | None = None
 ) -> esquemas.Cabecalho:
     def _max_iso(coluna: Any, *filtros: Any) -> str | None:
-        valor = sessao.execute(sa.select(sa.func.max(coluna)).where(*filtros)).scalar_one()
-        return valor.astimezone(FUSO_SP).isoformat() if valor else None
+        return ultima_data_iso(sessao, coluna, *filtros)
 
     contagens = {
         "documentos": sessao.execute(
@@ -795,12 +808,19 @@ def cabecalho(
         ultima_atualizacao={
             "documentos": _max_iso(Document.data_entrega, Document.company_id == company.id),
             "fre": _max_iso(FreDoc.dt_receb, FreDoc.company_id == company.id),
+            # a idade do TOM é a da última call (evento), não a da ingestão —
+            # caso DIRR3: score "fresco" escondia call de 4 meses atrás
             "tom": _max_iso(
-                ToneScore.criado_em,
+                sa.func.coalesce(ToneScore.data_evento, ToneScore.data_entrega),
                 ToneScore.company_id == company.id,
                 ToneScore.versao_pipeline == versoes.fonte,
             ),
             "red_flags": _max_iso(RedFlag.criado_em, RedFlag.company_id == company.id),
+            "precos": _max_iso(Price.data, Price.company_id == company.id),
+            "insider": _max_iso(
+                sa.func.coalesce(InsiderMove.data_entrega, InsiderMove.data_referencia),
+                InsiderMove.company_id == company.id,
+            ),
         },
         contagens=contagens,
         disclaimer=DISCLAIMER,

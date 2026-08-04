@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -182,5 +182,72 @@ describe("Dossie", () => {
     expect(abaPromessas).toHaveTextContent("3"); // servidor, não o length local
     // status humano, sem enum manipulado na view; data BR nas fontes
     expect(screen.getByText(/até 15\/03\/2026/)).toBeInTheDocument();
+  });
+
+  it("recência por pilar: 'até DD/MM/AAAA' + idade quando o dado está velho (caso DIRR3)", async () => {
+    // call de 11/03 num dossiê aberto meses depois: a idade tem que aparecer;
+    // o pilar com dado fresco não ganha alerta de idade
+    const fresco = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
+    const porPath: Record<string, unknown> = {
+      dossie: {
+        codigo_cvm: 9512,
+        nome_pregao: "TESTE SA",
+        setor: null,
+        situacao: "ATIVO",
+        tickers: [],
+        ultima_atualizacao: { tom: "2026-03-11", precos: fresco },
+        contagens: { red_flags_recentes: 0, promessas_vivas: 0, documentos: 0 },
+        disclaimer: "",
+      },
+      tom: {
+        serie: [
+          {
+            transcript_id: 1,
+            periodo: "2026T1",
+            event_type: "tri",
+            speaker: "Paulo Sousa",
+            confianca: 4,
+            hedging: 2,
+            evasao: 2,
+            especificidade: 4,
+            incerto: false,
+            degradado: false,
+          },
+        ],
+        quarentenas: 0,
+        estado: "ok",
+        marcadores: [],
+      },
+      promessas: [],
+      "red-flags": [],
+      insiders: { meses: [], dizer_fazer: [] },
+      aluguel: { series: [], nota: "" },
+      debentures: { series: [], nota: "" },
+      numeros: { indicadores: [], series: [], nota: "" },
+      placar: {
+        valor: 100,
+        descontos: [],
+        cobertura: [
+          { pilar: "tom", avaliavel: true, motivo: null, ultima_observacao: "2026-03-11" },
+          { pilar: "insider", avaliavel: true, motivo: null, ultima_observacao: fresco },
+        ],
+        nota: "",
+      },
+      documentos: { total: 0, pagina: 1, itens: [] },
+    };
+    vi.mocked(buscar).mockImplementation((caminho: string) => {
+      const chave = caminho.split("?")[0].split("/").pop() ?? "";
+      return Promise.resolve((porPath[chave] ?? {}) as never);
+    });
+
+    renderizar();
+    await screen.findByText(/TESTE SA/);
+    // detalhe do placar: a data da FONTE por pilar, com rótulo humano
+    expect(screen.getByText(/tom das calls até 11\/03\/2026/)).toBeInTheDocument();
+    // só o pilar velho ganha a idade (call de março, meses atrás)
+    expect(screen.getAllByText(/há \d+ dias/)).toHaveLength(1);
+    // aba tom diz a data da última call analisada
+    fireEvent.click(screen.getByRole("button", { name: /tom das calls/i }));
+    expect(await screen.findByText(/última call analisada: 11\/03\/2026/)).toBeInTheDocument();
   });
 });

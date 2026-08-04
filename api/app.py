@@ -27,6 +27,7 @@ from core.models import (
     Financial,
     Portfolio,
     PortfolioPosition,
+    Price,
     ToneScore,
 )
 from signals.identidade import carregar_seed_speakers
@@ -61,6 +62,11 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
                 "com_balancos": _distintas(sessao, Financial.company_id),
                 "com_calls": _distintas(sessao, ToneScore.company_id),
             }
+            # recência global (caso DIRR3: base parada = dossiê velho sem avisar)
+            base_ate = {
+                "documentos": dossie.ultima_data_iso(sessao, Document.data_entrega),
+                "precos": dossie.ultima_data_iso(sessao, Price.data),
+            }
         return esquemas.Saude(
             ok=True,
             versoes={
@@ -70,6 +76,7 @@ def criar_app(engine: sa.Engine, *, settings: Settings, dist_dir: Path | None = 
                 "fr": versoes.fr,
             },
             cobertura=cobertura,
+            base_ate=base_ate,
         )
 
     @app.get("/api/empresas")

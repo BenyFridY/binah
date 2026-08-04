@@ -20,12 +20,14 @@ from core.models import (
     Company,
     Document,
     Extraction,
+    FreDoc,
     FreParDiff,
     InsiderMove,
     MediaAsset,
     Promise,
     PromiseTarget,
     ToneDrift,
+    ToneScore,
     Transcript,
 )
 from extraction.fato_relevante import SCHEMA_TYPE_FR
@@ -336,7 +338,7 @@ def _tem_drift_confirmado(sessao: Session, company: Company, versoes: Versoes) -
 
 
 def cobertura_da_empresa(
-    sessao: Session, company: Company, versoes: Versoes
+    sessao: Session, company: Company, versoes: Versoes, *, com_recencia: bool = False
 ) -> list[esquemas.PilarCobertura]:
     """Quais pilares do placar eram AVALIÁVEIS para esta empresa — para que um
     100 por ausência de dado (empresa sem calls) não se confunda com atestado
@@ -344,6 +346,11 @@ def cobertura_da_empresa(
 
     Insider, fato relevante e diff de FRE são de universo (todos têm CVM); tom e
     promessa dependem de call analisada; guidance depende de alvo estruturado.
+
+    `com_recencia` preenche `ultima_observacao` por pilar (caso DIRR3:
+    "avaliável" não diz idade — a última call era de 4 meses atrás e o dossiê
+    parecia fresco). Fica atrás de flag porque o ranking chama isto O(N
+    empresas) e recência só é exibida no dossiê/placar por empresa.
     """
     n_calls = sessao.execute(
         sa.select(sa.func.count(sa.distinct(Transcript.media_asset_id)))
@@ -403,36 +410,83 @@ def cobertura_da_empresa(
             )
         ).scalar_one()
     )
+    recencia: dict[str, str | None] = dict.fromkeys(
+        ("insider", "fato_relevante", "mudanca_fator_risco", "tom", "promessa", "guidance")
+    )
+    if com_recencia:
+        # a data é sempre a da FONTE (evento/entrega à CVM), nunca a da ingestão
+        ultima_call = dossie.ultima_data_iso(
+            sessao, MediaAsset.event_date, MediaAsset.company_id == company.id
+        )
+        recencia = {
+            "insider": dossie.ultima_data_iso(
+                sessao,
+                sa.func.coalesce(InsiderMove.data_entrega, InsiderMove.data_referencia),
+                InsiderMove.company_id == company.id,
+            ),
+            "fato_relevante": dossie.ultima_data_iso(
+                sessao,
+                Document.data_entrega,
+                Extraction.document_id == Document.id,
+                Document.company_id == company.id,
+                Extraction.schema_type == SCHEMA_TYPE_FR,
+                Extraction.passada == 1,
+                Extraction.versao_pipeline == versoes.fr,
+            ),
+            "mudanca_fator_risco": dossie.ultima_data_iso(
+                sessao,
+                FreDoc.dt_receb,
+                FreDoc.id == FreParDiff.fre_doc_b_id,
+                FreParDiff.company_id == company.id,
+                FreParDiff.versao_pipeline == versoes.diff,
+                FreParDiff.vigente.is_(True),
+                FreParDiff.status == "ok",
+            ),
+            "tom": dossie.ultima_data_iso(
+                sessao,
+                sa.func.coalesce(ToneScore.data_evento, ToneScore.data_entrega),
+                ToneScore.company_id == company.id,
+                ToneScore.versao_pipeline == versoes.fonte,
+            ),
+            "promessa": ultima_call,
+            "guidance": ultima_call,
+        }
     return [
         esquemas.PilarCobertura(
             pilar="insider",
             avaliavel=insider_ok,
             motivo=None if insider_ok else "sem dados de insider (CVM 44) ingeridos ainda",
+            ultima_observacao=recencia["insider"],
         ),
         esquemas.PilarCobertura(
             pilar="fato_relevante",
             avaliavel=fr_ok,
             motivo=None if fr_ok else "fatos relevantes ainda não extraídos",
+            ultima_observacao=recencia["fato_relevante"],
         ),
         esquemas.PilarCobertura(
             pilar="mudanca_fator_risco",
             avaliavel=fre_ok,
             motivo=None if fre_ok else "FRE ainda não diferenciado (sem par diff)",
+            ultima_observacao=recencia["mudanca_fator_risco"],
         ),
         esquemas.PilarCobertura(
             pilar="tom",
             avaliavel=tom_ok,
             motivo=None if tom_ok else (_SEM_CALLS if n_calls == 0 else _TOM_RASO),
+            ultima_observacao=recencia["tom"],
         ),
         esquemas.PilarCobertura(
             pilar="promessa",
             avaliavel=promessa_ok,
             motivo=None if promessa_ok else (_SEM_CALLS if n_calls == 0 else _PROMESSA_RASA),
+            ultima_observacao=recencia["promessa"],
         ),
         esquemas.PilarCobertura(
             pilar="guidance",
             avaliavel=tem_alvos,
             motivo=None if tem_alvos else "sem guidance estruturada mapeável a conta CVM",
+            ultima_observacao=recencia["guidance"],
         ),
     ]
 
@@ -475,7 +529,7 @@ def montar_placar(
             )
             for desconto in placar.descontos
         ],
-        cobertura=cobertura_da_empresa(sessao, company, versoes),
+        cobertura=cobertura_da_empresa(sessao, company, versoes, com_recencia=True),
         nota=NOTA_PLACAR,
     )
 

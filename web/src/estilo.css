@@ -360,6 +360,9 @@ ol.passos li strong { color: var(--tinta); }
 .chip.baixa { background: #3a4150; color: var(--tinta); }
 .chip.neutro { background: transparent; color: var(--tinta-2); border: 1px solid var(--linha); }
 .chip.completa { background: transparent; color: var(--ok); border: 1px solid rgba(94, 196, 138, 0.45); }
+/* dado velho se declara (caso DIRR3) — âmbar é SINAL, nunca decoração */
+.chip.recencia { background: transparent; color: var(--ambar); border: 1px solid rgba(237, 161, 0, 0.45); margin-left: 0.4rem; }
+.pilar-recencia { margin-right: 0.9rem; white-space: nowrap; }
 
 /* placar Binah: número no cabeçalho + breakdown expandível */
 .placar-num { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 600; }
