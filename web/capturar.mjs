@@ -19,6 +19,10 @@ const pagina = await navegador.newPage({ viewport: { width: 1280, height: 900 } 
 for (const [nome, url] of telas) {
   await pagina.goto(url, { waitUntil: "networkidle" });
   await pagina.waitForTimeout(600); // gráficos do recharts terminarem de medir
+  // abre os <details> (fontes acompanhadas, como o placar chegou a N) —
+  // é onde vivem as datas de recência por pilar
+  await pagina.$$eval("details", (ds) => ds.forEach((d) => (d.open = true)));
+  await pagina.waitForTimeout(200);
   await pagina.screenshot({ path: `${destino}/${nome}.png`, fullPage: true });
   console.log(`ok ${nome}`);
 }
