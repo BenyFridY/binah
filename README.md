@@ -1,6 +1,29 @@
-# Binah · בינה
+<p align="center">
+  <img src="docs/capa.png" alt="Binah — análise de disclosure · B3" width="920" />
+</p>
 
-**Análise de disclosure de empresas listadas na B3.** A Binah lê tudo que cada empresa publica — fatos relevantes, balanços, formulários de referência, transcrições de calls — mantém um dossiê longitudinal por empresa e avisa quando o comportamento do management muda: drift de tom, promessas abandonadas, red flags.
+<p align="center">
+  <strong>A Binah lê tudo que cada empresa listada na B3 publica — fatos relevantes, balanços,<br />
+  formulários de referência, transcrições de calls — mantém um dossiê longitudinal por empresa<br />
+  e avisa quando o comportamento do management muda.</strong>
+</p>
+
+<p align="center">
+  <a href="#o-que-ela-entrega">📊 O que ela entrega</a> ·
+  <a href="#como-funciona">⚙️ Como funciona</a> ·
+  <a href="#rodando-local">🚀 Rodando local</a> ·
+  <a href="#fontes-e-limites">📚 Fontes e limites</a>
+</p>
+
+<p align="center">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3987e5?logo=python&logoColor=white" />
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-api-199e70?logo=fastapi&logoColor=white" />
+  <img alt="React + TypeScript" src="https://img.shields.io/badge/React%20%2B%20TS-front-5c9aea?logo=react&logoColor=white" />
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-point--in--time-4a6a8f?logo=postgresql&logoColor=white" />
+  <img alt="testes" src="https://img.shields.io/badge/testes-456%20%2B%2016-eda100" />
+</p>
+
+---
 
 ![Carteira — cobertura contínua](docs/capturas/carteira.png)
 
