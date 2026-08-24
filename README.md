@@ -23,7 +23,7 @@
   <img alt="testes" src="https://img.shields.io/badge/testes-456%20%2B%2016-eda100" />
 </p>
 
-> **🇬🇧 TL;DR** — Binah is an analyst agent for companies listed on B3 (Brazil's stock exchange). It reads everything a company publishes — filings, earnings-call transcripts, IR material (**~34k documents, ~800k pages, 99.997% text extraction**) — keeps a longitudinal dossier per company, and alerts when management behavior changes: tone drift, quietly abandoned guidance, red flags. LLMs do structured extraction; deterministic code does every comparison — **the LLM never does work that code does better**. Quality is enforced by golden datasets and eval gates in CI. Stack: Python 3.12 · PostgreSQL · FastAPI · React. Docs below are in Portuguese.
+> **🇬🇧 TL;DR** — Binah is an analyst agent for companies listed on B3 (Brazil's stock exchange). It reads everything a company publishes — filings, earnings-call transcripts, IR material (**~34k documents, ~800k pages, 99.997% text extraction**) — keeps a longitudinal dossier per company, and alerts when management behavior changes: tone drift, quietly abandoned guidance, red flags. LLMs do structured extraction; deterministic code does every comparison — **the LLM never does work that code does better**. Quality is enforced by golden datasets and eval gates in CI. Stack: Python 3.12 · PostgreSQL · FastAPI · React. Docs below are in Portuguese — happy to walk through it in English: giberof18@gmail.com
 
 ---
 
